@@ -1,0 +1,112 @@
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { formatTND } from "@/shared/lib/format";
+import type { QuoteTotals } from "./quote.types";
+
+type QuoteTotalsCardProps = {
+  discount: number;
+  transport: number;
+  installation: number;
+  taxRate: number;
+  notes: string;
+  conditions: string;
+  totals: QuoteTotals;
+  onDiscountChange: (value: number) => void;
+  onTransportChange: (value: number) => void;
+  onInstallationChange: (value: number) => void;
+  onTaxRateChange: (value: number) => void;
+  onNotesChange: (value: string) => void;
+  onConditionsChange: (value: string) => void;
+};
+
+export function QuoteTotalsCard({
+  discount,
+  transport,
+  installation,
+  taxRate,
+  notes,
+  conditions,
+  totals,
+  onDiscountChange,
+  onTransportChange,
+  onInstallationChange,
+  onTaxRateChange,
+  onNotesChange,
+  onConditionsChange,
+}: QuoteTotalsCardProps) {
+  return (
+    <div className="grid sm:grid-cols-2 gap-4">
+      <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <Label className="text-xs">Remise (TND)</Label>
+            <Input
+              type="number"
+              value={discount}
+              onChange={(e) => onDiscountChange(+e.target.value)}
+            />
+          </div>
+          <div>
+            <Label className="text-xs">Transport (TND)</Label>
+            <Input
+              type="number"
+              value={transport}
+              onChange={(e) => onTransportChange(+e.target.value)}
+            />
+          </div>
+          <div>
+            <Label className="text-xs">Pose (TND)</Label>
+            <Input
+              type="number"
+              value={installation}
+              onChange={(e) => onInstallationChange(+e.target.value)}
+            />
+          </div>
+          <div>
+            <Label className="text-xs">TVA %</Label>
+            <Input
+              type="number"
+              value={taxRate}
+              onChange={(e) => onTaxRateChange(+e.target.value)}
+            />
+          </div>
+        </div>
+        <div>
+          <Label>Notes internes</Label>
+          <Textarea rows={2} value={notes} onChange={(e) => onNotesChange(e.target.value)} />
+        </div>
+        <div>
+          <Label>Conditions générales</Label>
+          <Textarea
+            rows={2}
+            value={conditions}
+            onChange={(e) => onConditionsChange(e.target.value)}
+          />
+        </div>
+      </div>
+      <div className="space-y-2 text-sm bg-muted/40 rounded-lg p-4">
+        <div className="flex justify-between">
+          <span>Sous-total HT</span>
+          <span>{formatTND(totals.subtotal)}</span>
+        </div>
+        <div className="flex justify-between text-muted-foreground">
+          <span>Remise</span>
+          <span>-{formatTND(discount)}</span>
+        </div>
+        <div className="flex justify-between text-muted-foreground">
+          <span>Transport + Pose</span>
+          <span>{formatTND(Number(transport) + Number(installation))}</span>
+        </div>
+        <div className="flex justify-between text-muted-foreground">
+          <span>TVA ({taxRate}%)</span>
+          <span>{formatTND(totals.taxAmount)}</span>
+        </div>
+        <div className="flex justify-between text-lg font-bold font-display pt-2 border-t mt-2">
+          <span>Total TTC</span>
+          <span className="text-accent">{formatTND(totals.total)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}

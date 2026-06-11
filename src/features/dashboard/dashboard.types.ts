@@ -1,0 +1,31 @@
+export type DashboardStats = {
+  monthQuotes: number;
+  accepted: number;
+  openCount: number;
+  openAmount: number;
+  overdueAmt: number;
+  overdueCount: number;
+  cash: number;
+};
+
+export type OverdueInvoiceItem = {
+  id: string;
+  invoice_number: string;
+  balance: number;
+  due_date: string | null;
+  customers: { name: string | null; phone: string | null; whatsapp: string | null } | null;
+};
+
+export type QuoteActionItem = {
+  id: string;
+  quote_number: string;
+  total: number;
+  project_name: string | null;
+  customers: { name: string | null } | null;
+};
+
+export type DashboardActions = {
+  overdueInvoices: OverdueInvoiceItem[];
+  acceptedQuotes: QuoteActionItem[];
+  pendingQuotes: QuoteActionItem[];
+};
