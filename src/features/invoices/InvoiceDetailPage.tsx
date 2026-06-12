@@ -46,6 +46,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
   const [payOpen, setPayOpen] = useState(false);
   const [editPayment, setEditPayment] = useState<PaymentRecord | null>(null);
   const [deletePayment, setDeletePayment] = useState<PaymentRecord | null>(null);
+  const [voidPaymentReason, setVoidPaymentReason] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -70,8 +71,11 @@ export function InvoiceDetailPage({ id }: { id: string }) {
 
   const confirmDelete = async () => {
     if (!deletePayment) return;
-    const deleted = await deletePaymentById(deletePayment.id);
-    if (deleted) setDeletePayment(null);
+    const deleted = await deletePaymentById(deletePayment.id, voidPaymentReason);
+    if (deleted) {
+      setDeletePayment(null);
+      setVoidPaymentReason("");
+    }
   };
 
   const sendReminderWhatsApp = () => {
@@ -94,8 +98,8 @@ export function InvoiceDetailPage({ id }: { id: string }) {
       setCancelReason("");
       qc.invalidateQueries({ queryKey: ["invoice", id] });
       qc.invalidateQueries({ queryKey: ["invoices"] });
+      qc.invalidateQueries({ queryKey: ["dashboard", cid] });
       qc.invalidateQueries({ queryKey: ["dashboard-actions", cid] });
-      qc.invalidateQueries({ queryKey: ["dashboard-stats", cid] });
       qc.invalidateQueries({ queryKey: ["follow_ups"] });
     } catch (e: any) {
       toast.error(e.message ?? "Impossible d'annuler la facture");
@@ -269,7 +273,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
               : null,
           }}
           company={company}
-          payments={data.payments}
+          payments={(data.payments ?? []).filter((payment: PaymentRecord) => !payment.voided_at)}
         />
       </Card>
       <PaymentHistory
@@ -307,7 +311,8 @@ export function InvoiceDetailPage({ id }: { id: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Annuler la facture</AlertDialogTitle>
             <AlertDialogDescription>
-              La facture sera conservee avec son numero et masquee des listes courantes.
+              La facture sera conservee avec son numero, mais elle sera masquee des listes courantes
+              et exclue des totaux actifs.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Textarea
@@ -324,22 +329,36 @@ export function InvoiceDetailPage({ id }: { id: string }) {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Delete payment confirm */}
-      <AlertDialog open={!!deletePayment} onOpenChange={(o) => !o && setDeletePayment(null)}>
+      {/* Void payment confirm */}
+      <AlertDialog
+        open={!!deletePayment}
+        onOpenChange={(o) => {
+          if (!o) {
+            setDeletePayment(null);
+            setVoidPaymentReason("");
+          }
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer ce paiement ?</AlertDialogTitle>
+            <AlertDialogTitle>Annuler ce paiement ?</AlertDialogTitle>
             <AlertDialogDescription>
-              Cette action est irréversible. Le solde de la facture sera recalculé automatiquement.
+              Le paiement restera dans l'historique, mais il ne comptera plus comme montant paye. Le
+              solde de la facture sera recalcule automatiquement.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <Textarea
+            value={voidPaymentReason}
+            onChange={(e) => setVoidPaymentReason(e.target.value)}
+            placeholder="Motif optionnel"
+          />
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Supprimer
+              Annuler le paiement
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

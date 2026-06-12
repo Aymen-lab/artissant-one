@@ -12,28 +12,42 @@ export type PaymentUpdateInput = Omit<PaymentInput, "invoiceId"> & {
   id: string;
 };
 
+/** Create a payment for an invoice (calls RPC to trigger recalculation). */
 export async function createPayment(input: PaymentInput) {
-  return supabase.from("payments").insert({
-    invoice_id: input.invoiceId,
-    amount: input.amount,
-    paid_at: input.paid_at,
-    method: input.method,
-    notes: input.notes,
+  const { error } = await supabase.rpc("create_payment", {
+    p_invoice_id: input.invoiceId,
+    p_amount: input.amount,
+    p_paid_at: input.paid_at,
+    p_method: input.method || null,
+    p_notes: input.notes || null,
   });
+  if (error) throw error;
 }
 
+/** Update a payment (NOT voided). Voiding must use voidPayment() RPC. */
 export async function updatePayment(input: PaymentUpdateInput) {
-  return supabase
-    .from("payments")
-    .update({
-      amount: input.amount,
-      paid_at: input.paid_at,
-      method: input.method,
-      notes: input.notes,
-    })
-    .eq("id", input.id);
+  const { error } = await supabase.rpc("update_payment", {
+    p_payment_id: input.id,
+    p_amount: input.amount,
+    p_paid_at: input.paid_at,
+    p_method: input.method || null,
+    p_notes: input.notes || null,
+  });
+  if (error) throw error;
 }
 
+/** Void a payment instead of deleting it. */
+export async function voidPayment(paymentId: string, reason?: string) {
+  const { data, error } = await (supabase as any).rpc("void_payment", {
+    p_payment_id: paymentId,
+    p_reason: reason?.trim() || null,
+  });
+  if (error) throw error;
+  if (!data) throw new Error("Failed to void payment");
+  return data;
+}
+
+/** @deprecated Use voidPayment() instead. */
 export async function deletePayment(paymentId: string) {
-  return supabase.from("payments").delete().eq("id", paymentId);
+  throw new Error("Use voidPayment() to void a payment instead of deleting it");
 }

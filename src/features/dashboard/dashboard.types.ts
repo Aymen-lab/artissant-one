@@ -1,10 +1,16 @@
 export type DashboardStats = {
+  activeCustomers: number;
+  activeQuotes: number;
   monthQuotes: number;
   accepted: number;
+  sentFollowUp: number;
   openCount: number;
   openAmount: number;
   overdueAmt: number;
   overdueCount: number;
+  paidCount: number;
+  partialCount: number;
+  unpaidCount: number;
   cash: number;
 };
 

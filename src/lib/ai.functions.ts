@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const InputSchema = z.object({
+  companyId: z.string().uuid(),
   tone: z.enum(["friendly", "firm", "final"]),
   language: z.enum(["fr", "ar", "ar_tn", "en"]),
   kind: z.enum(["invoice", "quote"]).default("invoice"),
@@ -32,29 +34,44 @@ const TONE: Record<string, string> = {
 };
 
 export const generateFollowupMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => InputSchema.parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { data: profile, error: profileError } = await context.supabase
+      .from("profiles")
+      .select("company_id")
+      .eq("id", context.userId)
+      .maybeSingle();
+
+    if (profileError) throw profileError;
+    if (!profile?.company_id || profile.company_id !== data.companyId) {
+      throw new Error("Unauthorized: invalid company context");
+    }
+
+    // TODO: add persisted per-user/company AI request counters when this server
+    // function has a storage-backed rate-limit table. The AI gateway limits still
+    // apply, and unaffiliated requests are rejected before the gateway call.
     const key = process.env.LOVABLE_API_KEY;
     if (!key) throw new Error("AI not configured");
 
-    const context: string[] = [];
-    context.push(`Customer: ${data.customerName}`);
+    const promptContext: string[] = [];
+    promptContext.push(`Customer: ${data.customerName}`);
     if (data.kind === "quote") {
-      context.push(`Quote reference: ${data.invoiceNumber}`);
-      context.push(`Quote total: ${data.amount} TND`);
-      context.push(`Sent on: ${data.dueDate ?? "unspecified"}`);
+      promptContext.push(`Quote reference: ${data.invoiceNumber}`);
+      promptContext.push(`Quote total: ${data.amount} TND`);
+      promptContext.push(`Sent on: ${data.dueDate ?? "unspecified"}`);
     } else {
-      context.push(`Invoice: ${data.invoiceNumber}`);
-      context.push(`Outstanding amount: ${data.amount} TND`);
-      context.push(`Due date: ${data.dueDate ?? "unspecified"}`);
-      if (data.daysOverdue != null) context.push(`Days overdue: ${data.daysOverdue}`);
+      promptContext.push(`Invoice: ${data.invoiceNumber}`);
+      promptContext.push(`Outstanding amount: ${data.amount} TND`);
+      promptContext.push(`Due date: ${data.dueDate ?? "unspecified"}`);
+      if (data.daysOverdue != null) promptContext.push(`Days overdue: ${data.daysOverdue}`);
       if (data.partialPaid && data.partialPaid > 0)
-        context.push(`Already paid: ${data.partialPaid} TND (partial payment received)`);
+        promptContext.push(`Already paid: ${data.partialPaid} TND (partial payment received)`);
     }
     if (data.history?.length) {
-      context.push(`Previous follow-up history (most recent first):`);
+      promptContext.push(`Previous follow-up history (most recent first):`);
       for (const h of data.history)
-        context.push(`- ${h.date} — ${h.status}${h.note ? `: ${h.note}` : ""}`);
+        promptContext.push(`- ${h.date} — ${h.status}${h.note ? `: ${h.note}` : ""}`);
     }
 
     const goal =
@@ -64,7 +81,7 @@ export const generateFollowupMessage = createServerFn({ method: "POST" })
 
     const prompt = `Write a short WhatsApp message in ${LANG[data.language]} for an aluminum/PVC workshop in Tunisia. Goal: ${goal}. Tone: ${TONE[data.tone]}.
 
-${context.join("\n")}
+${promptContext.join("\n")}
 
 Acknowledge any partial payment if mentioned. Reference prior contact briefly if history is provided. Keep it under 4 short lines. Use line breaks. Do NOT include greetings like "Subject:" or any preamble — output only the message text itself, ready to send.`;
 

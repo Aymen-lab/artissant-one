@@ -26,7 +26,7 @@ import {
   Flame,
 } from "lucide-react";
 import { toast } from "sonner";
-import { insertFollowUp } from "./follow-ups.api";
+import { createFollowUp } from "./follow-ups.api";
 import { useFollowUpsData } from "./follow-ups.hooks";
 import type { FollowUpRow, Target } from "./follow-ups.types";
 
@@ -305,6 +305,7 @@ function FollowUpDialog({
       const r = await generateFollowupMessage({
         data: {
           tone,
+          companyId,
           language: lang,
           kind: target.kind,
           customerName: target.customer?.name ?? "Client",
@@ -327,26 +328,33 @@ function FollowUpDialog({
   };
 
   const persist = async (extra: { status?: string; sent_at?: string } = {}) => {
-    const { error } = await insertFollowUp({
-      company_id: companyId,
-      customer_id: target.customer?.id,
-      invoice_id: target.kind === "invoice" ? target.id : null,
-      quote_id: target.kind === "quote" ? target.id : null,
-      status,
-      language: lang,
-      tone,
-      message: msg,
-      note: note || null,
-      promised_date: promisedDate || null,
-      next_action_date: nextDate || null,
-      ...extra,
-    });
-    if (error) {
-      toast.error(error.message);
+    if (!target.customer?.id) {
+      toast.error("Customer ID is missing");
       return false;
     }
-    onSaved();
-    return true;
+
+    try {
+      await createFollowUp({
+        company_id: companyId,
+        customer_id: target.customer.id,
+        invoice_id: target.kind === "invoice" ? target.id : null,
+        quote_id: target.kind === "quote" ? target.id : null,
+        status: extra.status || status,
+        language: lang || undefined,
+        tone: tone || undefined,
+        message: msg || undefined,
+        note: note || null,
+        promised_date: promisedDate || null,
+        next_action_date: nextDate || null,
+        sent_at: extra.sent_at,
+      });
+      onSaved();
+      return true;
+    } catch (err: any) {
+      console.error("persist error:", err);
+      toast.error(err?.message || "Failed to save follow-up");
+      return false;
+    }
   };
 
   const sendAndLog = async () => {

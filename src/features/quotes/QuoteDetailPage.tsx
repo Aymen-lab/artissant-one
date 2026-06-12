@@ -1,6 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -32,6 +31,8 @@ import {
   duplicateQuote,
   fetchChildAmendments,
   fetchParentQuote,
+  fetchQuoteDetail,
+  setQuoteStatus,
 } from "./quotes.api";
 import type { QuoteStatus } from "./quote-status";
 import type { QuoteRef, QuoteType } from "./quote.types";
@@ -78,23 +79,10 @@ export function QuoteDetailPage({ id }: { id: string }) {
   const [archiving, setArchiving] = useState(false);
 
   // ── Main quote data ──
-  const { data } = useQuery({
+  const { data, error } = useQuery({
     queryKey: ["quote", id],
     enabled: !!cid,
-    queryFn: async () => {
-      const [{ data: q }, { data: lines }, { data: company }, { data: existingInvoice }] =
-        await Promise.all([
-          supabase.from("quotes").select("*, customers(*)").eq("id", id).single(),
-          supabase.from("quote_lines").select("*").eq("quote_id", id).order("position"),
-          supabase.from("companies").select("*").eq("id", cid!).single(),
-          supabase
-            .from("invoices")
-            .select("id, invoice_number, status, balance, paid, cancelled_at")
-            .eq("quote_id", id)
-            .maybeSingle(),
-        ]);
-      return { q, lines: lines ?? [], company, existingInvoice };
-    },
+    queryFn: () => fetchQuoteDetail(id, cid!),
   });
 
   // ── Parent quote (if this is an amendment/duplicate) ──
@@ -114,7 +102,10 @@ export function QuoteDetailPage({ id }: { id: string }) {
     queryFn: () => fetchChildAmendments(id),
   });
 
-  if (!data?.q) return <div className="text-muted-foreground p-4">Chargement…</div>;
+  if (error) {
+    return <div className="p-4 text-sm text-destructive">Impossible de charger le devis.</div>;
+  }
+  if (!data?.q) return <div className="text-muted-foreground p-4">Chargement...</div>;
   const { q, lines, company, existingInvoice } = data;
   const status = q.status as QuoteStatus;
   const hasPhone = !!(q.customers?.whatsapp || q.customers?.phone);
@@ -143,15 +134,17 @@ export function QuoteDetailPage({ id }: { id: string }) {
   const setStatus = async (newStatus: QuoteStatus) => {
     if (isArchived) return;
     setUpdatingStatus(true);
-    const { error } = await supabase.from("quotes").update({ status: newStatus }).eq("id", id);
-    setUpdatingStatus(false);
-    if (error) {
-      toast.error(error.message);
-    } else {
+    try {
+      await setQuoteStatus(id, newStatus);
       toast.success("Statut mis à jour");
       qc.invalidateQueries({ queryKey: ["quote", id] });
       qc.invalidateQueries({ queryKey: ["quotes"] });
+      qc.invalidateQueries({ queryKey: ["dashboard", cid] });
       qc.invalidateQueries({ queryKey: ["dashboard-actions", cid] });
+    } catch (error: any) {
+      toast.error(error?.message ?? "Impossible de changer le statut");
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -200,6 +193,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
       setConvertOpen(false);
       qc.invalidateQueries({ queryKey: ["invoices"] });
       qc.invalidateQueries({ queryKey: ["quote", id] });
+      qc.invalidateQueries({ queryKey: ["dashboard", cid] });
       qc.invalidateQueries({ queryKey: ["dashboard-actions", cid] });
       nav({ to: "/invoices/$id", params: { id: newInv.id } });
     } catch (e: any) {
@@ -221,6 +215,8 @@ export function QuoteDetailPage({ id }: { id: string }) {
       toast.success("Avenant créé");
       qc.invalidateQueries({ queryKey: ["quotes"] });
       qc.invalidateQueries({ queryKey: ["quote-amendments", id] });
+      qc.invalidateQueries({ queryKey: ["dashboard", cid] });
+      qc.invalidateQueries({ queryKey: ["dashboard-actions", cid] });
       nav({ to: "/quotes/$id/edit", params: { id: newId } });
     } catch (e: any) {
       toast.error(e.message ?? "Impossible de créer l'avenant");
@@ -240,6 +236,8 @@ export function QuoteDetailPage({ id }: { id: string }) {
       });
       toast.success("Devis dupliqué");
       qc.invalidateQueries({ queryKey: ["quotes"] });
+      qc.invalidateQueries({ queryKey: ["dashboard", cid] });
+      qc.invalidateQueries({ queryKey: ["dashboard-actions", cid] });
       nav({ to: "/quotes/$id/edit", params: { id: newId } });
     } catch (e: any) {
       toast.error(e.message ?? "Impossible de dupliquer le devis");
@@ -258,8 +256,8 @@ export function QuoteDetailPage({ id }: { id: string }) {
       qc.invalidateQueries({ queryKey: ["quote", id] });
       qc.invalidateQueries({ queryKey: ["quote-edit", id] });
       qc.invalidateQueries({ queryKey: ["quotes"] });
+      qc.invalidateQueries({ queryKey: ["dashboard", cid] });
       qc.invalidateQueries({ queryKey: ["dashboard-actions", cid] });
-      qc.invalidateQueries({ queryKey: ["dashboard-stats", cid] });
     } catch (e: any) {
       toast.error(e.message ?? "Impossible d'archiver le devis");
     } finally {

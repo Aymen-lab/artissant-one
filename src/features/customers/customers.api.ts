@@ -4,13 +4,15 @@ import type { Customer, CustomerFormValues, CustomerWorkspace } from "./customer
 
 type CustomerInsertRow = Database["public"]["Tables"]["customers"]["Insert"];
 
-/** List all customers for a company, newest first. */
+/** List all ACTIVE customers for a company (excludes archived), newest first. */
 export async function fetchCustomers(companyId: string): Promise<Customer[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("customers")
     .select("*")
     .eq("company_id", companyId)
+    .is("archived_at", null)
     .order("created_at", { ascending: false });
+  if (error) throw error;
   return (data ?? []) as Customer[];
 }
 
@@ -20,47 +22,63 @@ export async function saveCustomer(params: {
   values: CustomerFormValues;
   editingId?: string;
 }) {
-  // status/risk_level are free-form strings in the form; cast to the DB enum
-  // types at the Supabase boundary (preserves prior `as any` behavior).
   const payload = { ...params.values, company_id: params.companyId } as CustomerInsertRow;
-  return params.editingId
-    ? supabase.from("customers").update(payload).eq("id", params.editingId)
-    : supabase.from("customers").insert(payload);
+  const { error } = params.editingId
+    ? await supabase.from("customers").update(payload).eq("id", params.editingId)
+    : await supabase.from("customers").insert(payload);
+  if (error) throw error;
 }
 
+/** Archive a customer instead of deleting it. */
+export async function archiveCustomer(customerId: string, reason?: string) {
+  const { data, error } = await (supabase as any).rpc("archive_customer", {
+    p_customer_id: customerId,
+    p_reason: reason?.trim() || null,
+  });
+  if (error) throw error;
+  if (!data) throw new Error("Failed to archive customer");
+  return data;
+}
+
+/** @deprecated Use archiveCustomer() instead. */
 export async function deleteCustomer(customerId: string) {
-  return supabase.from("customers").delete().eq("id", customerId);
+  throw new Error("Use archiveCustomer() to archive a customer instead of deleting it");
 }
 
 /** Aggregate workspace (customer + related quotes, invoices, payments) for the detail page. */
 export async function fetchCustomerWorkspace(customerId: string): Promise<CustomerWorkspace> {
-  const [{ data: customer }, { data: quotes }, { data: invoices }, { data: payments }] =
-    await Promise.all([
-      supabase.from("customers").select("*").eq("id", customerId).single(),
-      supabase
-        .from("quotes")
-        .select("*")
-        .eq("customer_id", customerId)
-        .is("archived_at", null)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("invoices")
-        .select("*")
-        .eq("customer_id", customerId)
-        .is("cancelled_at", null)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("payments")
-        .select("*, invoices!inner(customer_id, invoice_number)")
-        .eq("invoices.customer_id", customerId)
-        .order("paid_at", { ascending: false })
-        .limit(20),
-    ]);
+  const [customerRes, quotesRes, invoicesRes, paymentsRes] = await Promise.all([
+    supabase.from("customers").select("*").eq("id", customerId).single(),
+    supabase
+      .from("quotes")
+      .select("*")
+      .eq("customer_id", customerId)
+      .is("archived_at", null)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("invoices")
+      .select("*")
+      .eq("customer_id", customerId)
+      .is("cancelled_at", null)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("payments")
+      .select("*, invoices!inner(customer_id, invoice_number)")
+      .eq("invoices.customer_id", customerId)
+      .is("voided_at", null)
+      .order("paid_at", { ascending: false })
+      .limit(20),
+  ]);
+
+  if (customerRes.error) throw customerRes.error;
+  if (quotesRes.error) throw quotesRes.error;
+  if (invoicesRes.error) throw invoicesRes.error;
+  if (paymentsRes.error) throw paymentsRes.error;
 
   return {
-    customer: (customer as Customer) ?? null,
-    quotes: quotes ?? [],
-    invoices: invoices ?? [],
-    payments: (payments ?? []) as CustomerWorkspace["payments"],
+    customer: (customerRes.data as Customer) ?? null,
+    quotes: quotesRes.data ?? [],
+    invoices: invoicesRes.data ?? [],
+    payments: (paymentsRes.data ?? []) as CustomerWorkspace["payments"],
   };
 }

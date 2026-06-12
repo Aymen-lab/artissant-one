@@ -11,7 +11,7 @@ alter table public.invoices
 create table if not exists public.document_events (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies(id) on delete cascade,
-  document_type text not null check (document_type in ('quote', 'invoice', 'payment', 'follow_up')),
+  document_type text not null check (document_type in ('quote', 'invoice', 'payment', 'follow_up', 'customer')),
   document_id uuid not null,
   event_type text not null,
   actor_id uuid null references auth.users(id) on delete set null,

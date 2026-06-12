@@ -18,8 +18,8 @@ export async function cancelInvoice(id: string, reason?: string) {
     p_invoice_id: id,
     p_reason: reason?.trim() || null,
   });
-
   if (error) throw error;
+  if (!data) throw new Error("Failed to cancel invoice");
   return data;
 }
 

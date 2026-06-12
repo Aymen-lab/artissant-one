@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { formatTND, formatDate } from "@/shared/lib/format";
 import { Plus, FileText, Search, SlidersHorizontal } from "lucide-react";
+import { fetchQuotes } from "./quotes.api";
 
 const STATUS_META: Record<string, { label: string; cls: string; action: string }> = {
   draft: {
@@ -55,18 +55,14 @@ export function QuotesPage() {
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [sort, setSort] = useState<SortKey>("newest");
 
-  const { data: allQuotes = [], isLoading } = useQuery({
+  const {
+    data: allQuotes = [],
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["quotes", cid],
     enabled: !!cid,
-    queryFn: async () =>
-      (
-        await supabase
-          .from("quotes")
-          .select("*, customers(name, phone)")
-          .eq("company_id", cid!)
-          .is("archived_at", null)
-          .order("created_at", { ascending: false })
-      ).data ?? [],
+    queryFn: () => fetchQuotes(cid!),
   });
 
   const filtered = useMemo(() => {
@@ -177,6 +173,10 @@ export function QuotesPage() {
         <CardContent className="p-0">
           {isLoading ? (
             <div className="p-10 text-center text-muted-foreground text-sm">Chargement…</div>
+          ) : error ? (
+            <div className="p-10 text-center text-sm text-destructive">
+              Impossible de charger les devis. Veuillez reessayer.
+            </div>
           ) : allQuotes.length === 0 ? (
             /* Empty state */
             <div className="p-12 text-center space-y-3">

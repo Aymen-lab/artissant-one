@@ -30,12 +30,6 @@ alter table public.follow_ups enable row level security;
 
 create policy "company read follow_ups" on public.follow_ups for select to authenticated
   using (company_id = public.current_company_id());
-create policy "company write follow_ups" on public.follow_ups for insert to authenticated
-  with check (company_id = public.current_company_id());
-create policy "company update follow_ups" on public.follow_ups for update to authenticated
-  using (company_id = public.current_company_id());
-create policy "company delete follow_ups" on public.follow_ups for delete to authenticated
-  using (company_id = public.current_company_id());
 
 create trigger trg_follow_ups_updated before update on public.follow_ups
   for each row execute function public.set_updated_at();

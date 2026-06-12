@@ -23,7 +23,13 @@ export function useFollowUpsData(companyId: string | null | undefined) {
     queryFn: () => fetchFollowUps(companyId!),
   });
 
-  const invalidateFollowUps = () => qc.invalidateQueries({ queryKey: ["follow_ups"] });
+  const invalidateFollowUps = () => {
+    qc.invalidateQueries({ queryKey: ["follow_ups", companyId] });
+    qc.invalidateQueries({ queryKey: ["fu-invoices", companyId] });
+    qc.invalidateQueries({ queryKey: ["fu-quotes", companyId] });
+    qc.invalidateQueries({ queryKey: ["dashboard", companyId] });
+    qc.invalidateQueries({ queryKey: ["dashboard-actions", companyId] });
+  };
 
   return {
     invoices: invoicesQuery.data ?? [],

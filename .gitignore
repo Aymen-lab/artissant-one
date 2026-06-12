@@ -12,6 +12,8 @@ dist
 dist-ssr
 .env
 .env.local
+*.7z
+*.zip
 .output
 .vinxi
 .tanstack/**

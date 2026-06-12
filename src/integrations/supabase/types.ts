@@ -100,6 +100,9 @@ export type Database = {
       customers: {
         Row: {
           address: string | null;
+          archive_reason: string | null;
+          archived_at: string | null;
+          archived_by: string | null;
           company_id: string;
           created_at: string;
           id: string;
@@ -113,6 +116,9 @@ export type Database = {
         };
         Insert: {
           address?: string | null;
+          archive_reason?: string | null;
+          archived_at?: string | null;
+          archived_by?: string | null;
           company_id: string;
           created_at?: string;
           id?: string;
@@ -126,6 +132,9 @@ export type Database = {
         };
         Update: {
           address?: string | null;
+          archive_reason?: string | null;
+          archived_at?: string | null;
+          archived_by?: string | null;
           company_id?: string;
           created_at?: string;
           id?: string;
@@ -336,6 +345,9 @@ export type Database = {
           method: string | null;
           notes: string | null;
           paid_at: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
         };
         Insert: {
           amount: number;
@@ -345,6 +357,9 @@ export type Database = {
           method?: string | null;
           notes?: string | null;
           paid_at?: string;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
         };
         Update: {
           amount?: number;
@@ -354,6 +369,9 @@ export type Database = {
           method?: string | null;
           notes?: string | null;
           paid_at?: string;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
         };
         Relationships: [
           {
@@ -584,6 +602,13 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      archive_customer: {
+        Args: {
+          p_customer_id: string;
+          p_reason?: string | null;
+        };
+        Returns: Database["public"]["Tables"]["customers"]["Row"];
+      };
       archive_quote: {
         Args: {
           p_quote_id: string;
@@ -613,6 +638,16 @@ export type Database = {
           p_quote_id: string;
         };
         Returns: Database["public"]["Tables"]["invoices"]["Row"];
+      };
+      create_payment: {
+        Args: {
+          p_amount: number;
+          p_invoice_id: string;
+          p_method?: string | null;
+          p_notes?: string | null;
+          p_paid_at: string;
+        };
+        Returns: Database["public"]["Tables"]["payments"]["Row"];
       };
       create_quote_with_lines: {
         Args: {
@@ -647,6 +682,30 @@ export type Database = {
         };
         Returns: string;
       };
+      set_profile_company_id: {
+        Args: {
+          p_company_id: string;
+          p_user_id: string;
+        };
+        Returns: undefined;
+      };
+      set_quote_status: {
+        Args: {
+          p_quote_id: string;
+          p_status: string;
+        };
+        Returns: Database["public"]["Tables"]["quotes"]["Row"];
+      };
+      update_payment: {
+        Args: {
+          p_amount: number;
+          p_method?: string | null;
+          p_notes?: string | null;
+          p_paid_at: string;
+          p_payment_id: string;
+        };
+        Returns: Database["public"]["Tables"]["payments"]["Row"];
+      };
       update_quote_with_lines: {
         Args: {
           p_conditions: string | null;
@@ -661,6 +720,13 @@ export type Database = {
           p_transport: number;
         };
         Returns: Database["public"]["Tables"]["quotes"]["Row"];
+      };
+      void_payment: {
+        Args: {
+          p_payment_id: string;
+          p_reason?: string | null;
+        };
+        Returns: Database["public"]["Tables"]["payments"]["Row"];
       };
     };
     Enums: {

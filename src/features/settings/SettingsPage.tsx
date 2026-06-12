@@ -13,7 +13,7 @@ export function SettingsPage() {
   const { profile } = useAuth();
   const cid = profile?.company_id;
   const qc = useQueryClient();
-  const { data: company } = useQuery({
+  const { data: company, error } = useQuery({
     queryKey: ["company", cid],
     enabled: !!cid,
     queryFn: () => fetchCompany(cid!),
@@ -26,18 +26,23 @@ export function SettingsPage() {
 
   const save = async () => {
     setBusy(true);
-    const { error } = await updateCompany(cid!, {
-      name: f.name,
-      phone: f.phone,
-      address: f.address,
-      email: f.email,
-      tax_id: f.tax_id,
-      currency: f.currency,
-      default_tax: Number(f.default_tax),
-      payment_terms: f.payment_terms,
-    });
+    try {
+      await updateCompany(cid!, {
+        name: f.name,
+        phone: f.phone,
+        address: f.address,
+        email: f.email,
+        tax_id: f.tax_id,
+        currency: f.currency,
+        default_tax: Number(f.default_tax),
+        payment_terms: f.payment_terms,
+      });
+    } catch (error: any) {
+      toast.error(error?.message ?? "Impossible d'enregistrer les parametres");
+      setBusy(false);
+      return;
+    }
     setBusy(false);
-    if (error) return toast.error(error.message);
     toast.success("Enregistré");
     qc.invalidateQueries({ queryKey: ["company"] });
   };
@@ -49,6 +54,11 @@ export function SettingsPage() {
           <CardTitle className="text-base">Profil de l'entreprise</CardTitle>
         </CardHeader>
         <CardContent className="grid sm:grid-cols-2 gap-3">
+          {error && (
+            <div className="sm:col-span-2 text-sm text-destructive">
+              Impossible de charger les parametres de l'entreprise.
+            </div>
+          )}
           <div className="sm:col-span-2">
             <Label>Nom</Label>
             <Input value={f.name ?? ""} onChange={(e) => setF({ ...f, name: e.target.value })} />

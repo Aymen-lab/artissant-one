@@ -8,6 +8,19 @@ import type {
   QuoteTotals,
   QuoteType,
 } from "./quote.types";
+import type { QuoteStatus } from "./quote-status";
+
+export async function fetchQuotes(companyId: string) {
+  const { data, error } = await supabase
+    .from("quotes")
+    .select("*, customers(name, phone)")
+    .eq("company_id", companyId)
+    .is("archived_at", null)
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+  return data ?? [];
+}
 
 function linesForRpc(lines: QuoteLineDraft[]) {
   return lines.map((line) => ({
@@ -23,13 +36,41 @@ function linesForRpc(lines: QuoteLineDraft[]) {
 }
 
 export async function fetchQuoteCustomers(companyId: string): Promise<QuoteCustomerOption[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("customers")
     .select("id,name")
     .eq("company_id", companyId)
+    .is("archived_at", null)
     .order("name");
 
+  if (error) throw error;
   return data ?? [];
+}
+
+export async function fetchQuoteDetail(quoteId: string, companyId: string) {
+  const [quoteResult, linesResult, companyResult, invoiceResult] = await Promise.all([
+    supabase.from("quotes").select("*, customers(*)").eq("id", quoteId).single(),
+    supabase.from("quote_lines").select("*").eq("quote_id", quoteId).order("position"),
+    supabase.from("companies").select("*").eq("id", companyId).single(),
+    supabase
+      .from("invoices")
+      .select("id, invoice_number, status, balance, paid, cancelled_at")
+      .eq("quote_id", quoteId)
+      .is("cancelled_at", null)
+      .maybeSingle(),
+  ]);
+
+  if (quoteResult.error) throw quoteResult.error;
+  if (linesResult.error) throw linesResult.error;
+  if (companyResult.error) throw companyResult.error;
+  if (invoiceResult.error) throw invoiceResult.error;
+
+  return {
+    q: quoteResult.data,
+    lines: linesResult.data ?? [],
+    company: companyResult.data,
+    existingInvoice: invoiceResult.data,
+  };
 }
 
 export async function createQuoteWithLines({
@@ -130,6 +171,16 @@ export async function archiveQuote(id: string, reason?: string) {
   const { data, error } = await supabase.rpc("archive_quote", {
     p_quote_id: id,
     p_reason: reason?.trim() || null,
+  });
+
+  if (error) throw error;
+  return data;
+}
+
+export async function setQuoteStatus(id: string, status: QuoteStatus) {
+  const { data, error } = await supabase.rpc("set_quote_status", {
+    p_quote_id: id,
+    p_status: status,
   });
 
   if (error) throw error;

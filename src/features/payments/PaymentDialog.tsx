@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { formatTND } from "@/shared/lib/format";
 import { createPayment, updatePayment } from "./payments.api";
+import { calculatePaymentCeiling } from "./payment-calculations";
 import { useInvoicePayments } from "./useInvoicePayments";
 
 export interface PaymentRecord {
@@ -34,6 +35,8 @@ export interface PaymentRecord {
   paid_at: string;
   method: string | null;
   notes: string | null;
+  voided_at?: string | null;
+  void_reason?: string | null;
 }
 
 interface Props {
@@ -49,9 +52,11 @@ const METHODS = ["Espèces", "Chèque", "Virement bancaire", "Traite", "Carte ba
 export function PaymentDialog({ invoice, payment, open, onOpenChange, onSuccess }: Props) {
   const { invalidateInvoicePayments } = useInvoicePayments(invoice.id);
   const isEdit = !!payment;
-  const ceiling = isEdit
-    ? Number(invoice.total) - (Number(invoice.paid) - Number(payment!.amount))
-    : Number(invoice.total) - Number(invoice.paid);
+  const ceiling = calculatePaymentCeiling({
+    invoiceTotal: Number(invoice.total),
+    invoicePaid: Number(invoice.paid),
+    editingPaymentAmount: isEdit ? Number(payment!.amount) : 0,
+  });
 
   const [amount, setAmount] = useState<number>(0);
   const [paidAt, setPaidAt] = useState<Date>(new Date());
@@ -93,15 +98,20 @@ export function PaymentDialog({ invoice, payment, open, onOpenChange, onSuccess 
     if (v) return setError(v);
     setBusy(true);
     const paid_at = format(paidAt, "yyyy-MM-dd");
-    const { error: err } = isEdit
-      ? await updatePayment({ id: payment!.id, amount, paid_at, method, notes: note })
-      : await createPayment({ invoiceId: invoice.id, amount, paid_at, method, notes: note });
+    try {
+      if (isEdit) {
+        await updatePayment({ id: payment!.id, amount, paid_at, method, notes: note });
+      } else {
+        await createPayment({ invoiceId: invoice.id, amount, paid_at, method, notes: note });
+      }
+      toast.success(isEdit ? "Modifié" : "Paiement enregistré");
+      invalidateInvoicePayments();
+      onSuccess?.();
+      onOpenChange(false);
+    } catch (error: any) {
+      toast.error(error?.message || "Erreur lors de la sauvegarde");
+    }
     setBusy(false);
-    if (err) return toast.error(err.message);
-    toast.success("Paiement enregistré");
-    invalidateInvoicePayments();
-    onSuccess?.();
-    onOpenChange(false);
   };
 
   const half = ceiling / 2;

@@ -229,7 +229,6 @@ create policy "Authenticated create company" on public.companies for insert to a
 -- user_roles
 create policy "Read own roles" on public.user_roles for select to authenticated using (user_id = auth.uid() or company_id = public.current_company_id());
 create policy "Owner manage roles" on public.user_roles for all to authenticated using (public.has_role(auth.uid(), company_id, 'owner')) with check (public.has_role(auth.uid(), company_id, 'owner'));
-create policy "Self insert initial owner role" on public.user_roles for insert to authenticated with check (user_id = auth.uid());
 
 -- Generic company-scoped policies
 create policy "company read customers" on public.customers for select to authenticated using (company_id = public.current_company_id());
@@ -238,9 +237,6 @@ create policy "company update customers" on public.customers for update to authe
 create policy "company delete customers" on public.customers for delete to authenticated using (company_id = public.current_company_id());
 
 create policy "company read quotes" on public.quotes for select to authenticated using (company_id = public.current_company_id());
-create policy "company write quotes" on public.quotes for insert to authenticated with check (company_id = public.current_company_id());
-create policy "company update quotes" on public.quotes for update to authenticated using (company_id = public.current_company_id());
-create policy "company delete quotes" on public.quotes for delete to authenticated using (company_id = public.current_company_id());
 
 create policy "company read lines" on public.quote_lines for select to authenticated using (exists (select 1 from public.quotes q where q.id = quote_id and q.company_id = public.current_company_id()));
 create policy "company write lines" on public.quote_lines for insert to authenticated with check (exists (select 1 from public.quotes q where q.id = quote_id and q.company_id = public.current_company_id()));

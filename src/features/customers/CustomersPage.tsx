@@ -36,7 +36,7 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Phone, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/shared/components";
-import { deleteCustomer, saveCustomer } from "./customers.api";
+import { archiveCustomer, saveCustomer } from "./customers.api";
 import { useCustomers } from "./customers.hooks";
 import type { Customer as Cust } from "./customers.types";
 
@@ -61,24 +61,37 @@ export function CustomersPage() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Cust | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Cust | null>(null);
+  const [archiveReason, setArchiveReason] = useState("");
 
-  const { data: list = [] } = useCustomers(cid);
+  const { data: list = [], error: customersError } = useCustomers(cid);
+
+  useEffect(() => {
+    if (!customersError) return;
+    console.error("[customers] failed to load customers", customersError);
+    toast.error(`Impossible de charger les clients: ${customersError.message}`);
+  }, [customersError]);
 
   const filtered = list.filter(
     (c) => c.name.toLowerCase().includes(q.toLowerCase()) || c.phone?.includes(q),
   );
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ["customers"] });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["customers"] });
+    qc.invalidateQueries({ queryKey: ["dashboard", cid] });
+    qc.invalidateQueries({ queryKey: ["dashboard-actions", cid] });
+  };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
-    const { error } = await deleteCustomer(deleteTarget.id);
-    if (error) toast.error(error.message);
-    else {
-      toast.success("Supprimé");
+    try {
+      await archiveCustomer(deleteTarget.id, archiveReason);
+      toast.success("Client archivé");
       refresh();
+    } catch (error: any) {
+      toast.error(error?.message || "Erreur lors de l'archivage du client");
     }
     setDeleteTarget(null);
+    setArchiveReason("");
   };
 
   return (
@@ -190,22 +203,35 @@ export function CustomersPage() {
         </CardContent>
       </Card>
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => {
+          if (!o) {
+            setDeleteTarget(null);
+            setArchiveReason("");
+          }
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer {deleteTarget?.name} ?</AlertDialogTitle>
+            <AlertDialogTitle>Archiver {deleteTarget?.name} ?</AlertDialogTitle>
             <AlertDialogDescription>
-              Cette action est irréversible. Tous les devis, factures et relances associés resteront
-              dans le système.
+              Le client restera dans l'historique, mais il sera masque des listes courantes. Les
+              devis, factures et relances associes restent conserves.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <Textarea
+            value={archiveReason}
+            onChange={(e) => setArchiveReason(e.target.value)}
+            placeholder="Motif optionnel"
+          />
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Supprimer
+              Archiver le client
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -256,11 +282,14 @@ function CustomerDialog({
   const save = async () => {
     if (!f.name.trim()) return toast.error("Nom requis");
     setBusy(true);
-    const { error } = await saveCustomer({ companyId: cid, values: f, editingId: editing?.id });
+    try {
+      await saveCustomer({ companyId: cid, values: f, editingId: editing?.id });
+      toast.success(editing ? "Modifié" : "Client ajouté");
+      onSaved();
+    } catch (error: any) {
+      toast.error(error?.message || "Erreur lors de la sauvegarde");
+    }
     setBusy(false);
-    if (error) return toast.error(error.message);
-    toast.success(editing ? "Modifié" : "Client ajouté");
-    onSaved();
   };
 
   return (

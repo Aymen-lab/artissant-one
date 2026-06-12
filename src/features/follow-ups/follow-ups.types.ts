@@ -5,6 +5,8 @@ export type FollowUpRow = {
   invoice_id: string | null;
   quote_id: string | null;
   status: string;
+  priority?: string;
+  channel?: string;
   language: string | null;
   tone: string | null;
   message: string | null;
@@ -12,7 +14,9 @@ export type FollowUpRow = {
   promised_date: string | null;
   next_action_date: string | null;
   sent_at: string | null;
+  created_by?: string | null;
   created_at: string;
+  updated_at?: string;
   [key: string]: unknown;
 };
 
@@ -39,15 +43,17 @@ export type Target = {
 
 export type FollowUpInsert = {
   company_id: string;
-  customer_id: string | undefined;
+  customer_id: string;
   invoice_id: string | null;
   quote_id: string | null;
   status: string;
-  language: string;
-  tone: string;
-  message: string;
-  note: string | null;
-  promised_date: string | null;
-  next_action_date: string | null;
+  priority?: string;
+  channel?: string;
+  language?: string | null;
+  tone?: string | null;
+  message?: string | null;
+  note?: string | null;
+  promised_date?: string | null;
+  next_action_date?: string | null;
   sent_at?: string;
 };

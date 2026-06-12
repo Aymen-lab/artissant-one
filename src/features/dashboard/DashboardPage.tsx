@@ -5,13 +5,27 @@ import { useDashboardActions, useDashboardStats } from "./dashboard.hooks";
 import { KpiTile, type KpiTileProps } from "./components/KpiTile";
 import { QuickActions } from "./components/QuickActions";
 import { ActionCockpit } from "./components/ActionCockpit";
+import { useEffect } from "react";
+import { toast } from "sonner";
 
 export function DashboardPage() {
   const { profile } = useAuth();
   const cid = profile?.company_id;
 
-  const { data: stats } = useDashboardStats(cid);
-  const { data: actionItems } = useDashboardActions(cid);
+  const { data: stats, error: statsError } = useDashboardStats(cid);
+  const { data: actionItems, error: actionsError } = useDashboardActions(cid);
+
+  useEffect(() => {
+    if (!statsError) return;
+    console.error("[dashboard] failed to load stats", statsError);
+    toast.error(`Impossible de charger le tableau de bord: ${statsError.message}`);
+  }, [statsError]);
+
+  useEffect(() => {
+    if (!actionsError) return;
+    console.error("[dashboard] failed to load actions", actionsError);
+    toast.error(`Impossible de charger les actions: ${actionsError.message}`);
+  }, [actionsError]);
 
   const totalActions =
     (actionItems?.overdueInvoices.length ?? 0) +

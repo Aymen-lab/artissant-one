@@ -5,7 +5,8 @@ export type Company = Database["public"]["Tables"]["companies"]["Row"];
 
 /** Load the company profile for the settings form. */
 export async function fetchCompany(companyId: string) {
-  const { data } = await supabase.from("companies").select("*").eq("id", companyId).single();
+  const { data, error } = await supabase.from("companies").select("*").eq("id", companyId).single();
+  if (error) throw error;
   return data;
 }
 
@@ -22,5 +23,6 @@ export type CompanyProfileUpdate = {
 
 /** Persist editable company profile fields. */
 export async function updateCompany(companyId: string, values: CompanyProfileUpdate) {
-  return supabase.from("companies").update(values).eq("id", companyId);
+  const { error } = await supabase.from("companies").update(values).eq("id", companyId);
+  if (error) throw error;
 }
