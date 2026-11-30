@@ -2,13 +2,127 @@
 @source "../src";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* Artissant-One · "Workshop Shop Drawing" (D09). design-system.md §3–§6 is the planning source;
+   DESIGN.md at the repo root documents what is built here. Light theme only (§2). */
+
+/* ---------- Fonts (self-hosted, design-system §4) ---------- */
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/barlow-400-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/barlow-400-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-500-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-500-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-600-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-600-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-semi-condensed-500-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/barlow-semi-condensed-500-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-semi-condensed-600-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-semi-condensed-600-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  /* Radius: 2 px for sheets, inputs and buttons; 999 px (rounded-full) only for count badges. */
+  --radius-xs: var(--radius);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+
+  /* shadcn semantic names, mapped onto the palette below */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -40,71 +154,196 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Plus Jakarta Sans", "Inter", sans-serif;
+
+  /* Workshop Shop Drawing palette as utilities (bg-paper, text-ink, border-line-strong, …) */
+  --color-paper: var(--paper);
+  --color-ground: var(--ground);
+  --color-grid: var(--grid);
+  --color-ink: var(--ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-graphite: var(--graphite);
+  --color-graphite-2: var(--graphite-2);
+  --color-rail-text: var(--rail-text);
+  --color-rail-rule: var(--rail-rule);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-hover: var(--hover);
+  --color-row-hover: var(--row-hover);
+  --color-teal: var(--teal);
+  --color-teal-ink: var(--teal-ink);
+  --color-teal-soft: var(--teal-soft);
+  --color-amber: var(--amber);
+  --color-amber-ink: var(--amber-ink);
+  --color-amber-soft: var(--amber-soft);
+  --color-red: var(--red);
+  --color-red-soft: var(--red-soft);
+
+  /* Type: Barlow for text, Barlow Semi Condensed for titles and every numeral (§4).
+     Noto Kufi Arabic is the declared RTL fallback; it is not loaded at launch (D08). */
+  --font-sans: "Barlow", "Noto Kufi Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Barlow Semi Condensed", "Barlow", "Noto Kufi Arabic", system-ui, sans-serif;
+
+  --shadow-overlay: var(--overlay-shadow);
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 2px;
 
-  /* Navy primary, white bg, light grey neutrals, orange accent */
-  --background: oklch(0.985 0.003 240);
-  --foreground: oklch(0.22 0.04 250);
+  /* Palette (design-system §3; OKLCH round-trips to the approved hex, checked in tokens.test.ts) */
+  --paper: oklch(1 0 0); /* #FFFFFF sheets, cards, dialogs, inputs */
+  --ground: oklch(0.9722 0.0034 247.86); /* #F4F6F8 app background, under the grid */
+  --grid: oklch(0.9442 0.0069 247.9); /* #E9EDF1 construction-grid hairlines, ground only */
+  --ink: oklch(0.2823 0.0329 247.35); /* #1C2B39 text, primary buttons, emphasised outlines */
+  --ink-hover: oklch(0.3519 0.0399 247.67); /* #2A3D4F primary hover */
+  --graphite: oklch(0.3146 0.0278 246.66); /* #26333F rail and mobile top bar */
+  --graphite-2: oklch(0.3714 0.0297 244.87); /* #33424F rail selected / hover */
+  --rail-text: oklch(0.8585 0.0156 241.8); /* #C8D2DA rail text */
+  --rail-rule: oklch(0.4014 0.0292 244.77); /* #3B4A57 rail dividers */
+  --line: oklch(0.8909 0.0112 243.67); /* #D5DCE2 hairline dividers */
+  --line-strong: oklch(0.6365 0.0254 246.22); /* #7F8D9A input borders, uncovered outline */
+  --hover: oklch(0.9567 0.0052 247.88); /* #EEF1F4 secondary hover */
+  --row-hover: oklch(0.9839 0.0025 228.78); /* #F8FAFB row hover */
+  --teal: oklch(0.5246 0.0966 174.06); /* #0E7C66 accent, focus, collected */
+  --teal-ink: oklch(0.4724 0.0866 174.31); /* #0B6B58 teal text on teal tint */
+  --teal-soft: oklch(0.9489 0.0167 178.27); /* #E3F2EE selection and success tint */
+  --amber: oklch(0.6264 0.1248 70.45); /* #B7791F pending fill and hatch, never text */
+  --amber-ink: oklch(0.474 0.0944 72.36); /* #7C5210 pending text */
+  --amber-soft: oklch(0.9609 0.0273 83.54); /* #FBF1DE pending tint */
+  --red: oklch(0.5433 0.174 29.7); /* #C0392B faults only */
+  --red-soft: oklch(0.9432 0.0223 27.81); /* #FBE7E4 fault tint */
 
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.04 250);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.04 250);
+  --overlay-shadow: 0 8px 24px rgb(28 43 57 / 0.16);
+  --hatch: repeating-linear-gradient(135deg, var(--amber) 0 2px, transparent 2px 5px);
+  --ease-out-drawing: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --primary: oklch(0.27 0.08 256); /* navy */
-  --primary-foreground: oklch(0.99 0.005 240);
+  /* shadcn semantic mapping */
+  --background: var(--ground);
+  --foreground: var(--ink);
+  --card: var(--paper);
+  --card-foreground: var(--ink);
+  --popover: var(--paper);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--paper);
+  --secondary: var(--hover);
+  --secondary-foreground: var(--ink);
+  --muted: var(--ground);
+  --muted-foreground: oklch(0.5193 0.0283 242.74); /* #5B6B78 design token "muted" */
+  --accent: var(--teal-soft);
+  --accent-foreground: var(--teal-ink);
+  --success: var(--teal);
+  --success-foreground: var(--paper);
+  --warning: var(--amber-ink); /* text-safe; amber itself is fill-only */
+  --warning-foreground: var(--paper);
+  --destructive: var(--red);
+  --destructive-foreground: var(--paper);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--teal);
 
-  --secondary: oklch(0.955 0.008 240);
-  --secondary-foreground: oklch(0.27 0.08 256);
+  --sidebar: var(--graphite);
+  --sidebar-foreground: var(--rail-text);
+  --sidebar-primary: var(--paper);
+  --sidebar-primary-foreground: var(--ink);
+  --sidebar-accent: var(--graphite-2);
+  --sidebar-accent-foreground: var(--paper);
+  --sidebar-border: var(--rail-rule);
+  --sidebar-ring: var(--teal);
+}
 
-  --muted: oklch(0.96 0.005 240);
-  --muted-foreground: oklch(0.5 0.02 250);
-
-  --accent: oklch(0.72 0.18 47); /* orange */
-  --accent-foreground: oklch(0.99 0.005 60);
-
-  --success: oklch(0.7 0.16 155);
-  --success-foreground: oklch(0.99 0.01 155);
-  --warning: oklch(0.78 0.16 75);
-  --warning-foreground: oklch(0.2 0.05 75);
-  --destructive: oklch(0.62 0.23 27);
-  --destructive-foreground: oklch(0.99 0.01 27);
-
-  --border: oklch(0.92 0.008 240);
-  --input: oklch(0.92 0.008 240);
-  --ring: oklch(0.72 0.18 47);
-
-  --sidebar: oklch(0.22 0.05 256);
-  --sidebar-foreground: oklch(0.92 0.01 240);
-  --sidebar-primary: oklch(0.72 0.18 47);
-  --sidebar-primary-foreground: oklch(0.99 0.005 60);
-  --sidebar-accent: oklch(0.3 0.07 256);
-  --sidebar-accent-foreground: oklch(0.99 0.005 240);
-  --sidebar-border: oklch(0.3 0.06 256);
-  --sidebar-ring: oklch(0.72 0.18 47);
+:lang(ar) {
+  --font-sans: "Noto Kufi Arabic", "Barlow", system-ui, sans-serif;
+  --font-display: "Noto Kufi Arabic", "Barlow Semi Condensed", system-ui, sans-serif;
 }
 
 @layer base {
   * {
     border-color: var(--color-border);
   }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
     -webkit-font-smoothing: antialiased;
+    caret-color: var(--ink);
+  }
+  @media (min-width: 768px) {
+    body {
+      font-size: 15px;
+      line-height: 22px;
+    }
   }
   h1,
   h2,
   h3,
   h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+  }
+  ::selection {
+    background: var(--teal-soft);
+    color: var(--ink);
+  }
+  * {
+    scrollbar-color: var(--line-strong) transparent;
+    scrollbar-width: thin;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 2px;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+}
+
+/* 24 px construction grid, on the ground only (design-system §5); absent in print. */
+@utility bg-construction {
+  background-color: var(--ground);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Every amount, dimension and document number: condensed tabular figures (§4). */
+@utility money {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pending money: 45° amber hatch, so pending never relies on colour alone (§3). */
+@utility hatch-pending {
+  background: var(--hatch);
+  box-shadow: inset 0 0 0 1px var(--amber);
+}
+
+/* Section heading: the drafting title-block voice (§4 as amended, 15/20 uppercase). */
+@utility section-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Directional icons (chevrons, arrows, back) mirror in RTL (§9, R-16). */
+@utility rtl-flip {
+  &:where([dir="rtl"], [dir="rtl"] *) {
+    scale: -1 1;
   }
 }
 
@@ -114,28 +353,45 @@
 
 .quote-workspace-tabs [role="tab"] {
   border-radius: 0;
-  border-bottom: 3px solid transparent;
+  border-block-end: 2px solid transparent;
   background: transparent;
-  padding: 0.75rem 1rem;
+  min-height: 44px;
+  padding: 0.625rem 1rem;
   box-shadow: none;
-  color: var(--color-muted-foreground);
-  font-weight: 800;
+  color: var(--muted-foreground);
+  font-weight: 600;
 }
 
 .quote-workspace-tabs [role="tab"][data-state="active"] {
-  border-bottom-color: var(--color-accent);
+  border-block-end-color: var(--teal);
   background: transparent;
-  color: var(--color-primary);
+  color: var(--ink);
   box-shadow: none;
 }
 
-/* Print styles for PDF quote / invoice */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Print styles for PDF quote / invoice: ink only, no grid. */
 @media print {
   .screen-only {
     display: none !important;
   }
   .print-only {
     display: block !important;
+  }
+  body {
+    background: #fff;
+  }
+  .bg-construction {
+    background: #fff;
   }
   body * {
     visibility: hidden;
@@ -146,7 +402,7 @@
   }
   .print-area {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 0;
     width: 100%;
   }

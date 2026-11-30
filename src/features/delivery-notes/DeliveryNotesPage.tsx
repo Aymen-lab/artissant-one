@@ -30,7 +30,7 @@ export function DeliveryNotesPage() {
           </div>
         </div>
         <Button variant="outline" onClick={() => nav({ to: "/invoices" })}>
-          <Truck className="size-4 mr-2" />
+          <Truck className="size-4 me-2" />
           Creer depuis un devis ou une facture
         </Button>
       </div>

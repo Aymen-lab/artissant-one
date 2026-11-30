@@ -194,7 +194,7 @@ export function WhatsAppRelanceComposer({ target, history, onClose, onSaved, com
       </div>
 
       <Button variant="outline" onClick={gen} disabled={busy}>
-        <Sparkles className="mr-2 size-4" />
+        <Sparkles className="me-2 size-4" />
         {busy ? "Generation..." : "Generer le message IA"}
       </Button>
       <textarea
@@ -280,7 +280,7 @@ export function WhatsAppRelanceComposer({ target, history, onClose, onSaved, com
           Enregistrer le suivi
         </Button>
         <Button onClick={sendAndLog} disabled={!msg}>
-          <MessageCircle className="mr-2 size-4" />
+          <MessageCircle className="me-2 size-4" />
           Envoyer via WhatsApp
         </Button>
       </DialogFooter>

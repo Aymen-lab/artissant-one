@@ -576,7 +576,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
         <QuoteLifecycleStrip stages={lifecycleStages} />
 
         <Tabs value={defaultTab} onValueChange={setTab} className="screen-only">
-          <div className="overflow-hidden rounded-[14px]">
+          <div className="overflow-hidden rounded-sm">
             <TabsList className="quote-workspace-tabs flex h-auto w-full justify-start overflow-x-auto rounded-none rounded-t-[14px] border border-b-0 bg-card p-0 text-muted-foreground">
               <TabsTrigger value="overview">Aperçu</TabsTrigger>
               <TabsTrigger value="quote">Devis</TabsTrigger>
@@ -764,13 +764,13 @@ function QuoteCaseHeader({
           to={backTo}
           className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="mr-1 size-4" />
+          <ArrowLeft className="me-1 size-4" />
           {backLabel}
         </Link>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-2xl font-black tracking-tight">{title}</h1>
+              <h1 className="font-display text-2xl font-semibold">{title}</h1>
               <Badge className={STATUS_META[status]?.cls}>
                 {STATUS_META[status]?.label ?? status}
               </Badge>
@@ -789,7 +789,7 @@ function QuoteCaseHeader({
           <div className="flex flex-wrap items-center gap-2 lg:justify-end">
             {primary && PrimaryIcon && (
               <Button onClick={primary.action} disabled={primary.disabled || busy}>
-                <PrimaryIcon className="mr-2 size-4" />
+                <PrimaryIcon className="me-2 size-4" />
                 {primary.label}
               </Button>
             )}
@@ -801,32 +801,32 @@ function QuoteCaseHeader({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem disabled={!capabilities.canEditQuote} onClick={onEdit}>
-                  <Edit className="mr-2 size-4" />
+                  <Edit className="me-2 size-4" />
                   Modifier
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={!capabilities.canDuplicateQuote || busy}
                   onClick={onDuplicate}
                 >
-                  <Copy className="mr-2 size-4" />
+                  <Copy className="me-2 size-4" />
                   Dupliquer
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={!capabilities.canCreateAmendment || busy}
                   onClick={onAmendment}
                 >
-                  <GitBranch className="mr-2 size-4" />
+                  <GitBranch className="me-2 size-4" />
                   Avenant
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onPrint}>
-                  <Printer className="mr-2 size-4" />
+                  <Printer className="me-2 size-4" />
                   Imprimer / PDF
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={!capabilities.canArchiveQuote || busy}
                   onClick={onArchive}
                 >
-                  <Archive className="mr-2 size-4" />
+                  <Archive className="me-2 size-4" />
                   Archiver
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -959,11 +959,11 @@ function QuoteDocumentTab({
       )}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" disabled={!capabilities.canEditQuote} onClick={onEdit}>
-          <Edit className="mr-2 size-4" />
+          <Edit className="me-2 size-4" />
           Modifier
         </Button>
         <Button variant="outline" size="sm" onClick={onDuplicate}>
-          <Copy className="mr-2 size-4" />
+          <Copy className="me-2 size-4" />
           Dupliquer
         </Button>
         <Button
@@ -972,11 +972,11 @@ function QuoteDocumentTab({
           disabled={!capabilities.canCreateAmendment}
           onClick={onAmendment}
         >
-          <GitBranch className="mr-2 size-4" />
+          <GitBranch className="me-2 size-4" />
           Avenant
         </Button>
         <Button variant="outline" size="sm" onClick={onPrint}>
-          <Printer className="mr-2 size-4" />
+          <Printer className="me-2 size-4" />
           PDF
         </Button>
         <Button
@@ -985,7 +985,7 @@ function QuoteDocumentTab({
           disabled={!capabilities.canArchiveQuote}
           onClick={onArchive}
         >
-          <Archive className="mr-2 size-4" />
+          <Archive className="me-2 size-4" />
           Archiver
         </Button>
       </div>
@@ -1063,7 +1063,7 @@ function QuoteWorkTab({
               disabled={!capabilities.canChangeWorkStatus}
               onClick={onOpenWorkDialog}
             >
-              <Hammer className="mr-2 size-4" />
+              <Hammer className="me-2 size-4" />
               Changer statut
             </Button>
             <Button
@@ -1072,11 +1072,11 @@ function QuoteWorkTab({
               disabled={!capabilities.canCreateDeliveryNote}
               onClick={onOpenDelivery}
             >
-              <Truck className="mr-2 size-4" />
+              <Truck className="me-2 size-4" />
               Bon livraison / pose
             </Button>
             <Button size="sm" disabled={!capabilities.canCompleteWork} onClick={onComplete}>
-              <CheckCircle2 className="mr-2 size-4" />
+              <CheckCircle2 className="me-2 size-4" />
               Terminer
             </Button>
           </div>
@@ -1212,7 +1212,7 @@ function QuoteFinanceTab({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
               <span className="text-muted-foreground">Aucune facture créée.</span>
               <Button size="sm" disabled={!capabilities.canCreateInvoice} onClick={onInvoice}>
-                <FileCheck className="mr-2 size-4" />
+                <FileCheck className="me-2 size-4" />
                 Créer la facture
               </Button>
             </div>
@@ -1473,10 +1473,10 @@ function SummaryCard({
     <button
       type="button"
       onClick={() => onTab(tab)}
-      className="rounded-[12px] border bg-card p-3 text-left transition-colors hover:bg-muted/30"
+      className="rounded-sm border bg-card p-3 text-start transition-colors hover:bg-muted/30"
     >
-      <div className="text-[11px] font-extrabold uppercase text-muted-foreground">{label}</div>
-      <div className="mt-1 truncate text-sm font-black">{value}</div>
+      <div className="text-[11px] font-semibold uppercase text-muted-foreground">{label}</div>
+      <div className="mt-1 truncate text-sm font-semibold">{value}</div>
     </button>
   );
 }
@@ -1485,14 +1485,14 @@ function RecommendedActionCard({ action }: { action: string }) {
   return (
     <Card className="border-accent/30 bg-accent/10">
       <CardContent className="flex items-center gap-3 p-4">
-        <div className="grid size-10 place-items-center rounded-[10px] bg-accent text-accent-foreground">
+        <div className="grid size-10 place-items-center rounded-sm bg-accent text-accent-foreground">
           <Hammer className="size-5" />
         </div>
         <div>
-          <div className="text-xs font-extrabold uppercase text-muted-foreground">
+          <div className="text-xs font-semibold uppercase text-muted-foreground">
             Action recommandée
           </div>
-          <div className="font-black">{action}</div>
+          <div className="font-semibold">{action}</div>
         </div>
       </CardContent>
     </Card>
@@ -1509,8 +1509,8 @@ function WorkStatusCard({
   return (
     <Card>
       <CardContent className="p-4">
-        <div className="text-xs font-extrabold uppercase text-muted-foreground">Statut travaux</div>
-        <div className="mt-1 font-black">{QUOTE_WORK_STATUS_LABELS[status]}</div>
+        <div className="text-xs font-semibold uppercase text-muted-foreground">Statut travaux</div>
+        <div className="mt-1 font-semibold">{QUOTE_WORK_STATUS_LABELS[status]}</div>
         <div className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
           <CalendarDays className="size-3.5" />
           {plannedInstallationDate ? `Pose ${plannedInstallationDate}` : "Aucune pose planifiée"}
@@ -1530,10 +1530,10 @@ function DeliveryProgressCard({
   return (
     <Card>
       <CardContent className="p-4">
-        <div className="text-xs font-extrabold uppercase text-muted-foreground">
+        <div className="text-xs font-semibold uppercase text-muted-foreground">
           Livraison / pose
         </div>
-        <div className="mt-1 font-black">
+        <div className="mt-1 font-semibold">
           {workflow.confirmedDeliveredQuantity.toLocaleString("fr-FR")} /{" "}
           {workflow.orderedQuantity.toLocaleString("fr-FR")}
         </div>
@@ -1555,9 +1555,9 @@ function FinancialSummaryCard({
   return (
     <Card>
       <CardContent className="p-4">
-        <div className="text-xs font-extrabold uppercase text-muted-foreground">{label}</div>
+        <div className="text-xs font-semibold uppercase text-muted-foreground">{label}</div>
         <div
-          className={`mt-1 text-xl font-black ${tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : ""}`}
+          className={`mt-1 text-xl font-semibold ${tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : ""}`}
         >
           {value}
         </div>

@@ -181,7 +181,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
             search={backSearch}
             className="inline-flex items-center text-sm font-semibold text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="mr-1 size-4" />
+            <ArrowLeft className="me-1 size-4" />
             Factures / {inv.invoice_number}
           </Link>
           <div className="flex flex-wrap gap-2">
@@ -199,23 +199,21 @@ export function InvoiceDetailPage({ id }: { id: string }) {
               onClick={() => setCancelOpen(true)}
               disabled={!canCancel || cancelling}
             >
-              <Ban className="mr-2 size-4" />
+              <Ban className="me-2 size-4" />
               Annuler
             </Button>
             <Button variant="outline" size="sm" onClick={() => window.print()}>
-              <Printer className="mr-2 size-4" />
+              <Printer className="me-2 size-4" />
               Imprimer / PDF
             </Button>
           </div>
         </div>
 
-        <header className="rounded-lg border bg-card p-5 shadow-sm">
+        <header className="rounded-lg border bg-card p-5">
           <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-3xl font-black tracking-tight">
-                  {inv.invoice_number}
-                </h1>
+                <h1 className="truncate text-3xl font-semibold">{inv.invoice_number}</h1>
                 <Badge className={`border ${meta.badgeClass}`}>{meta.label}</Badge>
                 {displayStatus !== "cancelled" && displayStatus !== "draft" && (
                   <Badge className="border border-primary/20 bg-primary/10 text-primary">
@@ -224,15 +222,15 @@ export function InvoiceDetailPage({ id }: { id: string }) {
                 )}
               </div>
               <div className="mt-3 space-y-1 text-sm">
-                <div className="font-bold">{inv.customers?.name ?? "Client non renseigne"}</div>
+                <div className="font-semibold">{inv.customers?.name ?? "Client non renseigne"}</div>
                 <div className="text-muted-foreground">
                   {inv.quotes?.project_name || inv.quotes?.quote_number || "Facture directe"}
                 </div>
                 <div className="text-muted-foreground">Emise le {fmtD(inv.created_at)}</div>
               </div>
             </div>
-            <div className="rounded-md bg-muted/40 p-4 text-right">
-              <div className="text-3xl font-black tracking-tight">
+            <div className="rounded-md bg-muted/40 p-4 text-end">
+              <div className="text-3xl font-semibold">
                 {formatTND(
                   displayStatus === "draft" ? financial.invoiceTotal : financial.remainingBalance,
                 )}
@@ -256,10 +254,10 @@ export function InvoiceDetailPage({ id }: { id: string }) {
           </div>
           <div className="mt-5 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="text-xs font-bold uppercase text-muted-foreground">
+              <div className="text-xs font-semibold uppercase text-muted-foreground">
                 Prochaine etape
               </div>
-              <div className="mt-1 font-bold">{recommended.label}</div>
+              <div className="mt-1 font-semibold">{recommended.label}</div>
               {!canRelance && recommended.action === "relance" && (
                 <div className="mt-1 text-sm text-destructive">Numero WhatsApp manquant</div>
               )}
@@ -271,7 +269,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
                 variant={recommended.action === "relance" ? "destructive" : "default"}
                 className="w-full sm:w-auto"
               >
-                {recommended.action === "relance" && <MessageCircle className="mr-2 size-4" />}
+                {recommended.action === "relance" && <MessageCircle className="me-2 size-4" />}
                 {recommended.buttonLabel}
               </Button>
             )}
@@ -280,14 +278,14 @@ export function InvoiceDetailPage({ id }: { id: string }) {
 
         <InvoiceLifecycle status={displayStatus} />
 
-        <section className="overflow-hidden rounded-lg border bg-card shadow-sm">
+        <section className="overflow-hidden rounded-lg border bg-card">
           <div className="flex gap-1 overflow-x-auto border-b bg-card px-3">
             {TABS.map((item) => (
               <button
                 key={item.value}
                 type="button"
                 onClick={() => setTab(item.value)}
-                className={`border-b-2 px-4 py-3 text-sm font-bold ${
+                className={`border-b-2 px-4 py-3 text-sm font-semibold ${
                   tab === item.value
                     ? "border-primary text-primary"
                     : "border-transparent text-muted-foreground hover:text-foreground"
@@ -489,14 +487,14 @@ function InvoiceLifecycle({ status }: { status: InvoiceDisplayStatus }) {
 
   if (status === "cancelled") {
     return (
-      <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm font-bold text-destructive">
+      <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm font-semibold text-destructive">
         Cycle annule - cette facture ne doit plus recevoir de paiement ni de relance.
       </div>
     );
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card p-4 shadow-sm">
+    <div className="overflow-x-auto rounded-lg border bg-card p-4">
       <div className="flex min-w-[620px] items-center gap-2">
         {LIFECYCLE.map((stage, index) => {
           const complete = index < stageIndex || status === "paid";
@@ -504,7 +502,7 @@ function InvoiceLifecycle({ status }: { status: InvoiceDisplayStatus }) {
           return (
             <div key={stage} className="flex flex-1 items-center gap-2">
               <div
-                className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-black ${
+                className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold ${
                   complete
                     ? "bg-success text-success-foreground"
                     : current
@@ -514,7 +512,9 @@ function InvoiceLifecycle({ status }: { status: InvoiceDisplayStatus }) {
               >
                 {index + 1}
               </div>
-              <div className={`text-sm font-bold ${current ? "text-primary" : ""}`}>{stage}</div>
+              <div className={`text-sm font-semibold ${current ? "text-primary" : ""}`}>
+                {stage}
+              </div>
               {index < LIFECYCLE.length - 1 && <div className="h-px flex-1 bg-border" />}
             </div>
           );
@@ -572,7 +572,7 @@ function OverviewTab({ inv, financial, payments, deposits, followups, onPay, rea
         <Info label="Date d'echeance" value={fmtD(inv.due_date)} />
         {!readOnly && financial.remainingBalance > 0 && (
           <Button className="mt-4 w-full" onClick={onPay}>
-            <Plus className="mr-2 size-4" />
+            <Plus className="me-2 size-4" />
             Encaisser
           </Button>
         )}
@@ -590,7 +590,7 @@ function InvoiceScreenDocument({ invoice, lines, financial }: any) {
             <Receipt className="size-5" />
           </div>
           <div>
-            <div className="font-black">{invoice.invoice_number}</div>
+            <div className="font-semibold">{invoice.invoice_number}</div>
             <div className="text-sm text-muted-foreground">Vue compacte de la facture ecran</div>
           </div>
         </div>
@@ -602,10 +602,10 @@ function InvoiceScreenDocument({ invoice, lines, financial }: any) {
         <table className="w-full min-w-[620px] text-sm">
           <thead className="bg-muted/60 text-xs uppercase text-muted-foreground">
             <tr>
-              <th className="p-3 text-left">Designation</th>
-              <th className="p-3 text-left">Dimensions</th>
-              <th className="p-3 text-right">Quantite</th>
-              <th className="p-3 text-right">Total</th>
+              <th className="p-3 text-start">Designation</th>
+              <th className="p-3 text-start">Dimensions</th>
+              <th className="p-3 text-end">Quantite</th>
+              <th className="p-3 text-end">Total</th>
             </tr>
           </thead>
           <tbody className="divide-y bg-background">
@@ -613,16 +613,16 @@ function InvoiceScreenDocument({ invoice, lines, financial }: any) {
               lines.map((line: InvoiceLineSnapshot) => (
                 <tr key={line.id}>
                   <td className="p-3">
-                    <div className="font-bold">{line.designation}</div>
+                    <div className="font-semibold">{line.designation}</div>
                     <div className="text-xs text-muted-foreground">
                       {[line.product_type, line.category].filter(Boolean).join(" - ")}
                     </div>
                   </td>
                   <td className="p-3 text-muted-foreground">{line.dimensions || "-"}</td>
-                  <td className="p-3 text-right">
+                  <td className="p-3 text-end">
                     {Number(line.quantity)} {line.unit}
                   </td>
-                  <td className="p-3 text-right font-black">{formatTND(line.line_total)}</td>
+                  <td className="p-3 text-end font-semibold">{formatTND(line.line_total)}</td>
                 </tr>
               ))
             ) : (
@@ -635,7 +635,7 @@ function InvoiceScreenDocument({ invoice, lines, financial }: any) {
           </tbody>
         </table>
       </div>
-      <div className="ml-auto mt-4 max-w-sm space-y-2 rounded-md bg-muted/40 p-4 text-sm">
+      <div className="ms-auto mt-4 max-w-sm space-y-2 rounded-md bg-muted/40 p-4 text-sm">
         <Info label="Total TTC" value={formatTND(financial.invoiceTotal)} />
         <Info label="Deja paye" value={formatTND(financial.paidTotal)} success />
         <Info label="Reste" value={formatTND(financial.remainingBalance)} danger />
@@ -691,7 +691,7 @@ function LinkedDocumentsTab({ inv, lines, deliveryNotes, financial }: any) {
               onClick={(e) => !row.href && e.preventDefault()}
               className="grid gap-2 p-3 text-sm hover:bg-muted/30 sm:grid-cols-[150px_1fr_120px_120px]"
             >
-              <div className="font-bold">{row.type}</div>
+              <div className="font-semibold">{row.type}</div>
               <div>
                 <div className="font-semibold">{row.number}</div>
                 <div className="text-xs text-muted-foreground">{row.description}</div>
@@ -709,7 +709,7 @@ function LinkedDocumentsTab({ inv, lines, deliveryNotes, financial }: any) {
         )}
       </div>
       <div className="mt-4 rounded-md border border-warning/30 bg-warning/10 p-4 text-sm">
-        <div className="font-bold">Changement de perimetre</div>
+        <div className="font-semibold">Changement de perimetre</div>
         <div className="mt-1 text-muted-foreground">
           Si un avenant accepte modifie des elements deja factures, la facture emise reste
           inchangee. Les corrections doivent passer par un avoir et/ou une facture complementaire.
@@ -721,8 +721,8 @@ function LinkedDocumentsTab({ inv, lines, deliveryNotes, financial }: any) {
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-md border bg-card p-4 shadow-sm">
-      <h2 className="mb-4 text-sm font-black uppercase text-muted-foreground">{title}</h2>
+    <div className="rounded-md border bg-card p-4">
+      <h2 className="mb-4 text-sm font-semibold uppercase text-muted-foreground">{title}</h2>
       {children}
     </div>
   );
@@ -733,7 +733,7 @@ function Info({ label, value, success, danger }: any) {
     <div className="flex items-center justify-between gap-3 border-b py-2 last:border-b-0">
       <span className="text-sm text-muted-foreground">{label}</span>
       <span
-        className={`text-right text-sm font-black ${success ? "text-success" : danger ? "text-destructive" : ""}`}
+        className={`text-end text-sm font-semibold ${success ? "text-success" : danger ? "text-destructive" : ""}`}
       >
         {value}
       </span>
@@ -748,7 +748,7 @@ function Activity({ label, date }: { label: string; date: string | null | undefi
         <FileText className="size-3.5" />
       </div>
       <div>
-        <div className="text-sm font-bold">{label}</div>
+        <div className="text-sm font-semibold">{label}</div>
         <div className="text-xs text-muted-foreground">{fmtD(date)}</div>
       </div>
     </div>

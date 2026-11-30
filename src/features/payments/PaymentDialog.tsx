@@ -189,11 +189,11 @@ export function PaymentDialog({ invoice, payment, open, onOpenChange, onSuccess 
                 <Button
                   variant="outline"
                   className={cn(
-                    "w-full justify-start text-left font-normal",
+                    "w-full justify-start text-start font-normal",
                     !paidAt && "text-muted-foreground",
                   )}
                 >
-                  <CalendarIcon className="mr-2 size-4" />
+                  <CalendarIcon className="me-2 size-4" />
                   {paidAt ? format(paidAt, "dd/MM/yyyy", { locale: fr }) : "Sélectionner"}
                 </Button>
               </PopoverTrigger>

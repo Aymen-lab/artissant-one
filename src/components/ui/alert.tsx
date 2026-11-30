@@ -3,14 +3,17 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
+// Notices: full border plus tint (design-system §6), never a one-sided bar.
 const alertVariants = cva(
-  "relative w-full rounded-lg border px-4 py-3 text-sm [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-foreground [&>svg~*]:pl-7",
+  "relative flex w-full gap-3 rounded-sm px-3.5 py-3 text-sm leading-5 [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-background text-foreground",
-        destructive:
-          "border-destructive/50 text-destructive dark:border-destructive [&>svg]:text-destructive",
+        default: "border border-line-strong bg-paper text-ink",
+        destructive: "border-[1.5px] border-red bg-red-soft text-ink [&>svg]:text-red",
+        pending: "border-[1.5px] border-amber bg-amber-soft text-amber-ink",
+        success: "border-[1.5px] border-teal bg-teal-soft text-teal-ink",
+        blocked: "border-[1.5px] border-dashed border-line-strong bg-ground text-ink",
       },
     },
     defaultVariants: {
@@ -29,11 +32,7 @@ Alert.displayName = "Alert";
 
 const AlertTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
-    <h5
-      ref={ref}
-      className={cn("mb-1 font-medium leading-none tracking-tight", className)}
-      {...props}
-    />
+    <h5 ref={ref} className={cn("mb-1 font-sans font-semibold", className)} {...props} />
   ),
 );
 AlertTitle.displayName = "AlertTitle";

@@ -94,7 +94,7 @@ export function ProductsPage() {
     <div className="mx-auto max-w-7xl space-y-4">
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-3xl font-black tracking-tight">Produits</h1>
+          <h1 className="text-3xl font-semibold">Produits</h1>
           <p className="mt-1 text-muted-foreground">
             Créez un catalogue simple pour réutiliser vos prestations dans les devis.
           </p>
@@ -130,15 +130,15 @@ export function ProductsPage() {
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative min-w-[260px] flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Rechercher un produit..."
-            className="h-11 rounded-[11px] bg-card pl-9"
+            className="h-11 rounded-sm bg-card ps-9"
           />
         </div>
-        <div className="inline-flex rounded-[11px] bg-muted p-1">
+        <div className="inline-flex rounded-sm bg-muted p-1">
           {[
             ["all", "Tous"],
             ["active", "Actifs"],
@@ -149,8 +149,8 @@ export function ProductsPage() {
               type="button"
               onClick={() => setFilter(value as ProductFilter)}
               className={cn(
-                "rounded-md px-3 py-2 text-xs font-bold text-muted-foreground",
-                filter === value && "bg-card text-foreground shadow-sm",
+                "rounded-md px-3 py-2 text-xs font-semibold text-muted-foreground",
+                filter === value && "bg-card text-foreground ",
               )}
             >
               {label}
@@ -160,13 +160,13 @@ export function ProductsPage() {
       </div>
 
       <Card className="overflow-hidden">
-        <div className="hidden grid-cols-[minmax(260px,1.55fr)_150px_100px_150px_105px_120px] gap-4 border-b bg-muted/35 px-5 py-3 text-[10px] font-black uppercase tracking-[0.06em] text-muted-foreground lg:grid">
+        <div className="hidden grid-cols-[minmax(260px,1.55fr)_150px_100px_150px_105px_120px] gap-4 border-b bg-muted/35 px-5 py-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground lg:grid">
           <div>Produit</div>
           <div>Type de produit</div>
           <div>Unité</div>
           <div>Prix de base</div>
           <div>Statut</div>
-          <div className="text-right">Actions</div>
+          <div className="text-end">Actions</div>
         </div>
         {isLoading ? (
           <div className="space-y-2 p-4">
@@ -249,8 +249,8 @@ function SummaryCard({
   return (
     <Card>
       <CardContent className="p-4">
-        <div className="text-[11px] font-black uppercase text-muted-foreground">{label}</div>
-        <div className="mt-1 truncate text-xl font-black">{value}</div>
+        <div className="text-[11px] font-semibold uppercase text-muted-foreground">{label}</div>
+        <div className="mt-1 truncate text-xl font-semibold">{value}</div>
         <div className="mt-1 truncate text-xs text-muted-foreground">{detail}</div>
       </CardContent>
     </Card>
@@ -269,17 +269,17 @@ function ProductRow({
   return (
     <div className="grid gap-3 border-b px-5 py-4 last:border-b-0 hover:bg-muted/20 lg:grid-cols-[minmax(260px,1.55fr)_150px_100px_150px_105px_120px] lg:items-center">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="grid size-10 shrink-0 place-items-center rounded-[11px] bg-muted text-muted-foreground">
+        <div className="grid size-10 shrink-0 place-items-center rounded-sm bg-muted text-muted-foreground">
           <Package className="size-4" />
         </div>
         <div className="min-w-0">
-          <div className="truncate font-bold">{product.name}</div>
+          <div className="truncate font-semibold">{product.name}</div>
         </div>
       </div>
       <Cell label="Type">{product.product_type}</Cell>
       <Cell label="Unité">{UNITS[product.unit] ?? product.unit}</Cell>
       <Cell label="Prix">
-        <span className="font-black tabular-nums">{formatTND(product.base_price)}</span>
+        <span className="font-semibold tabular-nums">{formatTND(product.base_price)}</span>
       </Cell>
       <Cell label="Statut">
         <Badge
@@ -317,7 +317,7 @@ function ProductRow({
 function Cell({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <span className="mr-2 text-[11px] font-semibold text-muted-foreground lg:hidden">
+      <span className="me-2 text-[11px] font-semibold text-muted-foreground lg:hidden">
         {label}
       </span>
       {children}
@@ -331,7 +331,7 @@ function EmptyState() {
       <div className="mx-auto mb-3 grid size-12 place-items-center rounded-md bg-muted text-muted-foreground">
         <Package className="size-5" />
       </div>
-      <div className="font-bold">Aucun produit dans le catalogue.</div>
+      <div className="font-semibold">Aucun produit dans le catalogue.</div>
       <div className="mt-1 text-sm text-muted-foreground">
         Ajoutez vos produits fréquents pour créer les devis plus rapidement.
       </div>

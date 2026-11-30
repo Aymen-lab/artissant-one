@@ -40,12 +40,12 @@ export function ProductSelectorDialog({
           <DialogTitle>Ajouter depuis le catalogue</DialogTitle>
         </DialogHeader>
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Rechercher un produit..."
-            className="pl-9"
+            className="ps-9"
           />
         </div>
         <div className="max-h-[460px] overflow-auto rounded-md border">
@@ -78,7 +78,7 @@ export function ProductSelectorDialog({
                     </div>
                   </div>
                 </div>
-                <div className="font-bold tabular-nums">{formatTND(product.base_price)}</div>
+                <div className="font-semibold tabular-nums">{formatTND(product.base_price)}</div>
                 <Button
                   size="sm"
                   onClick={() => {

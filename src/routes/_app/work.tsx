@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { WorkPage } from "@/features/work/WorkPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// T110 / D11.2: Travaux left the navigation; accepted work is the "Acceptés" quote filter.
 export const Route = createFileRoute("/_app/work")({
-  head: () => ({ meta: [{ title: "Travaux - PVALUX" }] }),
-  component: WorkPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/quotes", search: { filter: "accepted" }, replace: true });
+  },
 });

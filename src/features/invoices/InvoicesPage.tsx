@@ -142,7 +142,7 @@ export function InvoicesPage() {
     <div className="mx-auto w-full max-w-[1540px] space-y-5 bg-muted/30 p-3 sm:p-6 lg:p-8">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-black tracking-tight">Factures</h1>
+          <h1 className="text-3xl font-semibold">Factures</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Suivez les factures emises, les paiements et les montants restant a encaisser.
           </p>
@@ -159,10 +159,10 @@ export function InvoicesPage() {
         <Kpi label="Factures payees" value={`${paidInvoices}`} success />
       </section>
 
-      <section className="space-y-3 rounded-lg border bg-card p-3 shadow-sm">
+      <section className="space-y-3 rounded-lg border bg-card p-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full lg:max-w-md">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Rechercher une facture, un client..."
               value={search}
@@ -170,7 +170,7 @@ export function InvoicesPage() {
                 setSearch(e.target.value);
                 updateSearchParams({ search: e.target.value });
               }}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
           <div className="flex gap-1 overflow-x-auto rounded-md border bg-background p-1">
@@ -195,15 +195,15 @@ export function InvoicesPage() {
         </div>
 
         <div
-          className={`hidden min-h-11 items-center gap-4 rounded-md bg-muted/50 px-4 text-xs font-bold uppercase text-muted-foreground md:grid ${INVOICE_GRID}`}
+          className={`hidden min-h-11 items-center gap-4 rounded-md bg-muted/50 px-4 text-xs font-semibold uppercase text-muted-foreground md:grid ${INVOICE_GRID}`}
         >
           <div>Facture</div>
           <div>Date</div>
-          <div className="text-right">Total</div>
-          <div className="text-right">Paye</div>
-          <div className="text-right">Reste</div>
+          <div className="text-end">Total</div>
+          <div className="text-end">Paye</div>
+          <div className="text-end">Reste</div>
           <div>Statut</div>
-          <div className="text-right">Actions</div>
+          <div className="text-end">Actions</div>
         </div>
 
         {isLoading ? (
@@ -261,7 +261,7 @@ export function InvoicesPage() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <Receipt className="size-4 text-primary" />
-                      <h2 className="truncate text-lg font-black">{row.invoice_number}</h2>
+                      <h2 className="truncate text-lg font-semibold">{row.invoice_number}</h2>
                     </div>
                     <div className="mt-1 truncate text-sm font-semibold">
                       {row.customers?.name ?? "Client non renseigne"}
@@ -313,12 +313,12 @@ export function InvoicesPage() {
                         )}
                         {relanceAllowed && (
                           <DropdownMenuItem onClick={() => startRelance(row)}>
-                            <MessageCircle className="mr-2 size-4" />
+                            <MessageCircle className="me-2 size-4" />
                             Relancer sur WhatsApp
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuItem onClick={() => window.print()}>
-                          <Download className="mr-2 size-4" />
+                          <Download className="me-2 size-4" />
                           PDF
                         </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -393,10 +393,10 @@ function Kpi({
   danger?: boolean;
 }) {
   return (
-    <div className="rounded-md border bg-card p-4 shadow-sm">
-      <div className="text-xs font-bold uppercase text-muted-foreground">{label}</div>
+    <div className="rounded-md border bg-card p-4">
+      <div className="text-xs font-semibold uppercase text-muted-foreground">{label}</div>
       <div
-        className={`mt-2 text-2xl font-black tracking-tight ${
+        className={`mt-2 text-2xl font-semibold ${
           success ? "text-success" : danger ? "text-destructive" : ""
         }`}
       >
@@ -409,7 +409,7 @@ function Kpi({
 function Money({ value, success, danger }: { value: number; success?: boolean; danger?: boolean }) {
   return (
     <div
-      className={`text-sm font-black md:text-right ${
+      className={`text-sm font-semibold md:text-end ${
         success ? "text-success" : danger ? "text-destructive" : ""
       }`}
     >

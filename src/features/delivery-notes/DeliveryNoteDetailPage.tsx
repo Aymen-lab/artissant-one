@@ -89,7 +89,7 @@ export function DeliveryNoteDetailPage({ id }: { id: string }) {
             to="/delivery-notes"
             className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="size-4 mr-1" />
+            <ArrowLeft className="size-4 me-1" />
             Bons de livraison
           </Link>
           <Badge className={status.cls}>{status.label}</Badge>
@@ -98,17 +98,17 @@ export function DeliveryNoteDetailPage({ id }: { id: string }) {
           {!locked && (
             <>
               <Button variant="outline" size="sm" onClick={() => setDeliverOpen(true)}>
-                <CheckCircle2 className="size-4 mr-2" />
+                <CheckCircle2 className="size-4 me-2" />
                 Marquer comme livre
               </Button>
               <Button variant="outline" size="sm" onClick={() => setCancelOpen(true)}>
-                <Ban className="size-4 mr-2" />
+                <Ban className="size-4 me-2" />
                 Annuler le bon
               </Button>
             </>
           )}
           <Button variant="outline" size="sm" onClick={() => window.print()}>
-            <Printer className="size-4 mr-2" />
+            <Printer className="size-4 me-2" />
             Imprimer
           </Button>
         </div>

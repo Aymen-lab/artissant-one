@@ -49,7 +49,7 @@ export function QuoteStatusActions({
 }: QuoteStatusActionsProps) {
   if (status === "rejected") {
     return (
-      <div className="flex items-center gap-3 bg-destructive/5 border border-destructive/20 rounded-xl px-4 py-3 text-sm">
+      <div className="flex items-center gap-3 bg-destructive/5 border border-destructive/20 rounded-sm px-4 py-3 text-sm">
         <XCircle className="size-5 text-destructive shrink-0" />
         <div>
           <div className="font-semibold text-destructive">Devis refuse</div>
@@ -57,7 +57,7 @@ export function QuoteStatusActions({
             Ce devis a ete refuse. Vous pouvez le modifier et le renvoyer.
           </div>
         </div>
-        <div className="ml-auto">
+        <div className="ms-auto">
           <Button
             variant="outline"
             size="sm"
@@ -75,7 +75,7 @@ export function QuoteStatusActions({
     const isInvPaid = existingInvoice.status === "paid";
     return (
       <div
-        className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm border ${
+        className={`flex items-center gap-3 rounded-sm px-4 py-3 text-sm border ${
           isInvPaid ? "bg-success/5 border-success/20" : "bg-primary/5 border-primary/20"
         }`}
       >
@@ -93,16 +93,16 @@ export function QuoteStatusActions({
             {!isInvPaid && ` - Reste : ${formatTND(existingInvoice.balance)}`}
           </div>
         </div>
-        <div className="ml-auto flex gap-2">
+        <div className="ms-auto flex gap-2">
           {!isInvPaid && hasPhone && (
             <Button size="sm" variant="outline" onClick={onReminderWhatsApp}>
-              <MessageCircle className="size-4 mr-1" />
+              <MessageCircle className="size-4 me-1" />
               Rappel
             </Button>
           )}
           <Button size="sm" asChild>
             <Link to="/invoices/$id" params={{ id: existingInvoice.id }}>
-              <Eye className="size-4 mr-1" />
+              <Eye className="size-4 me-1" />
               Voir la facture
             </Link>
           </Button>
@@ -113,7 +113,7 @@ export function QuoteStatusActions({
 
   if (status === "accepted") {
     return (
-      <div className="flex items-center gap-3 bg-success/5 border border-success/20 rounded-xl px-4 py-3 text-sm flex-wrap">
+      <div className="flex items-center gap-3 bg-success/5 border border-success/20 rounded-sm px-4 py-3 text-sm flex-wrap">
         <CheckCircle2 className="size-5 text-success shrink-0" />
         <div className="flex-1 min-w-64">
           <div className="font-semibold text-success">Devis accepte</div>
@@ -122,7 +122,7 @@ export function QuoteStatusActions({
             livraison / pose ou facturez selon votre besoin.
           </div>
         </div>
-        <div className="ml-auto flex gap-2 flex-wrap justify-end">
+        <div className="ms-auto flex gap-2 flex-wrap justify-end">
           {onOpenDeposit && (
             <Button onClick={onOpenDeposit} size="sm">
               Enregistrer un acompte
@@ -139,7 +139,7 @@ export function QuoteStatusActions({
             </Button>
           )}
           <Button onClick={onOpenConvert} size="sm" variant="outline">
-            <FileCheck className="size-4 mr-2" />
+            <FileCheck className="size-4 me-2" />
             Creer la facture
           </Button>
         </div>
@@ -149,7 +149,7 @@ export function QuoteStatusActions({
 
   if (status === "sent" || status === "follow_up") {
     return (
-      <div className="flex items-center gap-3 bg-primary/5 border border-primary/20 rounded-xl px-4 py-3 text-sm flex-wrap">
+      <div className="flex items-center gap-3 bg-primary/5 border border-primary/20 rounded-sm px-4 py-3 text-sm flex-wrap">
         <Send className="size-5 text-primary shrink-0" />
         <div className="flex-1 min-w-0">
           <div className="font-semibold text-primary">En attente de reponse</div>
@@ -160,7 +160,7 @@ export function QuoteStatusActions({
         <div className="flex gap-2 flex-wrap">
           {hasPhone && (
             <Button size="sm" variant="outline" onClick={() => onWhatsApp()}>
-              <MessageCircle className="size-4 mr-1" />
+              <MessageCircle className="size-4 me-1" />
               Rappeler
             </Button>
           )}
@@ -171,7 +171,7 @@ export function QuoteStatusActions({
             onClick={() => onSetStatus("rejected")}
             disabled={updatingStatus}
           >
-            <XCircle className="size-4 mr-1" />
+            <XCircle className="size-4 me-1" />
             Refuse
           </Button>
           <Button
@@ -180,7 +180,7 @@ export function QuoteStatusActions({
             onClick={() => onSetStatus("accepted")}
             disabled={updatingStatus}
           >
-            <CheckCircle2 className="size-4 mr-1" />
+            <CheckCircle2 className="size-4 me-1" />
             Accepte
           </Button>
         </div>
@@ -189,7 +189,7 @@ export function QuoteStatusActions({
   }
 
   return (
-    <div className="flex items-center gap-3 bg-muted/50 border rounded-xl px-4 py-3 text-sm flex-wrap">
+    <div className="flex items-center gap-3 bg-muted/50 border rounded-sm px-4 py-3 text-sm flex-wrap">
       <div className="size-5 rounded-full bg-muted-foreground/20 shrink-0" />
       <div className="flex-1 min-w-0">
         <div className="font-semibold">Brouillon</div>
@@ -209,7 +209,7 @@ export function QuoteStatusActions({
                   disabled={!hasPhone}
                   className={!hasPhone ? "opacity-50 cursor-not-allowed" : ""}
                 >
-                  <MessageCircle className="size-4 mr-1" />
+                  <MessageCircle className="size-4 me-1" />
                   Envoyer via WhatsApp
                 </Button>
               </span>
@@ -227,7 +227,7 @@ export function QuoteStatusActions({
           onClick={() => onSetStatus("sent")}
           disabled={updatingStatus}
         >
-          <Send className="size-4 mr-1" />
+          <Send className="size-4 me-1" />
           Marquer comme envoye
         </Button>
       </div>

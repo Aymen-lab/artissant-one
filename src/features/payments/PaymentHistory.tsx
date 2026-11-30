@@ -49,7 +49,7 @@ export function PaymentHistory({
             <span>Historique des paiements</span>
             {!isFullyPaid && !readOnly && (
               <Button size="sm" variant="outline" onClick={onAddPayment}>
-                <Plus className="size-4 mr-1" />
+                <Plus className="size-4 me-1" />
                 Ajouter
               </Button>
             )}
@@ -60,7 +60,7 @@ export function PaymentHistory({
               {!isFullyPaid && !readOnly && (
                 <div className="mt-3">
                   <Button size="sm" onClick={onAddPayment}>
-                    <Plus className="size-4 mr-1" />
+                    <Plus className="size-4 me-1" />
                     Enregistrer un paiement
                   </Button>
                 </div>
@@ -71,11 +71,11 @@ export function PaymentHistory({
               <table className="w-full text-sm">
                 <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
                   <tr>
-                    <th className="text-left p-3">Date</th>
-                    <th className="text-left p-3">Methode</th>
-                    <th className="text-right p-3">Montant</th>
-                    <th className="text-left p-3">Note</th>
-                    <th className="text-right p-3">Actions</th>
+                    <th className="text-start p-3">Date</th>
+                    <th className="text-start p-3">Methode</th>
+                    <th className="text-end p-3">Montant</th>
+                    <th className="text-start p-3">Note</th>
+                    <th className="text-end p-3">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -86,7 +86,7 @@ export function PaymentHistory({
                         <td className="p-3">{fmtD(p.paid_at)}</td>
                         <td className="p-3">{p.method ?? "-"}</td>
                         <td
-                          className={`p-3 text-right font-medium ${
+                          className={`p-3 text-end font-medium ${
                             isVoided ? "text-muted-foreground line-through" : "text-success"
                           }`}
                         >
@@ -98,7 +98,7 @@ export function PaymentHistory({
                         <td className="p-3 text-muted-foreground">
                           {isVoided ? p.void_reason || "Paiement annule" : p.notes || "-"}
                         </td>
-                        <td className="p-3 text-right">
+                        <td className="p-3 text-end">
                           {!readOnly && !isVoided && (
                             <div className="inline-flex gap-1">
                               <button
@@ -126,9 +126,9 @@ export function PaymentHistory({
                     <td className="p-3" colSpan={2}>
                       Total actif paye
                     </td>
-                    <td className="p-3 text-right text-success">{formatTND(invoicePaid)}</td>
+                    <td className="p-3 text-end text-success">{formatTND(invoicePaid)}</td>
                     <td className="p-3 text-muted-foreground text-xs">Reste a payer</td>
-                    <td className="p-3 text-right font-bold">
+                    <td className="p-3 text-end font-semibold">
                       <span className={remaining === 0 ? "text-success" : "text-destructive"}>
                         {formatTND(remaining)}
                       </span>
@@ -164,7 +164,7 @@ export function PaymentHistory({
               ))}
             </div>
           )}
-          <div className="p-3 border-t text-right">
+          <div className="p-3 border-t text-end">
             <Link to="/follow-ups" className="text-sm text-primary hover:underline">
               Voir toutes les relances
             </Link>

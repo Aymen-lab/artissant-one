@@ -96,7 +96,9 @@ export function InvoiceDocument({ invoice, company, payments }: Props) {
       {/* Header */}
       <div className="flex justify-between items-start gap-6 flex-wrap">
         <div>
-          <div className="text-2xl font-display font-bold text-primary">{company?.name ?? "—"}</div>
+          <div className="text-2xl font-display font-semibold text-primary">
+            {company?.name ?? "—"}
+          </div>
           {company?.address && (
             <div className="text-xs text-muted-foreground whitespace-pre-line mt-1">
               {company.address}
@@ -107,8 +109,8 @@ export function InvoiceDocument({ invoice, company, payments }: Props) {
             {company?.email ? ` • ${company.email}` : ""}
           </div>
         </div>
-        <div className="text-right">
-          <div className="font-display font-bold text-2xl tracking-tight">FACTURE</div>
+        <div className="text-end">
+          <div className="font-display font-semibold text-2xl">FACTURE</div>
           <div className="text-base font-semibold mt-1">{inv.invoice_number}</div>
           {q?.quote_number && (
             <div className="text-xs text-muted-foreground">Réf. devis : {q.quote_number}</div>
@@ -161,7 +163,7 @@ export function InvoiceDocument({ invoice, company, payments }: Props) {
             <div className="flex justify-between border-t pt-1 mt-1">
               <span className="font-semibold">Reste à payer</span>
               <span
-                className={`font-bold ${remaining === 0 ? "text-success" : isOverdue ? "text-destructive" : "text-foreground"}`}
+                className={`font-semibold ${remaining === 0 ? "text-success" : isOverdue ? "text-destructive" : "text-foreground"}`}
               >
                 {formatTND(remaining)}
               </span>
@@ -176,11 +178,11 @@ export function InvoiceDocument({ invoice, company, payments }: Props) {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-primary text-primary-foreground">
-                <th className="p-2 text-left">Désignation</th>
-                <th className="p-2 text-right">Dim.</th>
-                <th className="p-2 text-right">Qté</th>
-                <th className="p-2 text-right">PU</th>
-                <th className="p-2 text-right">Total</th>
+                <th className="p-2 text-start">Désignation</th>
+                <th className="p-2 text-end">Dim.</th>
+                <th className="p-2 text-end">Qté</th>
+                <th className="p-2 text-end">PU</th>
+                <th className="p-2 text-end">Total</th>
               </tr>
             </thead>
             <tbody>
@@ -195,18 +197,18 @@ export function InvoiceDocument({ invoice, company, payments }: Props) {
                       <div className="text-xs text-muted-foreground">{l.description}</div>
                     )}
                   </td>
-                  <td className="p-2 text-right text-xs text-muted-foreground">
+                  <td className="p-2 text-end text-xs text-muted-foreground">
                     {l.unit === "m2"
                       ? `${l.width}×${l.height}`
                       : l.unit === "ml"
                         ? `${l.width}m`
                         : "—"}
                   </td>
-                  <td className="p-2 text-right">
+                  <td className="p-2 text-end">
                     {l.quantity} {UNITS[l.unit] ?? l.unit}
                   </td>
-                  <td className="p-2 text-right">{formatTND(l.unit_price)}</td>
-                  <td className="p-2 text-right font-medium">{formatTND(l.total)}</td>
+                  <td className="p-2 text-end">{formatTND(l.unit_price)}</td>
+                  <td className="p-2 text-end font-medium">{formatTND(l.total)}</td>
                 </tr>
               ))}
             </tbody>
@@ -246,7 +248,7 @@ export function InvoiceDocument({ invoice, company, payments }: Props) {
                     <span>{formatTND(q.tax_amount)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-lg font-bold font-display pt-2 border-t">
+                <div className="flex justify-between text-lg font-semibold font-display pt-2 border-t">
                   <span>Total TTC</span>
                   <span className="text-accent">{formatTND(inv.total)}</span>
                 </div>
@@ -259,7 +261,7 @@ export function InvoiceDocument({ invoice, company, payments }: Props) {
       {/* If no lines, just show totals */}
       {lines.length === 0 && (
         <div className="border rounded-lg p-4">
-          <div className="flex justify-between text-base font-bold">
+          <div className="flex justify-between text-base font-semibold">
             <span>Montant total TTC</span>
             <span className="text-accent">{formatTND(inv.total)}</span>
           </div>
@@ -275,10 +277,10 @@ export function InvoiceDocument({ invoice, company, payments }: Props) {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted/50">
-                <th className="text-left p-2">Date</th>
-                <th className="text-left p-2">Méthode</th>
-                <th className="text-right p-2">Montant</th>
-                <th className="text-left p-2">Note</th>
+                <th className="text-start p-2">Date</th>
+                <th className="text-start p-2">Méthode</th>
+                <th className="text-end p-2">Montant</th>
+                <th className="text-start p-2">Note</th>
               </tr>
             </thead>
             <tbody>
@@ -286,7 +288,7 @@ export function InvoiceDocument({ invoice, company, payments }: Props) {
                 <tr key={p.id} className="border-t">
                   <td className="p-2">{fmtD(p.paid_at)}</td>
                   <td className="p-2">{p.method ?? "—"}</td>
-                  <td className="p-2 text-right font-medium text-success">{formatTND(p.amount)}</td>
+                  <td className="p-2 text-end font-medium text-success">{formatTND(p.amount)}</td>
                   <td className="p-2 text-muted-foreground">{p.notes ?? "—"}</td>
                 </tr>
               ))}
@@ -296,8 +298,8 @@ export function InvoiceDocument({ invoice, company, payments }: Props) {
                 <td className="p-2" colSpan={2}>
                   Total encaissé
                 </td>
-                <td className="p-2 text-right">{formatTND(inv.paid)}</td>
-                <td className="p-2 text-right">
+                <td className="p-2 text-end">{formatTND(inv.paid)}</td>
+                <td className="p-2 text-end">
                   Reste :{" "}
                   <span className={remaining === 0 ? "text-success" : "text-destructive"}>
                     {formatTND(remaining)}

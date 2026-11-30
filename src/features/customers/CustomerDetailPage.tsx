@@ -94,12 +94,12 @@ export function CustomerDetailPage({ id }: { id: string }) {
             to="/customers"
             className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="size-4 mr-1" />
+            <ArrowLeft className="size-4 me-1" />
             Clients
           </Link>
         </div>
         <Button onClick={() => nav({ to: "/quotes/new" })}>
-          <Plus className="size-4 mr-2" />
+          <Plus className="size-4 me-2" />
           Nouveau devis
         </Button>
       </div>
@@ -108,12 +108,12 @@ export function CustomerDetailPage({ id }: { id: string }) {
       <Card>
         <CardContent className="p-5">
           <div className="flex items-start gap-4 flex-wrap">
-            <div className="size-14 rounded-full bg-primary/10 grid place-items-center font-bold text-primary text-xl shrink-0">
+            <div className="size-14 rounded-full bg-primary/10 grid place-items-center font-semibold text-primary text-xl shrink-0">
               {customer.name.charAt(0).toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl font-display font-bold">{customer.name}</h1>
+                <h1 className="text-xl font-display font-semibold">{customer.name}</h1>
                 <Badge variant="secondary">
                   {STATUS_LABEL[customer.status] ?? customer.status}
                 </Badge>
@@ -228,7 +228,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
         <CardHeader className="pb-2 flex flex-row items-center justify-between">
           <CardTitle className="text-base">Devis ({quotes.length})</CardTitle>
           <Button size="sm" variant="outline" onClick={() => nav({ to: "/quotes/new" })}>
-            <Plus className="size-4 mr-1" />
+            <Plus className="size-4 me-1" />
             Nouveau devis
           </Button>
         </CardHeader>
@@ -261,7 +261,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
                       </div>
                       <div className="text-xs text-muted-foreground">{fmtD(q.created_at)}</div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-end">
                       <div className="font-semibold text-sm">{formatTND(q.total)}</div>
                     </div>
                     <ExternalLink className="size-4 text-muted-foreground shrink-0" />
@@ -312,7 +312,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
                         </span>
                       </div>
                     </div>
-                    <div className="text-right text-sm">
+                    <div className="text-end text-sm">
                       <div className="font-semibold">{formatTND(inv.total)}</div>
                       <div className="text-xs text-muted-foreground">
                         Reste {formatTND(inv.balance)}

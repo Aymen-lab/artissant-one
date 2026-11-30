@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { QuoteDetailPage } from "@/features/quotes/QuoteDetailPage";
+import { pageTitle } from "@/shared/lib/copy";
 
 export const Route = createFileRoute("/_app/quotes/$id/")({
-  head: () => ({ meta: [{ title: "Devis - PVALUX" }] }),
+  head: () => ({ meta: [{ title: pageTitle("Devis") }] }),
   component: QuoteDetailRoute,
 });
 

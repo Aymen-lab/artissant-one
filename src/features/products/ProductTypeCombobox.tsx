@@ -54,7 +54,7 @@ export function ProductTypeCombobox({
                 onChange(suggestion);
                 setOpen(false);
               }}
-              className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm hover:bg-muted"
+              className="flex w-full items-center justify-between rounded-md px-3 py-2 text-start text-sm hover:bg-muted"
             >
               {suggestion}
               <Check className={cn("size-4 opacity-0", value === suggestion && "opacity-100")} />
@@ -64,7 +64,7 @@ export function ProductTypeCombobox({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="w-full rounded-md px-3 py-2 text-left text-sm text-primary hover:bg-muted"
+              className="w-full rounded-md px-3 py-2 text-start text-sm text-primary hover:bg-muted"
             >
               Utiliser "{value.trim()}"
             </button>

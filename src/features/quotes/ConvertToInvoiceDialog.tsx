@@ -55,11 +55,11 @@ export function ConvertToInvoiceDialog({
                 <Button
                   variant="outline"
                   className={cn(
-                    "w-full justify-start text-left font-normal mt-1",
+                    "w-full justify-start text-start font-normal mt-1",
                     !dueDate && "text-muted-foreground",
                   )}
                 >
-                  <CalendarIcon className="mr-2 size-4" />
+                  <CalendarIcon className="me-2 size-4" />
                   {dueDate ? format(dueDate, "dd/MM/yyyy", { locale: fr }) : "Sélectionner"}
                 </Button>
               </PopoverTrigger>

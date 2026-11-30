@@ -154,11 +154,11 @@ export function CreateDeliveryNoteDialog({
               <div className="grid grid-cols-[36px_minmax(0,1fr)_80px_80px_80px_80px_110px] gap-2 bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground">
                 <span />
                 <span>Ligne</span>
-                <span className="text-right">Commande</span>
-                <span className="text-right">Deja livre</span>
-                <span className="text-right">Reserve</span>
-                <span className="text-right">Disponible</span>
-                <span className="text-right">Dans ce bon</span>
+                <span className="text-end">Commande</span>
+                <span className="text-end">Deja livre</span>
+                <span className="text-end">Reserve</span>
+                <span className="text-end">Disponible</span>
+                <span className="text-end">Dans ce bon</span>
               </div>
               {isLoading ? (
                 <div className="p-6 text-sm text-muted-foreground">Chargement...</div>
@@ -195,18 +195,18 @@ export function CreateDeliveryNoteDialog({
                             : ""}
                         </div>
                       </div>
-                      <div className="text-right">{formatQty(line.ordered_quantity)}</div>
-                      <div className="text-right">
+                      <div className="text-end">{formatQty(line.ordered_quantity)}</div>
+                      <div className="text-end">
                         {formatQty(
                           line.confirmed_delivered_quantity ?? line.already_delivered_quantity,
                         )}
                       </div>
-                      <div className="text-right">
+                      <div className="text-end">
                         {draftReserved > 0 ? formatQty(draftReserved) : "-"}
                       </div>
-                      <div className="text-right">{formatQty(remaining)}</div>
+                      <div className="text-end">{formatQty(remaining)}</div>
                       <Input
-                        className="text-right"
+                        className="text-end"
                         type="number"
                         min={0}
                         max={remaining}

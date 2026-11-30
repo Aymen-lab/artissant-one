@@ -27,7 +27,7 @@ export function QuoteLifecycleStepper({
             <div className="flex items-center gap-2">
               <div
                 className={cn(
-                  "size-6 rounded-full border-2 flex items-center justify-center text-xs font-bold",
+                  "size-6 rounded-full border-2 flex items-center justify-center text-xs font-semibold",
                   STATE_CLASS[milestone.state],
                 )}
               >
@@ -60,7 +60,7 @@ export function QuoteLifecycleStepper({
             <div className="flex flex-col items-center gap-1">
               <div
                 className={cn(
-                  "size-7 rounded-full border-2 flex items-center justify-center text-xs font-bold transition-colors",
+                  "size-7 rounded-full border-2 flex items-center justify-center text-xs font-semibold transition-colors",
                   done
                     ? "bg-success border-success text-white"
                     : active && !rejected

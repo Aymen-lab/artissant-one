@@ -4,24 +4,30 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
+// design-system §8 Buttons: one primary per view. 44 px on touch widths, 40 px from md.
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm text-[15px] font-semibold leading-none cursor-pointer transition-[background-color,color,border-color,translate] duration-150 ease-out active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
-        destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
-        outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+        default:
+          "border-[1.5px] border-ink bg-ink text-paper hover:border-ink-hover hover:bg-ink-hover",
+        // Destructive outside a confirmation: red outline. `danger` is the filled confirmation step.
+        destructive:
+          "border-[1.5px] border-red bg-paper text-red hover:bg-red-soft focus-visible:outline-red",
+        danger:
+          "border-[1.5px] border-red bg-red text-paper hover:bg-red/90 focus-visible:outline-red",
+        outline: "border-[1.5px] border-ink bg-paper text-ink hover:bg-hover",
+        secondary: "border-[1.5px] border-ink bg-paper text-ink hover:bg-hover",
+        ghost: "text-teal hover:bg-teal-soft hover:text-teal-ink",
+        link: "h-auto px-0 text-teal underline-offset-[3px] hover:underline",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-10 rounded-md px-8",
-        icon: "h-9 w-9",
+        default: "h-11 px-4 md:h-10",
+        // Dense desktop tables only; still 44 px on touch widths (UXR-013).
+        sm: "h-11 px-3 text-sm md:h-8",
+        lg: "h-12 px-6 text-base",
+        icon: "size-11 md:size-10",
       },
     },
     defaultVariants: {

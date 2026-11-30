@@ -111,7 +111,7 @@ export function EditQuotePage({ quoteId }: { quoteId: string }) {
         params={{ id: quoteId }}
         className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4 mr-1" />
+        <ArrowLeft className="size-4 me-1" />
         Retour au devis
       </Link>
       <QuoteForm

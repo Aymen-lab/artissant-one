@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EditQuotePage } from "@/features/quotes/EditQuotePage";
+import { pageTitle } from "@/shared/lib/copy";
 
 export const Route = createFileRoute("/_app/quotes/$id/edit")({
-  head: () => ({ meta: [{ title: "Modifier le devis - PVALUX" }] }),
+  head: () => ({ meta: [{ title: pageTitle("Modifier le devis") }] }),
   component: EditQuoteRoute,
 });
 

@@ -207,7 +207,7 @@ function Kpi({
           <Icon className={`size-4 ${accent ? "text-accent" : ""}`} />
           {label}
         </div>
-        <div className="font-display font-bold text-2xl mt-1">{value}</div>
+        <div className="font-display font-semibold text-2xl mt-1">{value}</div>
       </CardContent>
     </Card>
   );
@@ -229,7 +229,7 @@ function List({ items, onPick }: { items: Target[]; onPick: (t: Target) => void 
           <button
             key={`${t.kind}-${t.id}`}
             onClick={() => onPick(t)}
-            className="w-full text-left p-4 hover:bg-muted/40 flex items-center gap-3 flex-wrap"
+            className="w-full text-start p-4 hover:bg-muted/40 flex items-center gap-3 flex-wrap"
           >
             <div
               className={`size-10 rounded-md grid place-items-center ${t.kind === "invoice" ? "bg-destructive/10 text-destructive" : "bg-accent/10 text-accent"}`}
@@ -260,7 +260,7 @@ function List({ items, onPick }: { items: Target[]; onPick: (t: Target) => void 
                 • {t.suggested}
               </div>
             </div>
-            <div className="text-right">
+            <div className="text-end">
               <div className="font-semibold">{formatTND(t.amount)}</div>
               {t.partialPaid ? (
                 <div className="text-[11px] text-muted-foreground">
@@ -439,7 +439,7 @@ function FollowUpDialog({
       </div>
 
       <Button variant="outline" onClick={gen} disabled={busy}>
-        <Sparkles className="size-4 mr-2" />
+        <Sparkles className="size-4 me-2" />
         {busy ? "Génération…" : "Générer le message IA"}
       </Button>
       <textarea
@@ -525,7 +525,7 @@ function FollowUpDialog({
           Enregistrer le suivi
         </Button>
         <Button onClick={sendAndLog} disabled={!msg}>
-          <MessageCircle className="size-4 mr-2" />
+          <MessageCircle className="size-4 me-2" />
           Envoyer via WhatsApp
         </Button>
       </DialogFooter>

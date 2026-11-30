@@ -16,7 +16,7 @@ export function QuoteDocument({ quote: q, lines, company, status }: QuoteDocumen
       <CardContent className="p-8 space-y-6">
         <div className="flex justify-between items-start gap-6 flex-wrap">
           <div>
-            <div className="text-2xl font-display font-bold text-primary">{company?.name}</div>
+            <div className="text-2xl font-display font-semibold text-primary">{company?.name}</div>
             <div className="text-xs text-muted-foreground whitespace-pre-line">
               {company?.address}
               <br />
@@ -24,8 +24,8 @@ export function QuoteDocument({ quote: q, lines, company, status }: QuoteDocumen
               {company?.email ? ` • ${company.email}` : ""}
             </div>
           </div>
-          <div className="text-right">
-            <div className="font-display font-bold text-xl">DEVIS</div>
+          <div className="text-end">
+            <div className="font-display font-semibold text-xl">DEVIS</div>
             <div className="text-sm">{q.quote_number}</div>
             <div className="text-xs text-muted-foreground">{formatDate(q.created_at)}</div>
             <Badge className="mt-2">{QUOTE_STATUSES[status]}</Badge>
@@ -51,11 +51,11 @@ export function QuoteDocument({ quote: q, lines, company, status }: QuoteDocumen
         <table className="w-full text-sm">
           <thead className="bg-primary text-primary-foreground">
             <tr>
-              <th className="p-2 text-left">Désignation</th>
-              <th className="p-2 text-right">Dim.</th>
-              <th className="p-2 text-right">Qté</th>
-              <th className="p-2 text-right">PU</th>
-              <th className="p-2 text-right">Total</th>
+              <th className="p-2 text-start">Désignation</th>
+              <th className="p-2 text-end">Dim.</th>
+              <th className="p-2 text-end">Qté</th>
+              <th className="p-2 text-end">PU</th>
+              <th className="p-2 text-end">Total</th>
             </tr>
           </thead>
           <tbody>
@@ -67,18 +67,18 @@ export function QuoteDocument({ quote: q, lines, company, status }: QuoteDocumen
                   </div>
                   <div className="text-xs text-muted-foreground">{l.description}</div>
                 </td>
-                <td className="p-2 text-right text-xs">
+                <td className="p-2 text-end text-xs">
                   {l.unit === "m2"
                     ? `${l.width}×${l.height}`
                     : l.unit === "ml"
                       ? `${l.width}m`
                       : "—"}
                 </td>
-                <td className="p-2 text-right">
+                <td className="p-2 text-end">
                   {l.quantity} {UNITS[l.unit] ?? l.unit}
                 </td>
-                <td className="p-2 text-right">{formatTND(l.unit_price)}</td>
-                <td className="p-2 text-right font-medium">{formatTND(l.total)}</td>
+                <td className="p-2 text-end">{formatTND(l.unit_price)}</td>
+                <td className="p-2 text-end font-medium">{formatTND(l.total)}</td>
               </tr>
             ))}
           </tbody>
@@ -112,7 +112,7 @@ export function QuoteDocument({ quote: q, lines, company, status }: QuoteDocumen
               <span>TVA ({q.tax_rate}%)</span>
               <span>{formatTND(q.tax_amount)}</span>
             </div>
-            <div className="flex justify-between text-lg font-bold font-display pt-2 border-t">
+            <div className="flex justify-between text-lg font-semibold font-display pt-2 border-t">
               <span>Total TTC</span>
               <span className="text-accent">{formatTND(q.total)}</span>
             </div>

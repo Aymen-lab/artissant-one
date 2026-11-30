@@ -109,14 +109,14 @@ export function WorkPage() {
     <div className="mx-auto w-full max-w-[1540px] space-y-4 bg-muted/30 p-3 sm:p-6 lg:p-8">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-black tracking-tight">Travaux</h1>
+          <h1 className="font-display text-2xl font-semibold">Travaux</h1>
           <p className="text-sm text-muted-foreground">
             Les devis acceptes a fabriquer, livrer ou poser.
           </p>
         </div>
         <Link to="/quotes">
           <Button variant="outline" className="w-full lg:w-auto">
-            <FileText className="mr-2 size-4" />
+            <FileText className="me-2 size-4" />
             Voir les devis
           </Button>
         </Link>
@@ -124,15 +124,15 @@ export function WorkPage() {
 
       <div className="grid gap-2 lg:grid-cols-[minmax(280px,420px)_1fr]">
         <div className="relative">
-          <Search className="absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute start-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Rechercher un client ou un travail..."
-            className="h-11 rounded-[11px] bg-card pl-11 shadow-sm"
+            className="h-11 rounded-sm bg-card ps-11"
           />
         </div>
-        <div className="flex gap-1 overflow-x-auto rounded-[11px] bg-muted p-1">
+        <div className="flex gap-1 overflow-x-auto rounded-sm bg-muted p-1">
           {FILTERS.map((item) => (
             <Button
               key={item.value}
@@ -140,11 +140,11 @@ export function WorkPage() {
               variant={filter === item.value ? "secondary" : "ghost"}
               size="sm"
               onClick={() => setFilter(item.value)}
-              className="h-9 shrink-0 rounded-[8px] px-3 text-xs font-extrabold"
+              className="h-9 shrink-0 rounded-sm px-3 text-xs font-semibold"
             >
               {item.label}
               {counts[item.value] > 0 && (
-                <span className="ml-2 rounded-full bg-background px-1.5 py-0.5 text-[10px]">
+                <span className="ms-2 rounded-full bg-background px-1.5 py-0.5 text-[10px]">
                   {counts[item.value]}
                 </span>
               )}
@@ -156,12 +156,12 @@ export function WorkPage() {
       {isLoading ? (
         <div className="grid gap-3 lg:grid-cols-3">
           {[0, 1, 2].map((item) => (
-            <Skeleton key={item} className="h-64 rounded-[15px]" />
+            <Skeleton key={item} className="h-64 rounded-sm" />
           ))}
         </div>
       ) : cases.length === 0 ? (
         <EmptyState
-          className="rounded-[15px] border bg-card p-10 text-center text-sm text-muted-foreground shadow-sm"
+          className="rounded-sm border bg-card p-10 text-center text-sm text-muted-foreground"
           title="Aucun travail en cours"
           description="Les devis acceptes apparaitront ici sans creer de dossier separe."
           action={
@@ -174,7 +174,7 @@ export function WorkPage() {
         />
       ) : filtered.length === 0 ? (
         <EmptyState
-          className="rounded-[15px] border bg-card p-10 text-center text-sm text-muted-foreground shadow-sm"
+          className="rounded-sm border bg-card p-10 text-center text-sm text-muted-foreground"
           description={
             filter === "completed"
               ? "Aucun travail termine ne correspond a ce filtre."
@@ -212,11 +212,11 @@ export function WorkPage() {
                     });
                   }
                 }}
-                className="grid min-h-[270px] cursor-pointer gap-4 rounded-[15px] border bg-card p-[18px] shadow-sm transition-all hover:-translate-y-px hover:bg-muted/20 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+                className="grid min-h-[270px] cursor-pointer gap-4 rounded-sm border bg-card p-[18px] transition-all hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
               >
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h2 className="truncate text-lg font-black leading-tight">
+                    <h2 className="truncate text-lg font-semibold leading-tight">
                       {quote.customers?.name ?? "Client non renseigne"}
                     </h2>
                     <p className="truncate text-sm font-semibold text-muted-foreground">
@@ -231,13 +231,13 @@ export function WorkPage() {
                   </Badge>
                 </div>
 
-                <div className="rounded-[12px] bg-muted/50 p-3">
+                <div className="rounded-sm bg-muted/50 p-3">
                   <div className="flex items-center gap-3">
-                    <div className="grid size-10 place-items-center rounded-[10px] bg-accent/15 text-accent">
+                    <div className="grid size-10 place-items-center rounded-sm bg-accent/15 text-accent">
                       <Hammer className="size-5" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-sm font-extrabold">{workflow.recommendedAction}</div>
+                      <div className="text-sm font-semibold">{workflow.recommendedAction}</div>
                       <div className="text-xs text-muted-foreground">
                         {quote.planned_installation_date
                           ? `Pose prevue le ${fmtDate(quote.planned_installation_date)}`
@@ -279,9 +279,7 @@ export function WorkPage() {
                   </div>
                 </div>
 
-                <Button className="h-10 rounded-[10px] text-xs font-extrabold">
-                  Ouvrir le suivi
-                </Button>
+                <Button className="h-10 rounded-sm text-xs font-semibold">Ouvrir le suivi</Button>
               </article>
             );
           })}
@@ -301,11 +299,11 @@ function Metric({
   tone?: "success" | "warning";
 }) {
   return (
-    <div className="min-w-0 rounded-[10px] border bg-background p-2">
-      <div className="text-[10px] font-extrabold uppercase text-muted-foreground">{label}</div>
+    <div className="min-w-0 rounded-sm border bg-background p-2">
+      <div className="text-[10px] font-semibold uppercase text-muted-foreground">{label}</div>
       <div
         className={cn(
-          "mt-1 truncate font-black",
+          "mt-1 truncate font-semibold",
           tone === "success" && "text-success",
           tone === "warning" && "text-warning",
         )}

@@ -195,7 +195,7 @@ function QuoteLineSummary({
         type="button"
         aria-expanded={isOpen}
         onClick={onToggle}
-        className="flex min-w-0 items-start gap-3 text-left sm:col-span-2"
+        className="flex min-w-0 items-start gap-3 text-start sm:col-span-2"
       >
         <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-muted text-sm font-semibold text-muted-foreground">
           {index + 1}
@@ -212,7 +212,9 @@ function QuoteLineSummary({
 
       <div className="flex items-center justify-between gap-3 sm:justify-end">
         <span className="text-xs font-medium text-muted-foreground sm:hidden">Total ligne</span>
-        <span className="text-base font-bold tabular-nums text-foreground">{formatTND(total)}</span>
+        <span className="text-base font-semibold tabular-nums text-foreground">
+          {formatTND(total)}
+        </span>
       </div>
 
       <Button
@@ -364,7 +366,7 @@ function QuoteLineFormula({ line, total }: { line: QuoteLineDraft; total: number
           <div key={`${part.label}-${index}`} className="flex items-center gap-2">
             {index > 0 && <span className="text-muted-foreground">x</span>}
             <span className="rounded-md bg-muted px-2 py-1">
-              <span className="mr-1 text-xs text-muted-foreground">{part.label}</span>
+              <span className="me-1 text-xs text-muted-foreground">{part.label}</span>
               <span className="font-medium tabular-nums">
                 {formatFormulaValue(part.value)} {part.suffix}
               </span>

@@ -18,7 +18,7 @@ export function QuoteDetailTabs({
 }) {
   return (
     <Tabs value={value} onValueChange={onValueChange} className="screen-only">
-      <div className="overflow-hidden rounded-[14px]">
+      <div className="overflow-hidden rounded-sm">
         <TabsList className="flex h-auto w-full justify-start overflow-x-auto rounded-none rounded-t-[14px] border border-b-0 bg-card p-0 text-muted-foreground">
           <WorkspaceTab value="overview">Aperçu</WorkspaceTab>
           <WorkspaceTab value="quote">Devis</WorkspaceTab>
@@ -48,7 +48,7 @@ function WorkspaceTab({ value, children }: { value: string; children: ReactNode 
   return (
     <TabsTrigger
       value={value}
-      className="rounded-none border-b-[3px] border-transparent bg-transparent px-4 py-3 text-sm font-extrabold shadow-none data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
+      className="rounded-none border-b-[3px] border-transparent bg-transparent px-4 py-3 text-sm font-semibold shadow-none data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
     >
       {children}
     </TabsTrigger>

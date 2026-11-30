@@ -15,7 +15,7 @@ export function KpiTile({ label, value, hint, icon: Icon, to, urgent }: KpiTileP
   return (
     <Link to={to} className="block group">
       <Card
-        className={`border-border/60 transition-shadow hover:shadow-md cursor-pointer ${urgent ? "border-destructive/40" : ""}`}
+        className={`border-border/60 transition-shadow cursor-pointer ${urgent ? "border-destructive/40" : ""}`}
       >
         <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
           <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
@@ -26,7 +26,9 @@ export function KpiTile({ label, value, hint, icon: Icon, to, urgent }: KpiTileP
           </div>
         </CardHeader>
         <CardContent>
-          <div className={`text-2xl font-display font-bold ${urgent ? "text-destructive" : ""}`}>
+          <div
+            className={`text-2xl font-display font-semibold ${urgent ? "text-destructive" : ""}`}
+          >
             {value}
           </div>
           <p className="text-xs text-muted-foreground mt-1">{hint}</p>

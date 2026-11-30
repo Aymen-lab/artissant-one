@@ -3,17 +3,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
+// Badges carry text (and an icon where it is a state); full border plus tint, never a side bar.
+// State badges should use <StateChip> (state-tokens.ts) so labels and tones stay consistent.
 const badgeVariants = cva(
-  "inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-sm border px-2 text-xs font-medium leading-none [&_svg]:size-3.5 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground shadow hover:bg-primary/80",
-        secondary:
-          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        destructive:
-          "border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80",
-        outline: "text-foreground",
+        default: "border-ink bg-ink text-paper",
+        secondary: "border-line-strong bg-paper text-ink",
+        destructive: "border-red bg-red-soft text-red",
+        outline: "border-line-strong bg-paper text-ink",
+        count:
+          "h-5 rounded-full border-transparent bg-ink px-2 font-display text-xs font-semibold tabular-nums text-paper",
       },
     },
     defaultVariants: {

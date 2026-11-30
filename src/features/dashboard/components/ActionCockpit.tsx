@@ -60,7 +60,7 @@ export function ActionCockpit({ actions }: { actions: DashboardActions | undefin
                     {f.due_date ? new Date(f.due_date).toLocaleDateString("fr-FR") : "—"}
                   </div>
                 </div>
-                <div className="text-right flex items-center gap-3">
+                <div className="text-end flex items-center gap-3">
                   <div>
                     <div className="font-semibold text-destructive text-sm">
                       {formatTND(f.balance)}

@@ -128,14 +128,14 @@ export function QuotesPage() {
     <div className="mx-auto w-full max-w-[1540px] space-y-4 bg-muted/30 p-3 sm:p-6 lg:p-8">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-black tracking-tight">Devis</h1>
+          <h1 className="font-display text-2xl font-semibold">Devis</h1>
           <p className="text-sm text-muted-foreground">
             Préparez, envoyez et suivez les propositions acceptées.
           </p>
         </div>
         <Link to="/quotes/new">
-          <Button className="h-11 w-full rounded-[11px] px-4 text-xs font-extrabold lg:w-auto">
-            <Plus className="mr-2 size-4" />
+          <Button className="h-11 w-full rounded-sm px-4 text-xs font-semibold lg:w-auto">
+            <Plus className="me-2 size-4" />
             Nouveau devis
           </Button>
         </Link>
@@ -143,15 +143,15 @@ export function QuotesPage() {
 
       <div className="grid gap-2 lg:grid-cols-[minmax(280px,420px)_1fr]">
         <div className="relative">
-          <Search className="absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute start-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Rechercher un client, un devis ou un projet..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="h-11 rounded-[11px] bg-card pl-11 shadow-sm"
+            className="h-11 rounded-sm bg-card ps-11"
           />
         </div>
-        <div className="flex gap-1 overflow-x-auto rounded-[11px] bg-muted p-1">
+        <div className="flex gap-1 overflow-x-auto rounded-sm bg-muted p-1">
           {FILTERS.map((item) => (
             <Button
               key={item.value}
@@ -159,11 +159,11 @@ export function QuotesPage() {
               variant={filterStatus === item.value ? "secondary" : "ghost"}
               size="sm"
               onClick={() => setFilterStatus(item.value)}
-              className="h-9 shrink-0 rounded-[8px] px-3 text-xs font-extrabold"
+              className="h-9 shrink-0 rounded-sm px-3 text-xs font-semibold"
             >
               {item.label}
               {counts[item.value] > 0 && (
-                <span className="ml-2 rounded-full bg-background px-1.5 py-0.5 text-[10px]">
+                <span className="ms-2 rounded-full bg-background px-1.5 py-0.5 text-[10px]">
                   {counts[item.value]}
                 </span>
               )}
@@ -174,7 +174,7 @@ export function QuotesPage() {
 
       <section className="space-y-2">
         <div
-          className={`hidden min-h-11 items-center gap-4 rounded-[12px] border bg-muted/40 px-5 text-[11px] font-extrabold uppercase tracking-[0.07em] text-muted-foreground shadow-sm md:grid ${QUOTE_GRID}`}
+          className={`hidden min-h-11 items-center gap-4 rounded-sm border bg-muted/40 px-5 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted-foreground md:grid ${QUOTE_GRID}`}
         >
           <div>Devis / Client</div>
           <div>Date</div>
@@ -188,23 +188,23 @@ export function QuotesPage() {
         {isLoading ? (
           <div className="space-y-2">
             {[0, 1, 2].map((item) => (
-              <Skeleton key={item} className="h-[98px] rounded-[12px]" />
+              <Skeleton key={item} className="h-[98px] rounded-sm" />
             ))}
           </div>
         ) : error ? (
           <EmptyState
-            className="rounded-[15px] border bg-card p-10 text-center text-sm text-destructive shadow-sm"
+            className="rounded-sm border bg-card p-10 text-center text-sm text-destructive"
             description="Impossible de charger les devis. Veuillez réessayer."
           />
         ) : allQuotes.length === 0 ? (
           <EmptyState
-            className="rounded-[15px] border bg-card p-10 text-center text-sm text-muted-foreground shadow-sm"
+            className="rounded-sm border bg-card p-10 text-center text-sm text-muted-foreground"
             title="Aucun devis pour le moment"
             description="Commencez par créer un devis pour un client."
             action={
               <Link to="/quotes/new">
                 <Button size="sm">
-                  <Plus className="mr-1 size-4" />
+                  <Plus className="me-1 size-4" />
                   Créer un devis
                 </Button>
               </Link>
@@ -212,7 +212,7 @@ export function QuotesPage() {
           />
         ) : filtered.length === 0 ? (
           <EmptyState
-            className="rounded-[15px] border bg-card p-10 text-center text-sm text-muted-foreground shadow-sm"
+            className="rounded-sm border bg-card p-10 text-center text-sm text-muted-foreground"
             description="Aucun devis ne correspond à votre recherche."
           />
         ) : (
@@ -236,12 +236,12 @@ export function QuotesPage() {
                       openQuote(quote.id, "quote");
                     }
                   }}
-                  className={`grid min-h-[98px] cursor-pointer grid-cols-1 gap-4 rounded-[15px] border bg-card p-[18px] shadow-sm transition-all hover:-translate-y-px hover:bg-muted/20 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 md:items-center md:rounded-[12px] md:px-5 md:py-[15px] ${QUOTE_GRID}`}
+                  className={`grid min-h-[98px] cursor-pointer grid-cols-1 gap-4 rounded-sm border bg-card p-[18px] transition-all hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 md:items-center md:rounded-sm md:px-5 md:py-[15px] ${QUOTE_GRID}`}
                 >
                   <div className="min-w-0">
                     <div className="mb-1.5 flex items-center gap-2">
                       <FileText className="size-4 shrink-0 text-primary" />
-                      <h2 className="truncate text-lg font-black leading-tight">
+                      <h2 className="truncate text-lg font-semibold leading-tight">
                         {quote.project_name || quote.quote_number}
                       </h2>
                     </div>
@@ -258,7 +258,7 @@ export function QuotesPage() {
                     <div className="text-xs text-muted-foreground">Créé</div>
                   </div>
 
-                  <div className="whitespace-nowrap text-lg font-black">
+                  <div className="whitespace-nowrap text-lg font-semibold">
                     {formatTND(quote.total)}
                   </div>
 
@@ -266,7 +266,7 @@ export function QuotesPage() {
                     {quote.status === "accepted" ? (
                       <div className="space-y-1">
                         <Badge variant="secondary" className="max-w-full truncate">
-                          <Hammer className="mr-1 size-3.5" />
+                          <Hammer className="me-1 size-3.5" />
                           {QUOTE_WORK_STATUS_LABELS[workStatus]}
                         </Badge>
                         <div className="truncate text-xs text-muted-foreground">
@@ -280,7 +280,7 @@ export function QuotesPage() {
 
                   <Badge
                     className={cn(
-                      "inline-flex h-7 w-fit self-center rounded-full border px-2.5 text-[11px] font-extrabold",
+                      "inline-flex h-7 w-fit self-center rounded-full border px-2.5 text-[11px] font-semibold",
                       status === "archived"
                         ? "border-border bg-muted text-muted-foreground"
                         : meta.cls,
@@ -307,7 +307,7 @@ export function QuotesPage() {
                         }
                         openQuote(quote.id, action.tab);
                       }}
-                      className="h-10 w-full rounded-[10px] text-xs font-extrabold md:w-32"
+                      className="h-10 w-full rounded-sm text-xs font-semibold md:w-32"
                     >
                       {action.label}
                     </Button>
@@ -325,12 +325,12 @@ export function QuotesPage() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => openQuote(quote.id, "quote")}>
-                          <FileText className="mr-2 size-4" />
+                          <FileText className="me-2 size-4" />
                           Voir le devis
                         </DropdownMenuItem>
                         {quote.status === "accepted" && (
                           <DropdownMenuItem onClick={() => openQuote(quote.id, "work")}>
-                            <Hammer className="mr-2 size-4" />
+                            <Hammer className="me-2 size-4" />
                             Suivre le travail
                           </DropdownMenuItem>
                         )}
@@ -340,12 +340,12 @@ export function QuotesPage() {
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuItem onClick={() => handleDuplicate(quote)}>
-                          <Copy className="mr-2 size-4" />
+                          <Copy className="me-2 size-4" />
                           Dupliquer
                         </DropdownMenuItem>
                         {quote.archived_at && (
                           <DropdownMenuItem disabled>
-                            <Archive className="mr-2 size-4" />
+                            <Archive className="me-2 size-4" />
                             Archivé
                           </DropdownMenuItem>
                         )}

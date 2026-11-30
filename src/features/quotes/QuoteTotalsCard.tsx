@@ -102,7 +102,7 @@ export function QuoteTotalsCard({
           <span>TVA ({taxRate}%)</span>
           <span>{formatTND(totals.taxAmount)}</span>
         </div>
-        <div className="flex justify-between text-lg font-bold font-display pt-2 border-t mt-2">
+        <div className="flex justify-between text-lg font-semibold font-display pt-2 border-t mt-2">
           <span>Total TTC</span>
           <span className="text-accent">{formatTND(totals.total)}</span>
         </div>

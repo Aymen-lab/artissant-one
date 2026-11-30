@@ -46,14 +46,14 @@ export function QuoteCommercialTab({
 }) {
   return (
     <div className="space-y-3">
-      <section className="rounded-[14px] border bg-card p-4">
+      <section className="rounded-sm border bg-card p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="grid size-11 shrink-0 place-items-center rounded-[11px] bg-primary/10 text-primary">
+            <div className="grid size-11 shrink-0 place-items-center rounded-sm bg-primary/10 text-primary">
               <FileText className="size-5" />
             </div>
             <div className="min-w-0">
-              <div className="truncate text-base font-black">{q.quote_number}</div>
+              <div className="truncate text-base font-semibold">{q.quote_number}</div>
               <div className="text-xs text-muted-foreground">
                 {STATUS_LABEL[status] ?? status} · {versionLabel(quoteType)}
               </div>
@@ -61,7 +61,7 @@ export function QuoteCommercialTab({
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={onPrint}>
-              <Printer className="mr-2 size-4" />
+              <Printer className="me-2 size-4" />
               Imprimer / PDF
             </Button>
             <DropdownMenu>
@@ -72,15 +72,15 @@ export function QuoteCommercialTab({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={onDuplicate}>
-                  <Copy className="mr-2 size-4" />
+                  <Copy className="me-2 size-4" />
                   Dupliquer
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={!capabilities.canCreateAmendment} onClick={onAmendment}>
-                  <GitBranch className="mr-2 size-4" />
+                  <GitBranch className="me-2 size-4" />
                   Créer un avenant
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={!capabilities.canArchiveQuote} onClick={onArchive}>
-                  <Archive className="mr-2 size-4" />
+                  <Archive className="me-2 size-4" />
                   Archiver
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -88,12 +88,12 @@ export function QuoteCommercialTab({
           </div>
         </div>
 
-        <div className="mt-4 overflow-hidden rounded-[12px] border">
-          <div className="grid grid-cols-[1.35fr_.7fr_.55fr_.65fr] gap-3 bg-muted/50 px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground max-sm:grid-cols-[1.35fr_.55fr_.65fr]">
+        <div className="mt-4 overflow-hidden rounded-sm border">
+          <div className="grid grid-cols-[1.35fr_.7fr_.55fr_.65fr] gap-3 bg-muted/50 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground max-sm:grid-cols-[1.35fr_.55fr_.65fr]">
             <div>Désignation</div>
             <div className="max-sm:hidden">Dimensions</div>
-            <div className="text-right">Quantité</div>
-            <div className="text-right">Total</div>
+            <div className="text-end">Quantité</div>
+            <div className="text-end">Total</div>
           </div>
           {lines.map((line) => (
             <div
@@ -101,7 +101,7 @@ export function QuoteCommercialTab({
               className="grid grid-cols-[1.35fr_.7fr_.55fr_.65fr] gap-3 border-t px-3 py-3 text-sm max-sm:grid-cols-[1.35fr_.55fr_.65fr]"
             >
               <div className="min-w-0">
-                <div className="truncate font-bold">
+                <div className="truncate font-semibold">
                   {PRODUCT_TYPES[line.product_type] ?? line.product_type}
                   {line.category ? ` · ${line.category}` : ""}
                 </div>
@@ -111,18 +111,18 @@ export function QuoteCommercialTab({
                   </div>
                 )}
               </div>
-              <div className="text-right text-xs text-muted-foreground max-sm:hidden">
+              <div className="text-end text-xs text-muted-foreground max-sm:hidden">
                 {formatDimensions(line)}
               </div>
-              <div className="text-right text-sm">
+              <div className="text-end text-sm">
                 {line.quantity} {UNITS[line.unit] ?? line.unit}
               </div>
-              <div className="text-right font-black">{formatTND(line.total)}</div>
+              <div className="text-end font-semibold">{formatTND(line.total)}</div>
             </div>
           ))}
         </div>
 
-        <div className="mt-4 ml-auto w-full max-w-sm">
+        <div className="mt-4 ms-auto w-full max-w-sm">
           <TotalRow label="Sous-total" value={q.subtotal} />
           {Number(q.discount || 0) > 0 && <TotalRow label="Remise" value={-Number(q.discount)} />}
           {Number(q.transport || 0) > 0 && <TotalRow label="Transport" value={q.transport} />}
@@ -130,15 +130,15 @@ export function QuoteCommercialTab({
           {Number(q.tax_amount || 0) > 0 && (
             <TotalRow label={`TVA ${q.tax_rate ?? ""}%`} value={q.tax_amount} />
           )}
-          <div className="mt-2 flex justify-between border-t-2 border-foreground pt-2 text-sm font-black">
+          <div className="mt-2 flex justify-between border-t-2 border-foreground pt-2 text-sm font-semibold">
             <span>Total TTC</span>
             <span>{formatTND(q.total)}</span>
           </div>
         </div>
 
         {(q.notes || q.conditions) && (
-          <details className="mt-4 rounded-[12px] border bg-muted/25 p-3 text-sm">
-            <summary className="cursor-pointer font-bold">Notes et conditions</summary>
+          <details className="mt-4 rounded-sm border bg-muted/25 p-3 text-sm">
+            <summary className="cursor-pointer font-semibold">Notes et conditions</summary>
             <div className="mt-3 grid gap-3 text-muted-foreground">
               {q.notes && <p className="whitespace-pre-line">{q.notes}</p>}
               {q.conditions && <p className="whitespace-pre-line">{q.conditions}</p>}
@@ -148,7 +148,7 @@ export function QuoteCommercialTab({
       </section>
 
       {status === "accepted" && (
-        <div className="flex gap-3 rounded-[12px] border border-success/20 bg-success/5 p-3 text-sm text-success">
+        <div className="flex gap-3 rounded-sm border border-success/20 bg-success/5 p-3 text-sm text-success">
           <Info className="mt-0.5 size-4 shrink-0" />
           <div>
             Le devis accepté est verrouillé. Une modification commerciale doit passer par un
@@ -158,9 +158,9 @@ export function QuoteCommercialTab({
       )}
 
       {childAmendments.length > 0 && (
-        <section className="rounded-[14px] border bg-card">
+        <section className="rounded-sm border bg-card">
           <div className="flex items-center justify-between border-b px-4 py-3">
-            <div className="text-sm font-black">Avenants</div>
+            <div className="text-sm font-semibold">Avenants</div>
             <Badge variant="secondary">{childAmendments.length}</Badge>
           </div>
           <div className="divide-y">
@@ -174,7 +174,7 @@ export function QuoteCommercialTab({
               >
                 <FileText className="size-4 text-warning" />
                 <span className="flex-1 font-semibold">{child.quote_number}</span>
-                <span className="font-black">{formatTND(child.total)}</span>
+                <span className="font-semibold">{formatTND(child.total)}</span>
               </Link>
             ))}
           </div>

@@ -5,8 +5,77 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
+// R-16 / T130: physical-direction Tailwind classes break RTL. Use the logical ones instead
+// (ms-/me-/ps-/pe-/start-/end-/text-start/text-end/border-s/border-e/rounded-s/rounded-e).
+const PHYSICAL_CLASS =
+  /(?<![\w-])-?(?:(?:scroll-)?[mp][lr]-[\w[.]|(?:left|right)-[\w[.]|text-(?:left|right)(?![\w-])|border-[lr](?![a-z])|rounded-(?:[lr]|[tb][lr])(?![a-z]))/;
+const LOGICAL_HINT = {
+  ml: "ms",
+  mr: "me",
+  pl: "ps",
+  pr: "pe",
+  left: "start",
+  right: "end",
+  "text-left": "text-start",
+  "text-right": "text-end",
+  "border-l": "border-s",
+  "border-r": "border-e",
+  "rounded-l": "rounded-s",
+  "rounded-r": "rounded-e",
+};
+const CLASS_HELPERS = new Set(["cn", "cva", "clsx", "twMerge", "classNames"]);
+
+function inClassContext(node) {
+  for (let current = node.parent; current; current = current.parent) {
+    if (current.type === "JSXAttribute") {
+      const name = current.name && current.name.name;
+      return typeof name === "string" && /class(Name)?$/i.test(name);
+    }
+    if (
+      current.type === "CallExpression" &&
+      current.callee.type === "Identifier" &&
+      CLASS_HELPERS.has(current.callee.name)
+    ) {
+      return true;
+    }
+    if (
+      current.type === "VariableDeclarator" &&
+      current.id.type === "Identifier" &&
+      /(class(es|Name)?|cls|Variants?)$/i.test(current.id.name)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const logicalDirection = {
+  meta: {
+    type: "problem",
+    docs: { description: "Reject physical-direction Tailwind classes (RTL readiness, R-16)." },
+    schema: [],
+  },
+  create(context) {
+    function check(node, text) {
+      if (typeof text !== "string" || !inClassContext(node)) return;
+      const match = text.match(PHYSICAL_CLASS);
+      if (!match) return;
+      const token = match[0].replace(/^-/, "");
+      const key = Object.keys(LOGICAL_HINT).find((k) => token.startsWith(k));
+      context.report({
+        node,
+        message: `Physical-direction class "${match[0]}" — use the logical form${key ? ` (${key} → ${LOGICAL_HINT[key]})` : ""}.`,
+      });
+    }
+    return {
+      Literal: (node) => check(node, node.value),
+      TemplateElement: (node) => check(node, node.value.cooked),
+    };
+  },
+};
+
 export default tseslint.config(
-  { ignores: ["dist", ".output", ".vinxi"] },
+  { ignores: ["dist", ".output", ".vinxi", "e2e/.report", "e2e/.results"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],
@@ -36,6 +105,11 @@ export default tseslint.config(
       "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-unused-vars": "off",
     },
+  },
+  {
+    files: ["src/**/*.tsx"],
+    plugins: { artissant: { rules: { "logical-direction": logicalDirection } } },
+    rules: { "artissant/logical-direction": "error" },
   },
   eslintPluginPrettier,
 );

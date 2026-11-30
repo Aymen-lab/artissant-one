@@ -8,10 +8,10 @@ export function DeliveryNoteDocument({ note }: { note: DeliveryNote }) {
     <div className="bg-white text-black p-8 print:p-0 rounded-md">
       <div className="flex justify-between gap-6 border-b pb-6">
         <div>
-          <div className="text-2xl font-bold">Bon de livraison / pose</div>
+          <div className="text-2xl font-semibold">Bon de livraison / pose</div>
           <div className="text-sm text-gray-500 mt-1">{note.delivery_number}</div>
         </div>
-        <div className="text-right text-sm">
+        <div className="text-end text-sm">
           <div>Date: {formatDate(note.delivery_date)}</div>
           {note.invoices?.invoice_number && <div>Facture: {note.invoices.invoice_number}</div>}
           {note.quotes?.quote_number && <div>Devis: {note.quotes.quote_number}</div>}
@@ -34,10 +34,10 @@ export function DeliveryNoteDocument({ note }: { note: DeliveryNote }) {
       <table className="w-full text-sm border-collapse">
         <thead>
           <tr className="border-y bg-gray-50">
-            <th className="text-left p-2">Description</th>
-            <th className="text-left p-2">Dimensions</th>
-            <th className="text-right p-2">Quantite livree</th>
-            <th className="text-left p-2">Unite</th>
+            <th className="text-start p-2">Description</th>
+            <th className="text-start p-2">Dimensions</th>
+            <th className="text-end p-2">Quantite livree</th>
+            <th className="text-start p-2">Unite</th>
           </tr>
         </thead>
         <tbody>
@@ -54,7 +54,7 @@ export function DeliveryNoteDocument({ note }: { note: DeliveryNote }) {
               <td className="p-2">
                 {line.width || line.height ? `${line.width ?? "-"} x ${line.height ?? "-"}` : "-"}
               </td>
-              <td className="p-2 text-right">{Number(line.quantity).toLocaleString("fr-FR")}</td>
+              <td className="p-2 text-end">{Number(line.quantity).toLocaleString("fr-FR")}</td>
               <td className="p-2">{line.unit ? (UNITS[line.unit] ?? line.unit) : "-"}</td>
             </tr>
           ))}

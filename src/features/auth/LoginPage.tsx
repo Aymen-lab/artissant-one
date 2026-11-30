@@ -64,13 +64,13 @@ export function LoginPage() {
     <div className="min-h-screen flex flex-col lg:flex-row">
       <div className="hidden lg:flex flex-1 bg-sidebar text-sidebar-foreground p-12 flex-col justify-between">
         <div className="flex items-center gap-3">
-          <div className="size-10 rounded-lg bg-accent grid place-items-center text-accent-foreground font-bold">
+          <div className="size-10 rounded-lg bg-accent grid place-items-center text-accent-foreground font-semibold">
             P
           </div>
-          <span className="font-display text-xl font-bold">PVALUX Business OS</span>
+          <span className="font-display text-xl font-semibold">PVALUX Business OS</span>
         </div>
         <div>
-          <h1 className="text-4xl font-display font-bold leading-tight">
+          <h1 className="text-4xl font-display font-semibold leading-tight">
             Gérez votre atelier alu & PVC depuis un seul endroit.
           </h1>
           <p className="mt-4 text-sidebar-foreground/70 max-w-md">
@@ -80,11 +80,11 @@ export function LoginPage() {
         <p className="text-sm text-sidebar-foreground/50">© PVALUX</p>
       </div>
       <div className="flex-1 grid place-items-center p-6">
-        <Card className="w-full max-w-md border-border/60 shadow-lg">
+        <Card className="w-full max-w-md border-border/60">
           <CardHeader>
             <div className="flex items-center gap-2 lg:hidden mb-2">
               <Building2 className="size-5 text-primary" />
-              <span className="font-display font-bold">PVALUX Business OS</span>
+              <span className="font-display font-semibold">PVALUX Business OS</span>
             </div>
             <CardTitle className="font-display">Bienvenue</CardTitle>
             <CardDescription>Connectez-vous pour gérer vos devis et factures.</CardDescription>

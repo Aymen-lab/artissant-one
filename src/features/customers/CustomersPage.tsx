@@ -112,7 +112,7 @@ export function CustomersPage() {
         >
           <DialogTrigger asChild>
             <Button>
-              <Plus className="size-4 mr-2" />
+              <Plus className="size-4 me-2" />
               Nouveau client
             </Button>
           </DialogTrigger>
