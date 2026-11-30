@@ -269,6 +269,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
     invoiceBalance: existingInvoice?.balance,
     hasPhone,
     readyToSend,
+    role,
   });
   const recommendedQuoteAction = getRecommendedQuoteAction({
     quoteStatus: status,

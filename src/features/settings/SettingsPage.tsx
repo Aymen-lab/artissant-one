@@ -11,10 +11,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InlineError, usePageHeader } from "@/shared/components";
 import { toast } from "sonner";
 import { fetchCompany, updateCompany } from "./settings.api";
+import { MembersCard } from "./MembersCard";
 
 export function SettingsPage() {
-  const { profile } = useAuth();
+  const { profile, can } = useAuth();
   const cid = profile?.company_id;
+  const canEditCompany = can("settings.company_basic");
   const qc = useQueryClient();
   usePageHeader({ title: "Paramètres" });
   const {
@@ -153,13 +155,15 @@ export function SettingsPage() {
               />
             </div>
             <div className="flex justify-end sm:col-span-2">
-              <Button type="submit" disabled={busy}>
+              <Button type="submit" disabled={busy || !canEditCompany}>
                 Enregistrer le profil
               </Button>
             </div>
           </form>
         </CardContent>
       </Card>
+
+      {can("members.manage") && <MembersCard />}
 
       {/* Desktop entry to the spaces the mobile "Plus" sheet also lists. */}
       <nav aria-label="Autres espaces" className="rounded-sm border border-line bg-paper">

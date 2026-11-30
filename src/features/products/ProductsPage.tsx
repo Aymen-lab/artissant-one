@@ -37,7 +37,8 @@ import type { Product, ProductDraft, ProductFilter } from "./products.types";
 import { validateProductDraft } from "./products.validation";
 
 export function ProductsPage() {
-  const { profile, user } = useAuth();
+  const { profile, user, can } = useAuth();
+  const canManage = can("products.manage");
   const companyId = profile?.company_id;
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -97,14 +98,16 @@ export function ProductsPage() {
   usePageHeader({
     title: "Catalogue",
     back: { to: "/settings", label: "Paramètres" },
-    action: {
-      label: "Nouveau produit",
-      icon: Plus,
-      onClick: () => {
-        setEditing(null);
-        setFormOpen(true);
-      },
-    },
+    action: canManage
+      ? {
+          label: "Nouveau produit",
+          icon: Plus,
+          onClick: () => {
+            setEditing(null);
+            setFormOpen(true);
+          },
+        }
+      : undefined,
   });
 
   return (
@@ -264,6 +267,7 @@ function ProductRow({
   onEdit: () => void;
   onToggle: () => void;
 }) {
+  const canManage = useAuth().can("products.manage");
   return (
     <div className="grid gap-3 border-b px-5 py-4 last:border-b-0 hover:bg-muted/20 lg:grid-cols-[minmax(260px,1.55fr)_150px_100px_150px_105px_120px] lg:items-center">
       <div className="flex min-w-0 items-center gap-3">
@@ -283,7 +287,7 @@ function ProductRow({
         <StateChip state={product.is_active ? CUSTOMER_STATE.active : CUSTOMER_STATE.inactive} />
       </Cell>
       <div className="flex justify-start gap-2 lg:justify-end">
-        <Button size="sm" variant="outline" onClick={onEdit}>
+        <Button size="sm" variant="outline" onClick={onEdit} disabled={!canManage}>
           <Edit className="size-4" />
           Modifier
         </Button>
@@ -294,7 +298,7 @@ function ProductRow({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onToggle}>
+            <DropdownMenuItem onClick={onToggle} disabled={!canManage}>
               {product.is_active ? "Désactiver" : "Activer"}
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -1,3 +1,4 @@
+import { can, type AppRole } from "@/shared/lib/permissions";
 import { normalizeWorkStatus } from "./quote-workflow";
 
 export type QuoteCapabilityInput = {
@@ -9,6 +10,8 @@ export type QuoteCapabilityInput = {
   invoiceBalance?: number | string | null;
   hasPhone?: boolean;
   readyToSend?: boolean;
+  /** Hides actions the role may not run (the RPCs refuse them anyway). Omitted: no role filter. */
+  role?: AppRole | null;
 };
 
 export type QuoteCapabilities = ReturnType<typeof getQuoteCapabilities>;
@@ -22,6 +25,10 @@ export function getQuoteCapabilities(input: QuoteCapabilityInput) {
   const workStatus = normalizeWorkStatus(input.workStatus);
   const invoiceBalance = Number(input.invoiceBalance || 0);
   const invoicePaid = input.invoiceStatus === "paid" || (input.hasInvoice && invoiceBalance <= 0);
+  const allowed = (action: Parameters<typeof can>[0]) =>
+    input.role === undefined || can(action, input.role);
+  const money = allowed("payment.record");
+  const fulfilment = allowed("fulfilment.record");
 
   return {
     canEditQuote: !archived && !accepted && !input.hasInvoice,
@@ -33,17 +40,33 @@ export function getQuoteCapabilities(input: QuoteCapabilityInput) {
     canArchiveQuote: !archived && !accepted && !input.hasInvoice,
     canDuplicateQuote: !archived,
     canCreateAmendment: !archived && accepted,
-    canRecordDeposit: !archived && accepted && !input.hasInvoice,
-    canStartWork: !archived && accepted && workStatus === "not_started",
+    canRecordDeposit: money && !archived && accepted && !input.hasInvoice,
+    canStartWork: fulfilment && !archived && accepted && workStatus === "not_started",
     canChangeWorkStatus:
-      !archived && accepted && workStatus !== "completed" && workStatus !== "cancelled",
+      fulfilment &&
+      !archived &&
+      accepted &&
+      workStatus !== "completed" &&
+      workStatus !== "cancelled",
     canCreateDeliveryNote:
-      !archived && accepted && workStatus !== "completed" && workStatus !== "cancelled",
-    canCreateInvoice: !archived && accepted && !input.hasInvoice,
+      fulfilment &&
+      !archived &&
+      accepted &&
+      workStatus !== "completed" &&
+      workStatus !== "cancelled",
+    canCreateInvoice: allowed("invoice.draft") && !archived && accepted && !input.hasInvoice,
     canCompleteWork:
-      !archived && accepted && workStatus !== "completed" && workStatus !== "cancelled",
+      fulfilment &&
+      !archived &&
+      accepted &&
+      workStatus !== "completed" &&
+      workStatus !== "cancelled",
     canCancelWork:
-      !archived && accepted && workStatus !== "completed" && workStatus !== "cancelled",
-    canRecordPayment: !archived && input.hasInvoice && !invoicePaid,
+      allowed("job.cancel") &&
+      !archived &&
+      accepted &&
+      workStatus !== "completed" &&
+      workStatus !== "cancelled",
+    canRecordPayment: money && !archived && input.hasInvoice && !invoicePaid,
   };
 }

@@ -60,7 +60,7 @@ function fmtD(d: string | null | undefined) {
 }
 
 export function InvoiceDetailPage({ id }: { id: string }) {
-  const { profile } = useAuth();
+  const { profile, can } = useAuth();
   const cid = profile?.company_id;
   const nav = useNavigate();
   const location = useLocation();
@@ -123,6 +123,8 @@ export function InvoiceDetailPage({ id }: { id: string }) {
     (payment) => !payment.voided_at && (!payment.status || payment.status === "collected"),
   );
   const isCancelled = displayStatus === "cancelled";
+  // Sales see invoices but record no money (authorization matrix).
+  const readOnly = isCancelled || !can("payment.record");
   const hasPayments = payments.length > 0;
   const canCancel =
     !isCancelled && inv.status === "unpaid" && Number(inv.paid || 0) === 0 && !hasPayments;
@@ -197,7 +199,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
               variant="outline"
               size="sm"
               onClick={() => setCancelOpen(true)}
-              disabled={!canCancel || cancelling}
+              disabled={!canCancel || cancelling || !can("invoice.correct")}
             >
               <Ban className="me-2 size-4" />
               Annuler
@@ -245,7 +247,11 @@ export function InvoiceDetailPage({ id }: { id: string }) {
             {recommended.buttonLabel && recommended.action !== "none" && (
               <Button
                 onClick={runRecommended}
-                disabled={isCancelled || (recommended.action === "relance" && !canRelance)}
+                disabled={
+                  isCancelled ||
+                  (recommended.action === "relance" && !canRelance) ||
+                  (recommended.action === "collect" && readOnly)
+                }
                 variant={recommended.action === "relance" ? "destructive" : "default"}
                 className="w-full sm:w-auto"
               >
@@ -287,7 +293,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
                   setEditPayment(null);
                   setPayOpen(true);
                 }}
-                readOnly={isCancelled}
+                readOnly={readOnly}
               />
             )}
             {tab === "invoice" && (
@@ -301,7 +307,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
                 pending={financial.pendingTotal}
                 remaining={financial.remainingBalance}
                 isFullyPaid={financial.isPaid}
-                readOnly={isCancelled}
+                readOnly={readOnly}
                 onAddPayment={() => {
                   setEditPayment(null);
                   setPayOpen(true);

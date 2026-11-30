@@ -59,7 +59,7 @@ function fmtD(d: string | null | undefined) {
 }
 
 export function InvoicesPage() {
-  const { profile } = useAuth();
+  const { profile, can } = useAuth();
   const cid = profile?.company_id;
   const nav = useNavigate();
   const location = useLocation();
@@ -370,7 +370,10 @@ export function InvoicesPage() {
                           {C.open}
                         </DropdownMenuItem>
                         {!["paid", "cancelled"].includes(row.displayStatus) && (
-                          <DropdownMenuItem onClick={() => startPayment(row)}>
+                          <DropdownMenuItem
+                            disabled={!can("payment.record")}
+                            onClick={() => startPayment(row)}
+                          >
                             {C.collect}
                           </DropdownMenuItem>
                         )}
