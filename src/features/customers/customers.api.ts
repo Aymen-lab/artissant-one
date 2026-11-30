@@ -1,7 +1,13 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { throwRpcError } from "@/shared/lib/rpc-errors";
-import type { Customer, CustomerFormValues, CustomerWorkspace } from "./customers.types";
+import type {
+  Customer,
+  CustomerDuplicate,
+  CustomerFormValues,
+  CustomerWorkspace,
+  SaveCustomerResult,
+} from "./customers.types";
 
 /** List all ACTIVE customers for a company (excludes archived), newest first. */
 export async function fetchCustomers(companyId: string): Promise<Customer[]> {
@@ -15,18 +21,68 @@ export async function fetchCustomers(companyId: string): Promise<Customer[]> {
   return (data ?? []) as Customer[];
 }
 
-/** Create or update a customer through the role-checked RPCs (T019/T026). Returns the customer id. */
+/** Raised by saveCustomer() when likely duplicates exist and the caller did not ask for the result. */
+export class CustomerDuplicateError extends Error {
+  constructor(readonly duplicates: CustomerDuplicate[]) {
+    super(
+      `Un client semblable existe déjà (${duplicates.map((d) => d.name).join(", ")}). ` +
+        "Vérifiez le téléphone ou le matricule fiscal.",
+    );
+    this.name = "CustomerDuplicateError";
+  }
+}
+
+function toSaveResult(data: unknown): SaveCustomerResult {
+  const result = (data ?? {}) as { id?: string; duplicates?: CustomerDuplicate[] };
+  if (result.duplicates) return { status: "duplicates", duplicates: result.duplicates };
+  if (!result.id) throw new Error("Impossible d'enregistrer le client.");
+  return { status: "saved", id: result.id };
+}
+
+/**
+ * Create or update a customer through the role-checked RPCs (T019, T035).
+ * The RPC returns {id}, or {duplicates} without writing anything when likely duplicates exist (FR-005).
+ * - `allowDuplicate: true` records an explicit "distinct customer" override.
+ * - `onDuplicate: "return"` resolves with the discriminated result so the form can show the warning;
+ *   by default a duplicate is thrown as CustomerDuplicateError, so callers that only await the save
+ *   never treat a refused write as saved.
+ */
 export async function saveCustomer(params: {
   companyId: string;
   values: CustomerFormValues;
   editingId?: string;
-}): Promise<string> {
+  allowDuplicate?: boolean;
+  onDuplicate: "return";
+}): Promise<SaveCustomerResult>;
+export async function saveCustomer(params: {
+  companyId: string;
+  values: CustomerFormValues;
+  editingId?: string;
+  allowDuplicate?: boolean;
+  onDuplicate?: "throw";
+}): Promise<{ status: "saved"; id: string }>;
+export async function saveCustomer(params: {
+  companyId: string;
+  values: CustomerFormValues;
+  editingId?: string;
+  allowDuplicate?: boolean;
+  onDuplicate?: "return" | "throw";
+}): Promise<SaveCustomerResult> {
   const payload = params.values as unknown as Json;
+  const allow = params.allowDuplicate ?? false;
   const { data, error } = params.editingId
-    ? await supabase.rpc("update_customer", { p_customer_id: params.editingId, p_payload: payload })
-    : await supabase.rpc("create_customer", { p_payload: payload });
+    ? await supabase.rpc("update_customer", {
+        p_customer_id: params.editingId,
+        p_payload: payload,
+        p_allow_duplicate: allow,
+      })
+    : await supabase.rpc("create_customer", { p_payload: payload, p_allow_duplicate: allow });
   if (error) throwRpcError(error);
-  return data as string;
+  const result = toSaveResult(data);
+  if (result.status === "duplicates" && params.onDuplicate !== "return") {
+    throw new CustomerDuplicateError(result.duplicates);
+  }
+  return result;
 }
 
 /** Archive a customer instead of deleting it. */
@@ -40,9 +96,25 @@ export async function archiveCustomer(customerId: string, reason?: string) {
   return data;
 }
 
-/** @deprecated Use archiveCustomer() instead. */
+/** Bring an archived customer back to the active list (FR-006, D11.6). */
+export async function restoreCustomer(customerId: string): Promise<string> {
+  const { data, error } = await supabase.rpc("restore_customer", { p_customer_id: customerId });
+  if (error) throwRpcError(error);
+  return data as string;
+}
+
+/** Delete a customer that was never used; a customer with history fails with invalid_state (FR-006). */
+export async function deleteUnusedCustomer(customerId: string): Promise<string> {
+  const { data, error } = await supabase.rpc("delete_unused_customer", {
+    p_customer_id: customerId,
+  });
+  if (error) throwRpcError(error);
+  return data as string;
+}
+
+/** @deprecated Use archiveCustomer() or deleteUnusedCustomer() instead. */
 export async function deleteCustomer(customerId: string) {
-  throw new Error("Use archiveCustomer() to archive a customer instead of deleting it");
+  throw new Error("Use archiveCustomer() or deleteUnusedCustomer() instead of deleteCustomer()");
 }
 
 /** Aggregate workspace (customer + related quotes, invoices, payments) for the detail page. */

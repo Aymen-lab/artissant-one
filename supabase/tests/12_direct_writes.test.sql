@@ -1,5 +1,5 @@
 -- T012: no direct INSERT/UPDATE/DELETE from authenticated clients; internal helpers are not executable.
-select plan(47);
+select plan(59);
 
 select ok(not has_table_privilege('authenticated', 'public.customers', 'INSERT'), 'authenticated has no INSERT on customers');
 select ok(not has_table_privilege('authenticated', 'public.customers', 'UPDATE'), 'authenticated has no UPDATE on customers');
@@ -47,6 +47,18 @@ select ok(not has_function_privilege('authenticated', 'public.next_document_numb
 select ok(not has_function_privilege('authenticated', 'public.sync_invoice_totals(uuid)', 'execute'), 'public.sync_invoice_totals(uuid) is not executable by clients');
 select ok(not has_function_privilege('authenticated', 'public.set_profile_company_id(uuid, uuid)', 'execute'), 'public.set_profile_company_id(uuid, uuid) is not executable by clients');
 select is((select count(*)::int from pg_proc where proname = 'set_quote_status'), 1, 'only the 3-argument set_quote_status remains');
+select ok(not has_function_privilege('anon', 'public.create_customer(jsonb, boolean)', 'execute'), 'public.create_customer is not executable by anon');
+select ok(not has_function_privilege('anon', 'public.update_customer(uuid, jsonb, boolean)', 'execute'), 'public.update_customer is not executable by anon');
+select ok(not has_function_privilege('anon', 'public.restore_customer(uuid)', 'execute'), 'public.restore_customer is not executable by anon');
+select ok(not has_function_privilege('anon', 'public.delete_unused_customer(uuid)', 'execute'), 'public.delete_unused_customer is not executable by anon');
+select ok(not has_function_privilege('anon', 'public.create_quote_with_lines(uuid, uuid, text, text, text, numeric, numeric, numeric, numeric, uuid, text, uuid, jsonb, jsonb)', 'execute'), 'public.create_quote_with_lines is not executable by anon');
+select ok(not has_function_privilege('anon', 'public.update_quote_with_lines(uuid, uuid, text, text, text, numeric, numeric, numeric, numeric, jsonb, jsonb)', 'execute'), 'public.update_quote_with_lines is not executable by anon');
+select ok(not has_function_privilege('authenticated', 'public.normalize_quote_lines(jsonb)', 'execute'), 'public.normalize_quote_lines(jsonb) is not executable by clients');
+select ok(not has_function_privilege('authenticated', 'public.insert_normalized_quote_lines(uuid, jsonb)', 'execute'), 'public.insert_normalized_quote_lines(uuid, jsonb) is not executable by clients');
+select ok(not has_function_privilege('authenticated', 'public.customer_duplicates(text, text, uuid)', 'execute'), 'public.customer_duplicates(text, text, uuid) is not executable by clients');
+select ok(not has_function_privilege('authenticated', 'public.customer_validated_fields(jsonb, public.customers)', 'execute'), 'public.customer_validated_fields(jsonb, public.customers) is not executable by clients');
+select is((select count(*)::int from pg_proc where proname = 'create_quote_with_lines'), 1, 'a single create_quote_with_lines overload remains');
+select is((select count(*)::int from pg_proc where proname = 'update_quote_with_lines'), 1, 'a single update_quote_with_lines overload remains');
 select tests.authenticate_as('owner@a.fixture.artissant.test');
 select throws_ok($$ update public.companies set name = 'x' where id = tests.id('company_a') $$, '42501', null, 'the owner cannot update the company row directly');
 select tests.clear_authentication();

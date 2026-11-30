@@ -1,7 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import { sqlNull } from "@/integrations/supabase/rpc-args";
+import type { Json } from "@/integrations/supabase/types";
 import type {
   QuoteCustomerOption,
+  QuoteDetails,
   QuoteFormInitialValues,
   QuoteFormValues,
   QuoteLineDraft,
@@ -127,6 +129,7 @@ export async function fetchAcceptedQuoteCases(companyId: string) {
   return cases;
 }
 
+// A line carrying any *_mm value is stored in millimetres (mm_entry); otherwise width/height are metres.
 function linesForRpc(lines: QuoteLineDraft[]) {
   return lines.map((line) => ({
     product_id: line.product_id ?? null,
@@ -135,10 +138,43 @@ function linesForRpc(lines: QuoteLineDraft[]) {
     description: line.description,
     width: line.width,
     height: line.height,
+    width_mm: line.width_mm ?? null,
+    height_mm: line.height_mm ?? null,
+    length_mm: line.length_mm ?? null,
+    location_label: line.location_label ?? null,
     quantity: line.quantity,
     unit: line.unit,
     unit_price: line.unit_price,
   }));
+}
+
+function detailsForRpc(details: QuoteDetails | undefined): Json {
+  return Object.fromEntries(
+    Object.entries(details ?? {}).filter(([, value]) => value !== undefined),
+  ) as Json;
+}
+
+/** Chantier, notes and validity fields of a stored quote, as sent back in p_details. */
+function quoteDetailsFromRow(quote: {
+  project_label: string | null;
+  installation_address: string | null;
+  site_contact_name: string | null;
+  site_contact_phone: string | null;
+  internal_notes: string | null;
+  internal_site_notes: string | null;
+  customer_notes: string | null;
+  valid_until: string | null;
+}): QuoteDetails {
+  return {
+    project_label: quote.project_label,
+    installation_address: quote.installation_address,
+    site_contact_name: quote.site_contact_name,
+    site_contact_phone: quote.site_contact_phone,
+    internal_notes: quote.internal_notes,
+    internal_site_notes: quote.internal_site_notes,
+    customer_notes: quote.customer_notes,
+    valid_until: quote.valid_until,
+  };
 }
 
 export async function fetchQuoteCustomers(companyId: string): Promise<QuoteCustomerOption[]> {
@@ -207,21 +243,25 @@ export async function createQuoteWithLines({
   createdBy,
   quoteType = "initial",
   parentQuoteId = null,
+  details,
 }: {
   companyId: string;
   customerId: string;
   project: string;
+  /** Internal notes (A-02). */
   notes: string;
   conditions: string;
   discount: number;
   transport: number;
   installation: number;
-  taxRate: number;
+  /** null: the RPC uses companies.default_tax, and refuses when it is not configured. */
+  taxRate: number | null;
   lines: QuoteLineDraft[];
   totals: QuoteTotals;
   createdBy?: string;
   quoteType?: QuoteType;
   parentQuoteId?: string | null;
+  details?: QuoteDetails;
 }) {
   const { data: quote, error } = await supabase.rpc("create_quote_with_lines", {
     p_company_id: companyId,
@@ -232,11 +272,12 @@ export async function createQuoteWithLines({
     p_discount: discount,
     p_transport: transport,
     p_installation: installation,
-    p_tax_rate: taxRate,
+    p_tax_rate: sqlNull(taxRate),
     p_created_by: sqlNull(createdBy),
     p_quote_type: quoteType,
     p_parent_quote_id: sqlNull(parentQuoteId),
     p_lines: linesForRpc(lines),
+    p_details: detailsForRpc(details),
   });
 
   if (error) throw error;
@@ -261,18 +302,19 @@ export async function getQuoteWithLines(id: string): Promise<QuoteFormInitialVal
   return {
     id: quote.id,
     customerId: quote.customer_id,
-    project: quote.project_name ?? "",
-    notes: quote.notes ?? "",
+    project: quote.project_label ?? quote.project_name ?? "",
+    notes: quote.internal_notes ?? "",
     conditions: quote.conditions ?? "",
     discount: Number(quote.discount ?? 0),
     transport: Number(quote.transport ?? 0),
     installation: Number(quote.installation ?? 0),
-    taxRate: Number(quote.tax_rate ?? 19),
+    taxRate: Number(quote.tax_rate),
     status: quote.status,
     quoteType: (quote.quote_type ?? "initial") as QuoteType,
     parentQuoteId: quote.parent_quote_id ?? null,
     archivedAt: quote.archived_at ?? null,
     hasInvoice: !!invoiceResult.data,
+    details: quoteDetailsFromRow(quote),
     lines: (lines ?? []).map((line) => ({
       product_id: line.product_id ?? null,
       category: line.category ?? "Cuisine",
@@ -283,6 +325,11 @@ export async function getQuoteWithLines(id: string): Promise<QuoteFormInitialVal
       quantity: Number(line.quantity ?? 1),
       unit: line.unit,
       unit_price: Number(line.unit_price ?? 0),
+      width_mm: line.width_mm,
+      height_mm: line.height_mm,
+      length_mm: line.length_mm,
+      location_label: line.location_label,
+      dimension_source: line.dimension_source as QuoteLineDraft["dimension_source"],
     })),
   };
 }
@@ -343,8 +390,9 @@ export async function updateQuoteWithLines({
     p_discount: values.discount,
     p_transport: values.transport,
     p_installation: values.installation,
-    p_tax_rate: values.taxRate,
+    p_tax_rate: sqlNull(values.taxRate),
     p_lines: linesForRpc(values.lines),
+    p_details: detailsForRpc(values.details),
   });
 
   if (error) throw error;
@@ -388,7 +436,7 @@ export async function createAmendmentQuote({
   if (origError) throw origError;
   if (!orig) throw new Error("Devis original introuvable");
 
-  const amendmentNotes = `Avenant lie au devis ${orig.quote_number}${orig.notes ? `\n\n${orig.notes}` : ""}`;
+  const amendmentNotes = `Avenant lie au devis ${orig.quote_number}${orig.internal_notes ? `\n\n${orig.internal_notes}` : ""}`;
   const { data: newQuote, error } = await supabase.rpc("create_quote_with_lines", {
     p_company_id: companyId,
     p_customer_id: orig.customer_id,
@@ -402,18 +450,20 @@ export async function createAmendmentQuote({
     p_created_by: sqlNull(createdBy),
     p_quote_type: "amendment" as QuoteType,
     p_parent_quote_id: originalQuoteId,
+    // Placeholder line to edit: a piece line needs no dimension (an empty m2 line is refused, FR-015).
     p_lines: [
       {
         category: "Cuisine",
-        product_type: "fenetres",
+        product_type: "autre",
         description: "",
         width: 0,
         height: 0,
         quantity: 1,
-        unit: "m2",
+        unit: "piece",
         unit_price: 0,
       },
     ],
+    p_details: { ...quoteDetailsFromRow(orig), internal_notes: amendmentNotes, valid_until: null },
   });
 
   if (error) throw error;
@@ -445,7 +495,7 @@ export async function duplicateQuote({
     p_company_id: companyId,
     p_customer_id: orig.customer_id,
     p_project_name: sqlNull(orig.project_name),
-    p_notes: sqlNull(orig.notes),
+    p_notes: sqlNull(orig.internal_notes),
     p_conditions: sqlNull(orig.conditions),
     p_discount: orig.discount,
     p_transport: orig.transport,
@@ -457,6 +507,8 @@ export async function duplicateQuote({
     p_lines: (origLines ?? []).map(
       ({ id: _id, quote_id: _quoteId, total: _total, position: _position, ...line }) => line,
     ),
+    // Same chantier and notes; a fresh validity date from today.
+    p_details: { ...quoteDetailsFromRow(orig), valid_until: null },
   });
 
   if (error) throw error;

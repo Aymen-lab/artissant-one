@@ -9,9 +9,12 @@
 --   tests.id(key)                  fixture id by key, e.g. tests.id('quote_a_accepted')
 --   tests.authenticate_as(email)   act as that user: JWT claims + `set local role authenticated`
 --   tests.clear_authentication()   back to the postgres session role, no claims
+--   tests.attempt(sql)             'ok' | 'forbidden' | 'not_found' | 'error:<sqlstate>'
+--   tests.error_detail(sql)        'ok' or the DETAIL code (e.g. 'invalid_state'), else the SQLSTATE
 --
--- Not yet possible with the current schema (added by later phases): customer types
--- (Particulier/Entreprise, T035) and revision/acceptance records (T055/T056).
+-- Not yet possible with the current schema (added by later phases): revision/acceptance records
+-- (T055/T056). Fixture customers are inserted directly, so they get the new-record default type
+-- (particulier); historical null types are tested by clearing the column explicitly.
 
 create schema tests;
 grant usage on schema tests to authenticated;
@@ -84,6 +87,24 @@ exception when others then
 end $$;
 
 grant execute on function tests.attempt(text), tests.events_written(text) to authenticated;
+
+-- tests.error_detail: 'ok', or the stable DETAIL code of the error (the SQLSTATE when there is none).
+-- Same always-rolled-back subtransaction as tests.attempt.
+create function tests.error_detail(p_sql text) returns text language plpgsql as $$
+declare v_state text; v_detail text;
+begin
+  begin
+    execute p_sql;
+    raise exception 'ok' using errcode = 'TS001';
+  exception when sqlstate 'TS001' then
+    return 'ok';
+  end;
+exception when others then
+  get stacked diagnostics v_state = returned_sqlstate, v_detail = pg_exception_detail;
+  return coalesce(nullif(v_detail, ''), v_state);
+end $$;
+
+grant execute on function tests.error_detail(text) to authenticated;
 
 -- Fixture-building helpers (postgres only).
 create function tests.act_as(p_user uuid) returns void language sql as $$
@@ -159,6 +180,16 @@ begin
   insert into public.customers (company_id, name, phone, whatsapp, address, status, risk_level)
   values (v_company_b, 'Client B (fixture)', '20000002', '20000002', 'Tunis', 'active', 'low') returning id into v_customer_b;
   insert into tests.fixture_ids values ('customer_a', v_customer_a), ('customer_b', v_customer_b);
+
+  -- Company A customers without any history (T030): one active, one archived.
+  with c as (
+    insert into public.customers (company_id, name, status, risk_level)
+    values (v_company_a, 'Client A sans historique (fixture)', 'lead', 'low') returning id)
+  insert into tests.fixture_ids select 'customer_a_unused', id from c;
+  with c as (
+    insert into public.customers (company_id, name, status, risk_level, archived_at, archived_by, archive_reason)
+    values (v_company_a, 'Client A archive (fixture)', 'lead', 'low', now(), v_owner_a, 'fixture') returning id)
+  insert into tests.fixture_ids select 'customer_a_archived', id from c;
 
   -- Company A: one quote per commercial state reachable today.
   perform tests.new_quote('quote_a_draft', v_owner_a, v_customer_a, 'Brouillon A');

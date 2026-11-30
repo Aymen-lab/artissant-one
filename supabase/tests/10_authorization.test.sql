@@ -1,6 +1,6 @@
 -- T010: role enforcement for every mutation RPC (contracts/authorization-matrix.md) and one audit event per
 -- successful protected call (FR-084). Each attempt runs in its own subtransaction (tests.attempt).
-select plan(84);
+select plan(98);
 
 select tests.authenticate_as('sales@a.fixture.artissant.test');
 select isnt(tests.attempt($sql$select public.create_quote_with_lines(tests.id('company_a'), tests.id('customer_a'), 'T', null, null, 0, 0, 0, 19, auth.uid(), 'initial', null, '[{"description":"T","unit":"piece","quantity":1,"unit_price":10}]'::jsonb)$sql$), 'forbidden', 'create_quote_with_lines: sales is allowed');
@@ -8,6 +8,10 @@ select isnt(tests.attempt($sql$select public.update_quote_with_lines(tests.id('q
 select isnt(tests.attempt($sql$select public.set_quote_status(tests.id('quote_a_sent'), 'follow_up', null)$sql$), 'forbidden', 'set_quote_status: sales is allowed');
 select isnt(tests.attempt($sql$select public.archive_quote(tests.id('quote_a_rejected'), 'test')$sql$), 'forbidden', 'archive_quote: sales is allowed');
 select isnt(tests.attempt($sql$select public.archive_customer(tests.id('customer_a'), 'test')$sql$), 'forbidden', 'archive_customer: sales is allowed');
+select isnt(tests.attempt($sql$select public.create_customer('{"name":"Client T"}'::jsonb)$sql$), 'forbidden', 'create_customer: sales is allowed');
+select isnt(tests.attempt($sql$select public.update_customer(tests.id('customer_a'), '{"name":"Client A"}'::jsonb)$sql$), 'forbidden', 'update_customer: sales is allowed');
+select isnt(tests.attempt($sql$select public.restore_customer(tests.id('customer_a_archived'))$sql$), 'forbidden', 'restore_customer: sales is allowed');
+select isnt(tests.attempt($sql$select public.delete_unused_customer(tests.id('customer_a_unused'))$sql$), 'forbidden', 'delete_unused_customer: sales is allowed');
 select isnt(tests.attempt($sql$select public.create_follow_up(tests.id('company_a'), tests.id('customer_a'), 'new', 'medium', 'whatsapp', 'x', null, null, null, null, null, 'fr', 'friendly')$sql$), 'forbidden', 'create_follow_up: sales is allowed');
 select isnt(tests.attempt($sql$select public.update_follow_up(tests.id('follow_up_a'), 'waiting', null, null, 'note', null, null, null)$sql$), 'forbidden', 'update_follow_up: sales is allowed');
 select isnt(tests.attempt($sql$select public.delete_follow_up(tests.id('follow_up_a'))$sql$), 'forbidden', 'delete_follow_up: sales is allowed');
@@ -32,6 +36,10 @@ select isnt(tests.attempt($sql$select public.update_quote_with_lines(tests.id('q
 select isnt(tests.attempt($sql$select public.set_quote_status(tests.id('quote_a_sent'), 'follow_up', null)$sql$), 'forbidden', 'set_quote_status: admin is allowed');
 select isnt(tests.attempt($sql$select public.archive_quote(tests.id('quote_a_rejected'), 'test')$sql$), 'forbidden', 'archive_quote: admin is allowed');
 select isnt(tests.attempt($sql$select public.archive_customer(tests.id('customer_a'), 'test')$sql$), 'forbidden', 'archive_customer: admin is allowed');
+select isnt(tests.attempt($sql$select public.create_customer('{"name":"Client T"}'::jsonb)$sql$), 'forbidden', 'create_customer: admin is allowed');
+select isnt(tests.attempt($sql$select public.update_customer(tests.id('customer_a'), '{"name":"Client A"}'::jsonb)$sql$), 'forbidden', 'update_customer: admin is allowed');
+select isnt(tests.attempt($sql$select public.restore_customer(tests.id('customer_a_archived'))$sql$), 'forbidden', 'restore_customer: admin is allowed');
+select isnt(tests.attempt($sql$select public.delete_unused_customer(tests.id('customer_a_unused'))$sql$), 'forbidden', 'delete_unused_customer: admin is allowed');
 select isnt(tests.attempt($sql$select public.create_follow_up(tests.id('company_a'), tests.id('customer_a'), 'new', 'medium', 'whatsapp', 'x', null, null, null, null, null, 'fr', 'friendly')$sql$), 'forbidden', 'create_follow_up: admin is allowed');
 select isnt(tests.attempt($sql$select public.update_follow_up(tests.id('follow_up_a'), 'waiting', null, null, 'note', null, null, null)$sql$), 'forbidden', 'update_follow_up: admin is allowed');
 select isnt(tests.attempt($sql$select public.delete_follow_up(tests.id('follow_up_a'))$sql$), 'forbidden', 'delete_follow_up: admin is allowed');
@@ -56,6 +64,10 @@ select isnt(tests.attempt($sql$select public.update_quote_with_lines(tests.id('q
 select isnt(tests.attempt($sql$select public.set_quote_status(tests.id('quote_a_sent'), 'follow_up', null)$sql$), 'forbidden', 'set_quote_status: owner is allowed');
 select isnt(tests.attempt($sql$select public.archive_quote(tests.id('quote_a_rejected'), 'test')$sql$), 'forbidden', 'archive_quote: owner is allowed');
 select isnt(tests.attempt($sql$select public.archive_customer(tests.id('customer_a'), 'test')$sql$), 'forbidden', 'archive_customer: owner is allowed');
+select isnt(tests.attempt($sql$select public.create_customer('{"name":"Client T"}'::jsonb)$sql$), 'forbidden', 'create_customer: owner is allowed');
+select isnt(tests.attempt($sql$select public.update_customer(tests.id('customer_a'), '{"name":"Client A"}'::jsonb)$sql$), 'forbidden', 'update_customer: owner is allowed');
+select isnt(tests.attempt($sql$select public.restore_customer(tests.id('customer_a_archived'))$sql$), 'forbidden', 'restore_customer: owner is allowed');
+select isnt(tests.attempt($sql$select public.delete_unused_customer(tests.id('customer_a_unused'))$sql$), 'forbidden', 'delete_unused_customer: owner is allowed');
 select isnt(tests.attempt($sql$select public.create_follow_up(tests.id('company_a'), tests.id('customer_a'), 'new', 'medium', 'whatsapp', 'x', null, null, null, null, null, 'fr', 'friendly')$sql$), 'forbidden', 'create_follow_up: owner is allowed');
 select isnt(tests.attempt($sql$select public.update_follow_up(tests.id('follow_up_a'), 'waiting', null, null, 'note', null, null, null)$sql$), 'forbidden', 'update_follow_up: owner is allowed');
 select isnt(tests.attempt($sql$select public.delete_follow_up(tests.id('follow_up_a'))$sql$), 'forbidden', 'delete_follow_up: owner is allowed');
@@ -81,6 +93,7 @@ select set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid
 set local role authenticated;
 select is(tests.attempt($sql$select public.create_quote_with_lines(tests.id('company_a'), tests.id('customer_a'), 'T', null, null, 0, 0, 0, 19, auth.uid(), 'initial', null, '[{"description":"T","unit":"piece","quantity":1,"unit_price":10}]'::jsonb)$sql$), 'forbidden', 'caller without company: create_quote_with_lines denied');
 select is(tests.attempt($sql$select public.create_payment(tests.id('invoice_a'), 10, current_date, 'Virement bancaire', null)$sql$), 'forbidden', 'caller without company: create_payment denied');
+select is(tests.attempt($sql$select public.create_customer('{"name":"Client T"}'::jsonb)$sql$), 'forbidden', 'caller without company: create_customer denied');
 reset role;
 select tests.clear_authentication();
 
@@ -99,6 +112,9 @@ select is(tests.events_written($sql$select public.archive_quote(tests.id('quote_
 select tests.clear_authentication();
 select tests.authenticate_as('owner@a.fixture.artissant.test');
 select is(tests.events_written($sql$select public.archive_customer(tests.id('customer_a'), 'test')$sql$), 1, 'archive_customer: writes exactly one audit event');
+select tests.clear_authentication();
+select tests.authenticate_as('owner@a.fixture.artissant.test');
+select is(tests.events_written($sql$select public.create_customer('{"name":"Client T"}'::jsonb)$sql$), 1, 'create_customer: writes exactly one audit event');
 select tests.clear_authentication();
 select tests.authenticate_as('owner@a.fixture.artissant.test');
 select is(tests.events_written($sql$select public.create_follow_up(tests.id('company_a'), tests.id('customer_a'), 'new', 'medium', 'whatsapp', 'x', null, null, null, null, null, 'fr', 'friendly')$sql$), 1, 'create_follow_up: writes exactly one audit event');

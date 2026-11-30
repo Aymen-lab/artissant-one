@@ -38,43 +38,55 @@ export type Database = {
           address: string | null;
           created_at: string;
           currency: string;
-          default_tax: number;
+          default_quote_validity_days: number;
+          default_tax: number | null;
           email: string | null;
+          fiscal_profile_confirmed_at: string | null;
           id: string;
+          legal_name: string | null;
           logo_url: string | null;
           name: string;
           owner_id: string | null;
           payment_terms: string | null;
           phone: string | null;
           tax_id: string | null;
+          vat_status: string | null;
         };
         Insert: {
           address?: string | null;
           created_at?: string;
           currency?: string;
-          default_tax?: number;
+          default_quote_validity_days?: number;
+          default_tax?: number | null;
           email?: string | null;
+          fiscal_profile_confirmed_at?: string | null;
           id?: string;
+          legal_name?: string | null;
           logo_url?: string | null;
           name: string;
           owner_id?: string | null;
           payment_terms?: string | null;
           phone?: string | null;
           tax_id?: string | null;
+          vat_status?: string | null;
         };
         Update: {
           address?: string | null;
           created_at?: string;
           currency?: string;
-          default_tax?: number;
+          default_quote_validity_days?: number;
+          default_tax?: number | null;
           email?: string | null;
+          fiscal_profile_confirmed_at?: string | null;
           id?: string;
+          legal_name?: string | null;
           logo_url?: string | null;
           name?: string;
           owner_id?: string | null;
           payment_terms?: string | null;
           phone?: string | null;
           tax_id?: string | null;
+          vat_status?: string | null;
         };
         Relationships: [];
       };
@@ -84,14 +96,22 @@ export type Database = {
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
+          billing_address: string | null;
           company_id: string;
+          contact_person: string | null;
           created_at: string;
+          customer_type: string | null;
+          email: string | null;
           id: string;
+          legal_name: string | null;
           name: string;
           notes: string | null;
           phone: string | null;
+          phone_normalized: string | null;
           risk_level: Database["public"]["Enums"]["risk_level"];
           status: Database["public"]["Enums"]["customer_status"];
+          tax_id: string | null;
+          tax_id_normalized: string | null;
           updated_at: string;
           whatsapp: string | null;
         };
@@ -100,14 +120,22 @@ export type Database = {
           archive_reason?: string | null;
           archived_at?: string | null;
           archived_by?: string | null;
+          billing_address?: string | null;
           company_id: string;
+          contact_person?: string | null;
           created_at?: string;
+          customer_type?: string | null;
+          email?: string | null;
           id?: string;
+          legal_name?: string | null;
           name: string;
           notes?: string | null;
           phone?: string | null;
+          phone_normalized?: string | null;
           risk_level?: Database["public"]["Enums"]["risk_level"];
           status?: Database["public"]["Enums"]["customer_status"];
+          tax_id?: string | null;
+          tax_id_normalized?: string | null;
           updated_at?: string;
           whatsapp?: string | null;
         };
@@ -116,14 +144,22 @@ export type Database = {
           archive_reason?: string | null;
           archived_at?: string | null;
           archived_by?: string | null;
+          billing_address?: string | null;
           company_id?: string;
+          contact_person?: string | null;
           created_at?: string;
+          customer_type?: string | null;
+          email?: string | null;
           id?: string;
+          legal_name?: string | null;
           name?: string;
           notes?: string | null;
           phone?: string | null;
+          phone_normalized?: string | null;
           risk_level?: Database["public"]["Enums"]["risk_level"];
           status?: Database["public"]["Enums"]["customer_status"];
+          tax_id?: string | null;
+          tax_id_normalized?: string | null;
           updated_at?: string;
           whatsapp?: string | null;
         };
@@ -854,8 +890,12 @@ export type Database = {
         Row: {
           category: string | null;
           description: string | null;
+          dimension_source: string;
           height: number | null;
+          height_mm: number | null;
           id: string;
+          length_mm: number | null;
+          location_label: string | null;
           position: number;
           product_id: string | null;
           product_type: Database["public"]["Enums"]["product_type"];
@@ -865,12 +905,17 @@ export type Database = {
           unit: Database["public"]["Enums"]["pricing_unit"];
           unit_price: number;
           width: number | null;
+          width_mm: number | null;
         };
         Insert: {
           category?: string | null;
           description?: string | null;
+          dimension_source: string;
           height?: number | null;
+          height_mm?: number | null;
           id?: string;
+          length_mm?: number | null;
+          location_label?: string | null;
           position?: number;
           product_id?: string | null;
           product_type?: Database["public"]["Enums"]["product_type"];
@@ -880,12 +925,17 @@ export type Database = {
           unit?: Database["public"]["Enums"]["pricing_unit"];
           unit_price?: number;
           width?: number | null;
+          width_mm?: number | null;
         };
         Update: {
           category?: string | null;
           description?: string | null;
+          dimension_source?: string;
           height?: number | null;
+          height_mm?: number | null;
           id?: string;
+          length_mm?: number | null;
+          location_label?: string | null;
           position?: number;
           product_id?: string | null;
           product_type?: Database["public"]["Enums"]["product_type"];
@@ -895,6 +945,7 @@ export type Database = {
           unit?: Database["public"]["Enums"]["pricing_unit"];
           unit_price?: number;
           width?: number | null;
+          width_mm?: number | null;
         };
         Relationships: [
           {
@@ -923,22 +974,32 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           customer_id: string;
+          customer_notes: string | null;
           discount: number;
           id: string;
           installation: number;
+          installation_address: string | null;
+          internal_notes: string | null;
+          internal_site_notes: string | null;
           notes: string | null;
           parent_quote_id: string | null;
           planned_installation_date: string | null;
+          project_label: string | null;
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          rounding_contract_version: string | null;
+          site_contact_name: string | null;
+          site_contact_phone: string | null;
           status: Database["public"]["Enums"]["quote_status"];
           subtotal: number;
           tax_amount: number;
+          tax_base: number | null;
           tax_rate: number;
           total: number;
           transport: number;
           updated_at: string;
+          valid_until: string | null;
           work_status: string;
         };
         Insert: {
@@ -950,22 +1011,32 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           customer_id: string;
+          customer_notes?: string | null;
           discount?: number;
           id?: string;
           installation?: number;
+          installation_address?: string | null;
+          internal_notes?: string | null;
+          internal_site_notes?: string | null;
           notes?: string | null;
           parent_quote_id?: string | null;
           planned_installation_date?: string | null;
+          project_label?: string | null;
           project_name?: string | null;
           quote_number: string;
           quote_type?: string;
+          rounding_contract_version?: string | null;
+          site_contact_name?: string | null;
+          site_contact_phone?: string | null;
           status?: Database["public"]["Enums"]["quote_status"];
           subtotal?: number;
           tax_amount?: number;
-          tax_rate?: number;
+          tax_base?: number | null;
+          tax_rate: number;
           total?: number;
           transport?: number;
           updated_at?: string;
+          valid_until?: string | null;
           work_status?: string;
         };
         Update: {
@@ -977,22 +1048,32 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           customer_id?: string;
+          customer_notes?: string | null;
           discount?: number;
           id?: string;
           installation?: number;
+          installation_address?: string | null;
+          internal_notes?: string | null;
+          internal_site_notes?: string | null;
           notes?: string | null;
           parent_quote_id?: string | null;
           planned_installation_date?: string | null;
+          project_label?: string | null;
           project_name?: string | null;
           quote_number?: string;
           quote_type?: string;
+          rounding_contract_version?: string | null;
+          site_contact_name?: string | null;
+          site_contact_phone?: string | null;
           status?: Database["public"]["Enums"]["quote_status"];
           subtotal?: number;
           tax_amount?: number;
+          tax_base?: number | null;
           tax_rate?: number;
           total?: number;
           transport?: number;
           updated_at?: string;
+          valid_until?: string | null;
           work_status?: string;
         };
         Relationships: [
@@ -1061,14 +1142,22 @@ export type Database = {
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
+          billing_address: string | null;
           company_id: string;
+          contact_person: string | null;
           created_at: string;
+          customer_type: string | null;
+          email: string | null;
           id: string;
+          legal_name: string | null;
           name: string;
           notes: string | null;
           phone: string | null;
+          phone_normalized: string | null;
           risk_level: Database["public"]["Enums"]["risk_level"];
           status: Database["public"]["Enums"]["customer_status"];
+          tax_id: string | null;
+          tax_id_normalized: string | null;
           updated_at: string;
           whatsapp: string | null;
         };
@@ -1090,22 +1179,32 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           customer_id: string;
+          customer_notes: string | null;
           discount: number;
           id: string;
           installation: number;
+          installation_address: string | null;
+          internal_notes: string | null;
+          internal_site_notes: string | null;
           notes: string | null;
           parent_quote_id: string | null;
           planned_installation_date: string | null;
+          project_label: string | null;
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          rounding_contract_version: string | null;
+          site_contact_name: string | null;
+          site_contact_phone: string | null;
           status: Database["public"]["Enums"]["quote_status"];
           subtotal: number;
           tax_amount: number;
+          tax_base: number | null;
           tax_rate: number;
           total: number;
           transport: number;
           updated_at: string;
+          valid_until: string | null;
           work_status: string;
         };
         SetofOptions: {
@@ -1218,7 +1317,10 @@ export type Database = {
         };
         Returns: string;
       };
-      create_customer: { Args: { p_payload: Json }; Returns: string };
+      create_customer: {
+        Args: { p_allow_duplicate?: boolean; p_payload: Json };
+        Returns: Json;
+      };
       create_delivery_note_from_invoice: {
         Args: {
           p_delivery_address?: string;
@@ -1356,6 +1458,7 @@ export type Database = {
           p_conditions: string;
           p_created_by: string;
           p_customer_id: string;
+          p_details?: Json;
           p_discount: number;
           p_installation: number;
           p_lines: Json;
@@ -1375,22 +1478,32 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           customer_id: string;
+          customer_notes: string | null;
           discount: number;
           id: string;
           installation: number;
+          installation_address: string | null;
+          internal_notes: string | null;
+          internal_site_notes: string | null;
           notes: string | null;
           parent_quote_id: string | null;
           planned_installation_date: string | null;
+          project_label: string | null;
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          rounding_contract_version: string | null;
+          site_contact_name: string | null;
+          site_contact_phone: string | null;
           status: Database["public"]["Enums"]["quote_status"];
           subtotal: number;
           tax_amount: number;
+          tax_base: number | null;
           tax_rate: number;
           total: number;
           transport: number;
           updated_at: string;
+          valid_until: string | null;
           work_status: string;
         };
         SetofOptions: {
@@ -1405,11 +1518,55 @@ export type Database = {
         Args: never;
         Returns: Database["public"]["Enums"]["app_role"];
       };
+      customer_duplicates: {
+        Args: { p_exclude_id: string; p_phone: string; p_tax_id: string };
+        Returns: Json;
+      };
       customer_payload_text: {
         Args: { p_key: string; p_payload: Json };
         Returns: string;
       };
+      customer_validated_fields: {
+        Args: {
+          p_existing: Database["public"]["Tables"]["customers"]["Row"];
+          p_payload: Json;
+        };
+        Returns: {
+          address: string | null;
+          archive_reason: string | null;
+          archived_at: string | null;
+          archived_by: string | null;
+          billing_address: string | null;
+          company_id: string;
+          contact_person: string | null;
+          created_at: string;
+          customer_type: string | null;
+          email: string | null;
+          id: string;
+          legal_name: string | null;
+          name: string;
+          notes: string | null;
+          phone: string | null;
+          phone_normalized: string | null;
+          risk_level: Database["public"]["Enums"]["risk_level"];
+          status: Database["public"]["Enums"]["customer_status"];
+          tax_id: string | null;
+          tax_id_normalized: string | null;
+          updated_at: string;
+          whatsapp: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "customers";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       delete_follow_up: { Args: { p_followup_id: string }; Returns: undefined };
+      delete_unused_customer: {
+        Args: { p_customer_id: string };
+        Returns: string;
+      };
       get_company_members: { Args: never; Returns: Json };
       get_invoice_delivery_candidates: {
         Args: { p_invoice_id: string };
@@ -1457,6 +1614,10 @@ export type Database = {
         };
         Returns: boolean;
       };
+      insert_normalized_quote_lines: {
+        Args: { p_lines: Json; p_quote_id: string };
+        Returns: undefined;
+      };
       invite_member: {
         Args: {
           p_email: string;
@@ -1499,6 +1660,9 @@ export type Database = {
         Args: { p_document_type: string };
         Returns: string;
       };
+      normalize_phone: { Args: { p_phone: string }; Returns: string };
+      normalize_quote_lines: { Args: { p_lines: Json }; Returns: Json };
+      normalize_tax_id: { Args: { p_tax_id: string }; Returns: string };
       quote_line_total_from_jsonb: { Args: { p_line: Json }; Returns: number };
       record_quote_deposit: {
         Args: {
@@ -1511,6 +1675,7 @@ export type Database = {
         Returns: string;
       };
       remove_member: { Args: { p_user_id: string }; Returns: string };
+      restore_customer: { Args: { p_customer_id: string }; Returns: string };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: string };
       round_tnd: {
         Args: { p_contract_version?: string; p_value: number };
@@ -1538,22 +1703,32 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           customer_id: string;
+          customer_notes: string | null;
           discount: number;
           id: string;
           installation: number;
+          installation_address: string | null;
+          internal_notes: string | null;
+          internal_site_notes: string | null;
           notes: string | null;
           parent_quote_id: string | null;
           planned_installation_date: string | null;
+          project_label: string | null;
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          rounding_contract_version: string | null;
+          site_contact_name: string | null;
+          site_contact_phone: string | null;
           status: Database["public"]["Enums"]["quote_status"];
           subtotal: number;
           tax_amount: number;
+          tax_base: number | null;
           tax_rate: number;
           total: number;
           transport: number;
           updated_at: string;
+          valid_until: string | null;
           work_status: string;
         };
         SetofOptions: {
@@ -1578,22 +1753,32 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           customer_id: string;
+          customer_notes: string | null;
           discount: number;
           id: string;
           installation: number;
+          installation_address: string | null;
+          internal_notes: string | null;
+          internal_site_notes: string | null;
           notes: string | null;
           parent_quote_id: string | null;
           planned_installation_date: string | null;
+          project_label: string | null;
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          rounding_contract_version: string | null;
+          site_contact_name: string | null;
+          site_contact_phone: string | null;
           status: Database["public"]["Enums"]["quote_status"];
           subtotal: number;
           tax_amount: number;
+          tax_base: number | null;
           tax_rate: number;
           total: number;
           transport: number;
           updated_at: string;
+          valid_until: string | null;
           work_status: string;
         };
         SetofOptions: {
@@ -1609,8 +1794,12 @@ export type Database = {
       };
       update_company_profile: { Args: { p_payload: Json }; Returns: string };
       update_customer: {
-        Args: { p_customer_id: string; p_payload: Json };
-        Returns: string;
+        Args: {
+          p_allow_duplicate?: boolean;
+          p_customer_id: string;
+          p_payload: Json;
+        };
+        Returns: Json;
       };
       update_follow_up: {
         Args: {
@@ -1685,6 +1874,7 @@ export type Database = {
         Args: {
           p_conditions: string;
           p_customer_id: string;
+          p_details?: Json;
           p_discount: number;
           p_installation: number;
           p_lines: Json;
@@ -1703,22 +1893,32 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           customer_id: string;
+          customer_notes: string | null;
           discount: number;
           id: string;
           installation: number;
+          installation_address: string | null;
+          internal_notes: string | null;
+          internal_site_notes: string | null;
           notes: string | null;
           parent_quote_id: string | null;
           planned_installation_date: string | null;
+          project_label: string | null;
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          rounding_contract_version: string | null;
+          site_contact_name: string | null;
+          site_contact_phone: string | null;
           status: Database["public"]["Enums"]["quote_status"];
           subtotal: number;
           tax_amount: number;
+          tax_base: number | null;
           tax_rate: number;
           total: number;
           transport: number;
           updated_at: string;
+          valid_until: string | null;
           work_status: string;
         };
         SetofOptions: {

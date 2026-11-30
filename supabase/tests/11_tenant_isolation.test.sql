@@ -1,6 +1,6 @@
 -- T011 (SC-009): a company A user can neither read nor change any company B row. Foreign ids are
 -- reported as not found, so they cannot be told apart from missing rows.
-select plan(37);
+select plan(41);
 
 select tests.authenticate_as('owner@a.fixture.artissant.test');
 select is((select count(*)::int from public.quotes where company_id = tests.id('company_b')), 0, 'owner@a reads no company B quotes');
@@ -39,6 +39,10 @@ select is(tests.attempt($sql$select public.cancel_invoice(tests.id('invoice_b'),
 select is(tests.attempt($sql$select * from public.get_invoice_delivery_candidates(tests.id('invoice_b'))$sql$), 'not_found', 'get_invoice_delivery_candidates on a B invoice: not found');
 select is(tests.attempt($sql$select public.update_customer(tests.id('customer_b'), '{"name":"X"}'::jsonb)$sql$), 'not_found', 'update_customer on a B customer: not found');
 select is(tests.attempt($sql$select public.archive_customer(tests.id('customer_b'), 'x')$sql$), 'not_found', 'archive_customer on a B customer: not found');
+select is(tests.attempt($sql$select public.update_customer(tests.id('customer_b'), '{"name":"X"}'::jsonb, true)$sql$), 'not_found', 'update_customer with allow_duplicate on a B customer: not found');
+select is(tests.attempt($sql$select public.restore_customer(tests.id('customer_b'))$sql$), 'not_found', 'restore_customer on a B customer: not found');
+select is(tests.attempt($sql$select public.delete_unused_customer(tests.id('customer_b'))$sql$), 'not_found', 'delete_unused_customer on a B customer: not found');
+select ok(public.create_customer('{"name":"Homonyme","phone":"20000002"}'::jsonb) ? 'id', 'a company B phone number is not reported as a duplicate in company A');
 select is(tests.attempt($sql$select public.create_quote_with_lines(tests.id('company_a'), tests.id('customer_b'), 'X', null, null, 0, 0, 0, 19, null, 'initial', null, '[{"description":"T","unit":"piece","quantity":1,"unit_price":10}]'::jsonb)$sql$), 'not_found', 'create_quote_with_lines for a B customer: not found');
 select is(tests.attempt($sql$select public.create_quote_with_lines(tests.id('company_b'), tests.id('customer_b'), 'X', null, null, 0, 0, 0, 19, null, 'initial', null, '[{"description":"T","unit":"piece","quantity":1,"unit_price":10}]'::jsonb)$sql$), 'not_found', 'create_quote_with_lines into company B: not found');
 select is(tests.attempt($sql$select public.create_follow_up(tests.id('company_a'), tests.id('customer_b'), 'new', 'medium', 'whatsapp', 'x', null, null, null, null, null, 'fr', 'friendly')$sql$), 'not_found', 'create_follow_up for a B customer: not found');
