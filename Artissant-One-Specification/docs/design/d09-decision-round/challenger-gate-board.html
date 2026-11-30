@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Artissant-One · Gate Board · Accueil</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F4F5F2;--ink:#0F1113;--mid:#3A3F44;--mut:#7A8086;--amb:#FFB020;--red:#D93025;--ok:#1E8E5A}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:Archivo,system-ui,sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-rows:64px 1fr}
+.top{background:var(--ink);color:#fff;display:flex;align-items:center;gap:30px;padding:0 36px}
+.brand{font:700 18px Archivo;letter-spacing:.02em}
+.top a{color:#B9BEC3;text-decoration:none;font-size:15px;padding:20px 0}
+.top a.on{color:#fff;box-shadow:inset 0 -3px 0 var(--amb)}
+.top .sp{flex:1}
+.btn{background:var(--amb);color:var(--ink);border:0;border-radius:6px;padding:10px 16px;font:700 14px Archivo}
+main{padding:28px 36px;display:grid;grid-template-columns:1fr 380px;gap:24px;min-height:0}
+h1{font:700 26px Archivo;margin-bottom:14px}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:0;background:#fff;border:1px solid #DADDD8;border-radius:10px;margin-bottom:18px}
+.kp div{padding:14px 18px;border-inline-end:1px dashed #C9CCC7}.kp div:last-child{border:0}
+.kp .l{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.kp .v{font:700 26px "JetBrains Mono";margin-top:6px;letter-spacing:-.02em}
+.kp .v i{font:500 12px Archivo;font-style:normal;color:var(--mut)}
+.board{background:var(--ink);border-radius:10px;padding:8px 0;color:#E9ECEE}
+.bh,.br{display:grid;grid-template-columns:110px 1fr 150px 150px 120px;gap:14px;padding:11px 20px;align-items:center}
+.bh{font:500 11px "JetBrains Mono";color:#8B9299;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid #2A2F34}
+.br{border-bottom:1px solid #1E2226;font-size:15px}
+.br .d{font:700 15px "JetBrains Mono"}
+.br .c{font-size:12.5px;color:#9AA1A8;margin-top:2px}
+.br .a{font:700 15px "JetBrains Mono";text-align:end}
+.st{font:700 12px "JetBrains Mono";padding:3px 8px;border-radius:4px;text-align:center}
+.st.r{background:var(--red);color:#fff}.st.y{background:var(--amb);color:var(--ink)}.st.n{background:#2A2F34;color:#D6DADE}
+.br.lit{background:#2A1A18}
+.pass{background:#fff;border:1px solid #DADDD8;border-radius:12px;overflow:hidden}
+.seg{padding:14px 18px;border-bottom:1px dashed #C9CCC7}
+.seg .l{font:500 11px "JetBrains Mono";color:var(--mut);letter-spacing:.1em;text-transform:uppercase}
+.seg .v{font:700 17px Archivo;margin-top:4px}
+.seg .big{font:700 30px "JetBrains Mono";letter-spacing:-.02em}
+.bars{display:flex;height:10px;border-radius:3px;overflow:hidden;background:#ECEEEA;margin-top:8px}
+.bars .c{background:var(--ok)}.bars .p{background:var(--amb)}
+.demo{position:absolute;right:36px;bottom:12px;font-size:11px;color:var(--mut)}
+</style></head><body>
+<div class="top"><div class="brand">ARTISSANT-ONE</div><a class="on" href="#">Accueil</a><a href="#">Clients</a><a href="#">Devis</a><a href="#">Factures</a><a href="#">Actions · 7</a><a href="#">Paramètres</a><div class="sp"></div><button class="btn">Nouveau devis</button></div>
+<main><div>
+<h1>Tableau du jour · lundi 30 nov.</h1>
+<div class="kp"><div><div class="l">Encaissé net nov.</div><div class="v">18 420,500 <i>TND</i></div></div><div><div class="l">Reste factures</div><div class="v">9 870,000 <i>TND</i></div></div><div><div class="l">Accepté non facturé</div><div class="v">31 250,000 <i>TND</i></div></div><div><div class="l">En attente</div><div class="v">6 400,000 <i>TND</i></div></div></div>
+<div class="board">
+<div class="bh"><span>Échéance</span><span>Obligation</span><span>Document</span><span>État</span><span style="text-align:end">Montant</span></div>
+<div class="br lit"><span class="d">27 NOV</span><div>Chèque rejeté · Hamdi Bâtiment<div class="c">Villa La Marsa · acompte</div></div><span class="d">DEV-26-7398</span><span class="st r">REJETÉ</span><span class="a">2 400,000</span></div>
+<div class="br"><span class="d">18 NOV</span><div>Facture en retard · Karim Jaziri<div class="c">Appartement Ennasr</div></div><span class="d">FAC-26-3114</span><span class="st r">+12 J</span><span class="a">1 850,000</span></div>
+<div class="br"><span class="d">04 DÉC</span><div>Traite · Riadh Construction<div class="c">Immeuble Sousse Nord</div></div><span class="d">DEV-26-7405</span><span class="st y">EN ATTENTE</span><span class="a">3 000,000</span></div>
+<div class="br"><span class="d">09 DÉC</span><div>Devis sans réponse · Amel Trabelsi<div class="c">Révision 2 · relance WhatsApp</div></div><span class="d">DEV-26-7421</span><span class="st n">OFFERT</span><span class="a">4 260,000</span></div>
+<div class="br"><span class="d">—</span><div>Pose terminée, à facturer · Nabil Ayari<div class="c">Villa Gammarth</div></div><span class="d">DEV-26-7377</span><span class="st n">À FACTURER</span><span class="a">12 600,000</span></div>
+</div></div>
+<aside class="pass">
+<div class="seg"><div class="l">Chantier</div><div class="v">Villa La Marsa · Hamdi Bâtiment</div></div>
+<div class="seg"><div class="l">Contrat actuel</div><div class="big">8 000,000</div><div class="bars"><div class="c" style="width:30%"></div></div><div class="c" style="font-size:12.5px;color:#7A8086;margin-top:6px">2 400,000 encaissé · 5 600,000 non couvert</div></div>
+<div class="seg"><div class="l">Exécution</div><div class="v">Non terminé</div></div>
+<div class="seg"><div class="l">Facturation</div><div class="v">Aucune facture</div></div>
+<div class="seg" style="border:0"><button class="btn" style="width:100%">Enregistrer un paiement</button></div>
+</aside>
+<div class="demo">Données de démonstration</div></main></body></html>

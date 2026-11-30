@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Artissant-One · Shop Drawing · Accueil</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--w:#FFFFFF;--g0:#F4F6F8;--ink:#1C2B39;--gr:#5B6B78;--ln:#D5DCE2;--teal:#0E7C66;--red:#C0392B;--amb:#B7791F}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:Barlow,system-ui,sans-serif;background:var(--g0);color:var(--ink);display:grid;grid-template-columns:220px 1fr;font-variant-numeric:tabular-nums}
+nav{background:#26333F;color:#C8D2DA;padding:26px 16px;display:flex;flex-direction:column;gap:2px}
+.brand{font:600 19px "Barlow Semi Condensed";color:#fff;margin:0 10px 26px;letter-spacing:.02em}
+nav a{padding:11px 10px;border-radius:4px;color:#C8D2DA;text-decoration:none;font-size:15px;display:flex;justify-content:space-between}
+nav a.on{background:#33424F;color:#fff;box-shadow:inset 3px 0 0 var(--teal)}
+nav a b{font-size:12px;color:#fff;background:var(--red);border-radius:3px;padding:0 6px}
+nav .sp{flex:1}
+main{padding:30px 40px;display:grid;grid-template-rows:auto auto 1fr;gap:24px;background:var(--w);background-image:linear-gradient(var(--g0) 1px,transparent 1px),linear-gradient(90deg,var(--g0) 1px,transparent 1px);background-size:24px 24px}
+header{display:flex;justify-content:space-between;align-items:end}
+h1{font:600 30px "Barlow Semi Condensed";letter-spacing:.005em}
+h1 small{display:block;font:500 13px Barlow;color:var(--gr);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+.btn{background:var(--ink);color:#fff;border:0;border-radius:4px;padding:12px 18px;font:600 15px Barlow;margin-inline-start:10px}
+.btn.q{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.k{background:#fff;border:1.5px solid var(--ink);border-radius:2px;padding:16px 18px 14px}
+.k .l{font:500 12px Barlow;text-transform:uppercase;letter-spacing:.08em;color:var(--gr)}
+.k .v{font:600 32px "Barlow Semi Condensed";margin-top:6px}
+.k .v i{font:500 14px Barlow;font-style:normal;color:var(--gr);margin-inline-start:5px}
+.cote{position:relative;height:16px;margin-top:8px;border-inline:1.5px solid var(--gr)}
+.cote::before{content:"";position:absolute;top:7px;left:0;right:0;border-top:1px solid var(--gr)}
+.cote span{position:absolute;top:-3px;left:50%;transform:translateX(-50%);background:#fff;padding:0 6px;font-size:12px;color:var(--gr)}
+.cols{display:grid;grid-template-columns:1.55fr 1fr;gap:24px}
+h2{font:600 17px "Barlow Semi Condensed";text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+.grp{font:600 12px Barlow;letter-spacing:.1em;text-transform:uppercase;color:var(--gr);margin:12px 0 6px}
+.row{display:grid;grid-template-columns:1fr 220px 120px;gap:18px;align-items:center;background:#fff;border:1px solid var(--ln);border-radius:2px;padding:12px 16px;margin-bottom:8px}
+.row.hot{box-shadow:inset 4px 0 0 var(--red)}.row.due{box-shadow:inset 4px 0 0 var(--amb)}
+.t{font-weight:600;font-size:15px}.m{font-size:13px;color:var(--gr);margin-top:2px}
+.meas{position:relative;height:22px}
+.meas .bar{position:absolute;top:4px;left:0;right:0;height:8px;background:var(--g0);border:1px solid var(--ln)}
+.meas .pd{position:absolute;top:4px;left:0;height:8px;background:var(--teal)}
+.meas .tick{position:absolute;top:0;height:16px;border-inline-start:1.5px solid var(--ink)}
+.meas small{position:absolute;top:13px;font-size:11px;color:var(--gr)}
+.amt{text-align:end;font:600 16px "Barlow Semi Condensed"}.amt small{display:block;font:400 12px Barlow;color:var(--gr)}
+.card{background:#fff;border:1.5px solid var(--ink);border-radius:2px;padding:16px 18px}
+.ins{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px dashed var(--ln);font-size:14px}.ins:last-child{border:0}
+.tag{font:600 12px Barlow;padding:1px 7px;border:1px solid var(--amb);color:var(--amb);border-radius:2px}.tag.x{border-color:var(--red);color:var(--red)}
+.demo{position:absolute;right:40px;bottom:14px;font-size:11px;color:var(--gr)}
+</style></head><body>
+<nav><div class="brand">ARTISSANT-ONE</div>
+<a class="on" href="#">Accueil</a><a href="#">Clients</a><a href="#">Devis</a><a href="#">Factures</a><a href="#">Actions <b>7</b></a><div class="sp"></div><a href="#">Paramètres</a></nav>
+<main>
+<header><h1><small>Lundi 30 novembre · Atelier Ben Salah Alu</small>À traiter aujourd'hui</h1><div><button class="btn q">Nouveau client</button><button class="btn">Nouveau devis</button></div></header>
+<section class="kpis">
+<div class="k"><div class="l">Encaissé net · nov.</div><div class="v">18 420,500<i>TND</i></div><div class="cote"><span>1–30 nov.</span></div></div>
+<div class="k"><div class="l">Reste à encaisser (factures)</div><div class="v">9 870,000<i>TND</i></div><div class="cote"><span>6 factures</span></div></div>
+<div class="k"><div class="l">Accepté non facturé</div><div class="v">31 250,000<i>TND</i></div><div class="cote"><span>8 chantiers</span></div></div>
+<div class="k"><div class="l">En attente d'encaissement</div><div class="v">6 400,000<i>TND</i></div><div class="cote"><span>3 chèques · 1 traite</span></div></div>
+</section>
+<section class="cols"><div>
+<h2>Actions</h2><div class="grp">Urgent</div>
+<div class="row hot"><div><div class="t">Chèque rejeté · Hamdi Bâtiment</div><div class="m">DEV-26-7398 · Villa La Marsa</div></div><div class="meas"><div class="bar"></div><div class="pd" style="width:30%"></div><div class="tick" style="left:30%"></div><small style="left:32%">30 % encaissé</small></div><div class="amt">2 400,000<small>non couvert</small></div></div>
+<div class="row hot"><div><div class="t">Facture en retard de 12 j · Karim Jaziri</div><div class="m">FAC-26-3114 · Appartement Ennasr</div></div><div class="meas"><div class="bar"></div><div class="pd" style="width:55%"></div><div class="tick" style="left:55%"></div><small style="left:57%">55 %</small></div><div class="amt">1 850,000<small>restant</small></div></div>
+<div class="grp">À venir · 7 jours</div>
+<div class="row due"><div><div class="t">Traite le 4 déc. · Riadh Construction</div><div class="m">DEV-26-7405 · Immeuble Sousse Nord</div></div><div class="meas"><div class="bar"></div><div class="pd" style="width:40%"></div><div class="tick" style="left:75%"></div><small style="left:42%">40 % · traite 35 %</small></div><div class="amt">3 000,000<small>en attente</small></div></div>
+<div class="row"><div><div class="t">Devis sans réponse 6 j · Amel Trabelsi</div><div class="m">DEV-26-7421 · rév. 2 · jusqu'au 9 déc.</div></div><div class="m">Relancer sur WhatsApp</div><div class="amt">4 260,000<small>offert</small></div></div>
+</div><aside><div class="card"><h2>Encaissements en attente</h2>
+<div class="ins"><span>Chèque BIAT · Riadh Construction</span><span class="tag">4 déc.</span></div>
+<div class="ins"><span>Chèque Attijari · Sami Gharbi</span><span class="tag">7 déc.</span></div>
+<div class="ins"><span>Traite · Sarl Kef Habitat</span><span class="tag">15 déc.</span></div>
+<div class="ins"><span>Chèque STB · Hamdi Bâtiment</span><span class="tag x">Rejeté</span></div></div></aside></section>
+<div class="demo">Données de démonstration</div></main></body></html>

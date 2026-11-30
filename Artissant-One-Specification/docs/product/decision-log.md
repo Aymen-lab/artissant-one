@@ -1,0 +1,265 @@
+# Artissant-One product decision log
+
+Discovery baseline 5a4b83d. D01 is approved in principle. Its detailed business rules remain open. See [commercial readiness](commercial-readiness.md) for the dependent decision roadmap.
+
+## D01 — Record advances before the final invoice
+
+- Status: Approved in principle. Priority P0. Recording money received against accepted work before the final invoice is required at launch.
+- Scenario: A customer accepts a 3,000 TND quote and pays 900 TND before installation. The workshop must know what was agreed, what it received and what remains payable.
+- Current behavior: The payment record requires an invoice. Taking the advance in Artissant-One currently forces invoice creation first.
+- Alternatives considered: (A) invoice the full amount first and record a partial payment, (B) record against accepted work before the final invoice and issue the appropriate supporting document, (C) defer pre-final-invoice advances and target an invoice-first launch segment.
+- Decision: Option B. Option A and C were declined as the sole launch workflow. The approval leaves the applicable documents and all detailed behavior open.
+- Cross-module implications: Acceptance, quote amendments, invoice timing, receipt evidence, cash reporting, balances, reminders, cancellation and refunds.
+- Open discussion order: The remaining fiscal questions move to the dedicated compliance workstream. Product discovery now proceeds through the complete customer-to-payment experience, with D01.4 and D01.5 resolved in their natural workflow context.
+- Next discussion: Customer and worksite context at quote creation. Detailed compliance questions are deliberately not the next product decision.
+
+### D01.1 — Optional advance request on the quote
+
+- Status: Approved on 2026-11-29.
+- Decision: A quote may contain an optional advance request under its payment conditions. It is disabled and blank by default.
+- Entry modes: The owner may specify either a fixed TND amount or a percentage of the quote total TTC. Only one mode applies to a quote at a time.
+- Draft behavior: A percentage request recalculates whenever the draft total TTC changes. A fixed request remains unchanged and must pass validation against the current quote total.
+- Accepted terms: The requested mode, entered value, calculated TND amount and accepted total TTC are preserved when the commercial terms are accepted. Later quote changes must not silently rewrite the accepted advance term.
+- Customer document: When enabled, the requested advance appears in the customer-facing quote as a payment condition.
+- Financial effect: A request is not a receipt. It does not affect cash received, customer balances, outstanding amounts, dashboard cash KPIs or invoice balances until an actual payment is recorded.
+- Receipt flexibility: The workshop may record one or more advances when no advance was requested and may record amounts that differ from the request.
+- UX constraint: Keep the control inside the existing quote form under payment conditions. Do not add a separate configuration page or module.
+- Cross-module implications: Quote version preservation, customer-facing document rendering, payment capture, requested-versus-received display, amendments, reminders and final-invoice allocation.
+
+### D01.2 — Payment collection states and financial effect
+
+- Status: Approved on 2026-11-29.
+- Decision: Cheques and traites remain pending until the workshop confirms collection. A rejected instrument remains permanently visible in payment history with its rejection state.
+- Immediate collection: Cash, confirmed bank transfers and successfully completed card payments are collected immediately when recorded.
+- Multiple receipts: A quote may have multiple advance receipts, including mixed payment methods and receipts that differ from the requested advance.
+- Canonical states: Pending, collected and rejected. Rejection changes the instrument's state rather than deleting its history. Correction of a data-entry error and an actual rejection remain distinct operations.
+- Amount presentation: Show collected amounts, pending instruments and the amount not covered by either. The total still outstanding equals the agreed total minus collected amounts. Pending instruments are a separately identified part of that outstanding total until collected, preventing double counting.
+- Customer balance: Only collected amounts reduce the financially paid balance. Pending instruments remain visible as payment commitments. Rejected instruments cease to cover any amount.
+- Dashboard: Cash-received KPIs include collected amounts on the collection date. Pending and rejected instruments never count as cash. Pending collections appear as actionable exposure rather than revenue or cash.
+- Reminders: Do not issue an ordinary payment reminder for an amount covered by a pending instrument before its expected collection date. Track that instrument as a collection action. When rejected, the amount returns to the uncovered reminder flow.
+- Final invoicing: Only collected advances are eligible for automatic application. Pending instruments remain pending against the job and rejected instruments are never allocated.
+- UX constraint: Immediate methods require no status choice. Selecting cheque or traite creates a pending entry and exposes only the reference and expected collection information needed to follow it. Collection confirmation and rejection are explicit actions from payment history.
+- Open fiscal point: The commercial collection state does not determine the tax point or required document by itself. D01.3 must establish the applicable Tunisian treatment.
+
+### D01.3 — Fiscal scope and supporting documents
+
+#### D01.3.1 — Launch customer segments and fiscal readiness
+
+- Status: Approved on 2026-11-29.
+- Launch scope: Support individual and private-business customers. Public-sector customers, public procurement and their specialized workflows are explicitly outside the initial commercial scope.
+- Customer types: Each customer is classified as Particulier or Entreprise. New customer entry defaults to Particulier and conditionally reveals only fields relevant to the selected type.
+- Lightweight registration: Customer type and display name are sufficient to create a customer record. Contact details remain available without turning lead capture into fiscal onboarding.
+- Fiscal readiness: Creating a customer, preparing a quote and issuing a fiscal document have separate validation levels. Before fiscal issuance, the system requires the customer and issuer information applicable to that transaction and prevents issuance while mandatory data is missing.
+- Particulier data: Keep name, phone, WhatsApp and address. Exact identity and billing-address requirements at fiscal issuance remain subject to the Tunisian validation in D01.3.2.
+- Entreprise data: Add legal name, tax identifier and billing address, with contact person and communication details optional for registration. Exact fiscal requirements remain subject to D01.3.2.
+- Existing records: Do not silently classify historical customers as Particulier. Require confirmation of customer type before their first fiscal document under the new rules.
+- Document consistency: Issued quotes, advance documents and invoices preserve the customer identity used at issuance. Later customer-record changes must not rewrite historical documents.
+- Reporting: Customer type may be used as a filter or reporting dimension. It does not alter collected, pending or outstanding calculations.
+- Cross-module implications: Customer registration, quote readiness, fiscal document validation, document snapshots, advance receipts, invoices, search, history and reporting.
+- Open fiscal questions: Applicable VAT regime, withholding treatment, fiscal stamp, advance documentation and electronic invoicing depend on the workshop's own tax regime and the sale-versus-service nature of the transaction.
+
+#### D01.3.2 — Workshop fiscal regime at launch
+
+- Status: Approved on 2026-11-29.
+- Launch scope: Target workshops operating under the régime réel and subject to VAT. Other fiscal regimes are outside the initial commercial scope.
+- Configuration boundary: Store the workshop's actual fiscal profile and applicable defaults. Do not hardcode a 19% VAT rate and do not build a generic tax engine for arbitrary regimes.
+- Company setup: Capture the legal name, fiscal identifier, registered address, VAT status, default VAT treatment and electronic-invoicing enrollment information required for compliant issuance. Exact mandatory fields will follow verified Tunisian requirements.
+- Issuance gate: Prevent quote-to-fiscal-document issuance when mandatory workshop, customer, tax or transaction information is incomplete. Keep non-fiscal drafting available while showing what must be completed.
+- Historical preservation: Every issued fiscal document preserves the issuer identity, customer identity, tax settings, tax bases, rates, amounts, fiscal stamp treatment and calculation results used at issuance. Later company-setting changes do not rewrite historical documents.
+- Rate handling: The company default is a convenience, not an immutable rule. D01.3.3 determines whether a launch document needs one rate or line-level rates for the target transactions.
+- Open requirements: Verify fiscal stamps, B2B withholding treatment, advance-document treatment and electronic-invoicing scope before finalizing document workflows.
+
+#### D01.3.3 — VAT rate scope and preservation
+
+- Status: Approved on 2026-11-29.
+- Launch rule: Use one VAT rate for the entire quote or invoice. Genuinely mixed-rate transactions are outside the initial commercial scope.
+- Tax base: Apply the document rate to products and associated transport and installation when they legally form part of the same taxable transaction. Fiscal stamp treatment remains separate from the VAT base unless verified law requires otherwise.
+- Default and override: Default from the workshop's configured VAT rate. Permit a change before quote acceptance or fiscal issuance only to a legally applicable supported rate.
+- Commercial preservation: When a quote is accepted, preserve its VAT rate, taxable base, tax amount and total TTC as part of the accepted terms. Later default changes do not recalculate the accepted agreement.
+- Fiscal preservation: Issued advance documents, invoices, corrections and refunds retain their own applicable rate, bases, calculations and links to the originating commercial terms.
+- Cross-document consistency: Advances, amendments, final invoices and refunds must allocate and reverse tax using the preserved source calculations, without recomputing from current company defaults.
+- Unsupported transactions: If the job requires more than one legally applicable VAT rate, prevent fiscal issuance and explain that the transaction is outside launch scope. Do not silently apply the document rate to an unsupported item.
+- Explicit exclusions: No line-level tax selection and no generic tax engine at launch.
+
+#### D01.3.4 — Launch transaction scope
+
+- Status: Approved on 2026-11-29.
+- Launch scope: Artissant-One supports the sale of products, including products fabricated by the workshop, with transport and installation available as optional accessories to that sale.
+- Accessory rule: Transport or installation belongs to the product-sale workflow and is not modeled as a separate job type at launch.
+- Explicit exclusions: Stand-alone installation, repair and maintenance services are outside the initial commercial scope.
+- Product implication: The customer-to-payment journey is designed around a fabricated or supplied product progressing from quote to accepted work, optional advance, fulfilment, invoice and final settlement. No service-order or maintenance-contract module is justified for launch.
+- Compliance implication: The fiscal classification of the main sale and its accessory charges, including advance documentation, remains subject to the dedicated compliance workstream. The application must not silently process an excluded stand-alone service as though it were a supported product sale.
+
+## Discovery sequencing agreement
+
+- Status: Approved working approach on 2026-11-29.
+- Preserve all approved decisions while reviewing Artissant-One as one owner journey rather than continuing field-by-field fiscal design.
+- Consolidate stamp duty, withholding, advance documents, electronic invoicing and related regulatory validation into a dedicated compliance workstream.
+- Review screens, actions and transitions in customer-to-payment order. Group related recommendations and ask for owner input only where a choice materially changes the workflow, customer experience, scope or financial meaning.
+- No application or database implementation is authorized. Discovery documentation may be updated.
+
+## D06.1 — Quote-owned chantier context
+
+- Status: Approved on 2026-11-29.
+- Central object: The quote remains the central business object for the customer job. Artissant-One will not introduce a separate Chantier or Project module at commercial launch.
+- Optional fields: A quote may contain a project label, installation address, site contact and internal site notes. These fields remain optional unless the supported transaction or an applicable fulfilment/transport requirement makes a specific field mandatory.
+- Defaults: When creating a quote, default relevant address and contact information from the selected customer. The owner may change the quote values independently without modifying the customer master record.
+- Historical preservation: The chantier values belonging to an offered quote revision are preserved with that revision. The values accepted by the customer are immutable accepted-work data and are carried forward to relevant fulfilment and transport records.
+- Visibility: Project label, installation address and site contact may appear on customer-facing documents where relevant. Internal site notes are private operational information and must never appear on a quote, invoice, receipt or other customer-facing document.
+- Cross-module effect: Customer history, quote revisions, acceptance, fulfilment, transport evidence, invoicing and archive retrieval link to the quote rather than to a new project entity.
+
+## D06.2 — Physical measurements and commercial pricing
+
+- Status: Approved on 2026-11-29.
+- Measurement unit: New physical width, height and length values are entered and displayed in millimetres. The interface converts them exactly to square metres or linear metres when the selected billing unit requires it.
+- Supported billing units: Price per square metre, price per linear metre and price per piece are supported at launch.
+- Separation of concepts: Physical dimensions describe the fabricated/supplied item; billing unit and unit price describe its commercial pricing. Changing the billing unit must not erase dimensions.
+- Piece pricing: Dimensions may be recorded and preserved when pricing per piece. They are optional for the piece calculation unless another workflow or transaction requirement needs them.
+- Required dimensions: Square-metre pricing requires the dimensions needed to calculate area; linear-metre pricing requires the applicable length; piece pricing requires no dimension for its price calculation.
+- No hidden pricing rules: Do not apply an automatic minimum billable area, commercial dimension rounding or concealed price uplift. Any commercial adjustment must be visible through the selected billing unit, unit price or an explicit quote amount.
+- Presentation: Quote entry, review and customer output clearly distinguish physical dimensions, quantity, billing unit, unit price and calculated line total.
+- Precision: Use one documented calculation sequence and precision contract across the interface, transactional operations, documents, invoices and corrections. TND rounding must follow verified Tunisian monetary/fiscal rules; this verification remains in the compliance workstream.
+- Historical migration: Converting stored historical dimensions from metres to millimetres is a unit migration, not a commercial recalculation. Preserve historical line totals, subtotals, taxes and document totals exactly. Retain the original source value or migration trace and do not force a lossy dimension rounding when a historical value does not convert to a whole millimetre.
+- Mobile UX: Use an integer-oriented numeric keypad for new millimetre entry, clear unit suffixes, compact dimension summaries and immediate formula/total feedback.
+- Explicit exclusions: No product configurator, material catalogue, minimum-price matrix or advanced pricing engine at launch.
+
+## D06.3 — Owner-recorded quote acceptance
+
+- Status: Approved on 2026-11-29.
+- Launch mechanism: An authenticated workshop user records acceptance of one exact offered quote revision. This is an operational acceptance record and must not be labeled or presented as a verified customer signature.
+- Required record: Acceptance date, acceptance method and accepting person/contact. Default the acceptance date to today and prefill the accepting person from the customer or relevant quote contact, while allowing correction and historical acceptance dates.
+- Automatic audit data: Record the authenticated user and immutable system recording timestamp automatically. The business acceptance date and system recording timestamp remain distinct.
+- Supported methods: Signed paper, in person, WhatsApp, email and phone. Optional notes and documentary evidence may be attached without making an upload mandatory.
+- Accepted terms: Acceptance identifies and preserves the exact offered revision, customer and chantier snapshot, lines, prices, taxes, advance request, validity and customer-facing commercial terms.
+- Expired offers: An expired offer is never silently accepted. The user must explicitly confirm that the unchanged terms were reconfirmed with the customer and record the reconfirmation date and method.
+- Revision requirement: Any change to customer-facing scope, quantities, physical dimensions, prices, discounts, accessory charges, VAT treatment, requested advance, chantier information or other commercial terms requires a new offered revision before acceptance. Internal notes may change without a new customer offer because they are never part of the accepted customer terms.
+- Launch exclusions: No mandatory customer portal, electronic-signature integration or verified message/read-receipt mechanism.
+- Cross-module effect: Advances, amendments, fulfilment and final invoicing may only use the preserved accepted revision and subsequently accepted amendments.
+
+## D06.4 — Accepted-work amendments, fulfilment and final invoicing
+
+- Status: Approved on 2026-11-30.
+- Central workspace: The accepted quote remains the central workspace throughout the commercial lifecycle. Do not introduce a Project, Job or Sales Order entity at launch.
+- Consolidated view: Show the original accepted agreement, all accepted amendments, current contract total, collected advances, pending payments, remaining amount, fulfilment status and invoicing status together, while preserving their independent meanings.
+- Amendment entry: The owner creates an amendment by editing a working copy of the current agreed scope. The system calculates the difference from that scope and presents the proposed additions, removals, changed values, net TTC delta and resulting contract total before the amendment is offered.
+- Amendment authority: The accepted base quote and every historical amendment remain immutable. Only accepted amendments change the authoritative current contract. Draft, offered, rejected and withdrawn amendments do not affect contract totals, advances, balances or invoicing.
+- Invoice gate: Final invoicing is blocked while any offered amendment remains unresolved. Each such amendment must first be accepted, rejected or explicitly withdrawn with an audit event.
+- Contract total: Current contract total equals the accepted base quote plus the deltas of all accepted amendments in sequence. A later amendment is based on the complete current agreed scope, not directly on the original quote alone.
+- Advance effect: Advances remain attached to the accepted work and are not rewritten when the contract changes. Collected advances reduce the amount remaining; pending instruments remain separately visible. A contract decrease below collected advances creates an explicit overpayment requiring resolution, never an automatic refund or deletion.
+- Independent state dimensions: Commercial agreement, fulfilment, invoicing and payment/collection states are stored and displayed independently. Payment in full does not imply completion; completion does not imply invoicing; invoicing does not imply collection.
+- Fulfilment: Support one job-level completion event appropriate to the transaction: collected by customer, delivered, or installation completed. Default its business date to today, allow historical recording, and capture the authenticated user and system timestamp automatically. Notes, photos or customer acknowledgement are optional.
+- Transport documents: Required transport documentation is generated and tracked as its own document/event and is not made dependent on final installation completion. Exact requirements remain in the compliance workstream.
+- Final invoice: Support one final commercial invoice derived from the accepted base plus all accepted amendments, in addition to any legally required advance or correction documents. Apply collected advances exactly once; pending instruments do not count as paid.
+- Earlier invoicing: Allow final commercial invoicing before the completion event only when the user deliberately chooses it and all applicable fiscal eligibility rules are satisfied. Fulfilment remains open and visible after earlier invoicing.
+- Post-invoice change boundary: Once the final invoice is issued, commercial value changes follow the approved correction/additional-document workflow rather than creating a pre-invoice amendment that silently changes the issued basis.
+- Explicit exclusions: No partial fulfilment, progress invoicing, production tracking, milestone billing or separate Project/Job module at launch.
+
+## D06.5 — Immutable corrections, cancellations and job-specific refunds
+
+- Status: Approved on 2026-11-30.
+- Audit principle: Accepted agreements, issued fiscal documents, collected payments, completed refunds and their historical events are immutable. Corrections create linked events/documents rather than editing or deleting history.
+- Administrative correction versus refund: Correcting an erroneous payment entry is an administrative reversal/correction and is never presented as money paid back to the customer. An actual refund is a distinct outbound financial transaction.
+- Pending-payment correction: An incorrectly entered pending instrument may be voided with a reason and replaced. Voiding and customer/instrument rejection remain different states and history events.
+- Collected-payment correction: An erroneous collected entry is corrected through a linked reversal and, when applicable, a replacement entry. The original remains visible and the correction reconciles balances and cash reporting without pretending a customer refund occurred.
+- Invoice drafts: An unissued invoice draft may be edited, abandoned or regenerated freely. Fiscal-document immutability and correction rules begin only at the verified issuance boundary.
+- Issued documents: After issuance, reductions, cancellations or increases use the legally applicable linked correction, credit or additional document. The original document remains reproducible.
+- Cancellation workflow: Show a summary of current contract total, collected payments, pending instruments, refundable amount, proposed retained amount and every unresolved obligation before confirmation. Require date, reason, authenticated user and recording timestamp.
+- Refunds: Support full and partial job-specific refunds linked to the originating receipt and applicable correction document, with method, business date, reference, optional notes/evidence and an explicit completion state.
+- Pending refunds: A planned or initiated refund remains a visible liability and does not change cash until completed. A completed refund changes cash and customer balance on its completion date.
+- Retained amounts: Any amount retained after cancellation must be explicit, customer-visible, justified and supported by the mandatory fiscal treatment. It is never inferred automatically.
+- Overpayments: Keep overpayments visibly unresolved until refunded or otherwise resolved by a later approved launch rule. Do not silently treat them as revenue.
+- Scope boundary: No reusable customer-credit wallet and no transfer of money between jobs or customers at launch.
+- Confirmation: Financially significant and irreversible actions require a clear consequence summary and explicit confirmation. Routine draft corrections remain simple and contextual.
+- Reconciliation: Corrections, correction documents and refunds update document balances, customer balances, cash KPIs and reminder eligibility from the same linked events. They remain in the accepted-quote workspace's chronological history.
+- Compliance dependency: Mandatory Tunisian correction documents, issue events, numbering, VAT/stamp treatment and retention requirements remain controlled by the compliance workstream.
+
+## D06.6 — Action-oriented Home, reminders and navigation
+
+- Status: Approved on 2026-11-30.
+- Product intent: Home answers “What needs my attention today?” rather than acting as a purely analytical dashboard.
+- Navigation: Desktop uses Home, Customers, Quotes, Invoices, Actions and Settings. Mobile uses Home, Customers, Quotes, Invoices and More; the full Actions view is reachable from Home and secondary navigation.
+- Contextual actions: Advances, payments, amendments, fulfilment, refunds and corrections remain actions inside the authoritative accepted-quote or invoice workspace. Do not create separate modules for them.
+- KPI set: Home shows Net cash for the selected period, current Outstanding invoiced balance, current Accepted not invoiced value and current Pending collection amount.
+- KPI semantics: Period-based cash is visually and textually distinct from current balances. Accepted contract value is never described as revenue, invoiced sales or cash received.
+- KPI reconciliation: Every KPI is actionable and opens the exact filtered records contributing to its amount, with sufficient breakdown to reconcile the total.
+- Action prioritization: Rank actions dynamically using urgency, due/expected dates, financial impact and whether the item blocks a downstream business workflow. Group the result into Urgent, Upcoming and Routine.
+- Deduplication: One underlying obligation produces one current action. Quote, invoice, payment and reminder views may reference the action but must not generate duplicate notifications.
+- Reminder rules: Ordinary payment reminders apply only to uncovered due amounts. Pending instruments use collection actions; rejected instruments return the amount to uncovered reminders. Financial obligations cannot be hidden by marking a reminder done.
+- Communication evidence: Opening WhatsApp or email does not prove contact. The user explicitly records contact method/date and optional note. Preserve existing AI-assisted WhatsApp drafting, but never send messages automatically at launch.
+- Empty states: A new or fully up-to-date workshop sees useful empty states with the next valid actions, such as creating a customer or first quote, rather than zero-value analytical noise.
+- Mobile rules: Use compact one-column action cards, large touch targets, bottom-sheet filters, concise state/amount summaries and preserved list/filter context. Avoid wide financial tables as the primary mobile interaction.
+- Scope boundary: No automatic messaging, notification engine configuration or additional analytics module at launch.
+
+## D06.7 — Predefined launch roles and sensitive-action authority
+
+- Status: Approved on 2026-11-30.
+- Role set: Launch uses exactly three predefined roles: Owner, Admin and Sales. Do not introduce configurable permissions or custom roles.
+- Owner: Full company authority, including membership/role administration, company ownership, fiscal settings and every operational, commercial, financial and corrective action.
+- Admin: Full operational, commercial, financial and fiscal authority, including payments, collection confirmation/rejection, fulfilment, invoice issuance/correction, cancellation and refunds. Admin cannot transfer company ownership; membership/role administration remains Owner-only at launch.
+- Sales: May manage customers, draft/revise/communicate quotes, record owner-received customer acceptance, prepare amendment proposals, use AI-assisted drafting and manage follow-up/contact history. Sales receives the financial context necessary for commercial follow-up as read-only.
+- Sales restrictions: Sales cannot record or correct payments, confirm/reject instruments, issue or correct fiscal documents, record fulfilment/transport completion, cancel accepted work, create/complete refunds, change fiscal settings, archive protected history or manage membership/roles.
+- Enforcement: Apply authorization in both the application experience and every authoritative database/API operation. Hidden actions alone do not provide authorization.
+- Least privilege: New non-owner members receive the least-privileged applicable predefined role. No action gains authority merely because its route or identifier is known.
+- Tenant isolation: Every read and mutation is restricted to the authenticated user’s company, including relationships and indirect document/payment access.
+- Audit: Every sensitive operation preserves authenticated user and immutable recording timestamp in addition to any user-entered business date.
+
+## D07 — Technical planning authorization and delivery approach
+
+- Status: Approved on 2026-11-30.
+- Authorization: Technical planning (`plan`, `tasks`, `analyze`) is authorized for `specs/001-commercial-readiness`. Implementation of each phase requires separate explicit owner approval of that phase.
+- Source of truth: `specs/001-commercial-readiness/spec.md` and this decision log govern all development. A conflicting technical artefact yields to them; a needed change is recorded here first.
+- Architecture: Reuse the existing application architecture and technology stack (TanStack Start/React, TanStack Router/Query, Supabase Postgres with RLS and transactional RPCs, Tailwind/shadcn, Vitest). Do not rebuild the application from scratch.
+- Incremental delivery: Work is organized into independently testable phases with explicit dependencies and acceptance criteria. Each phase leaves the application releasable.
+- Gating: Tasks dependent on unresolved Tunisian fiscal verification, security verification, migration validation or pilot validation are separated from immediately implementable tasks and remain blocked until their gate closes. Gated behavior is built behind explicit extension points and issuance gates, never with guessed fiscal values.
+- Current-state baseline: Planning uses the working tree as of 2026-11-30 (HEAD `9b7a2aa` plus uncommitted changes), which has advanced beyond the discovery baseline `5a4b83d`. Existing partial implementations are adapted to the specification rather than replaced.
+
+## D08 — Brand, language and visual direction
+
+- Status: Approved on 2026-11-30.
+- Product name: The binding product and brand name is **Artissant-One**. The in-app name "PVALUX Business OS" and every "PVALUX" title, logo text and placeholder are replaced. Workshop (tenant) names remain the customer's own.
+- Languages: The launch interface is French. The design system and components are built right-to-left ready (logical CSS properties, mirrored iconography where directional, no hard-coded left/right), so Arabic can be added later without rework. Arabic and Tunisian Arabic remain available inside AI-drafted customer messages.
+- Visual direction: Establish a new visual world for Artissant-One. The incumbent navy/orange look and its type pairing serve as evidence and anti-reference, not as a constraint. Product truth, approved workflows, content and functions are preserved.
+- UX before visuals: A dedicated end-to-end UX and workflow audit precedes the visual design system. Both are integrated into the Spec Kit plan and tasks before implementation. No implementation is authorized by this decision.
+- Audit environment: Browser testing uses a local Supabase stack with seeded demo data, never the hosted project.
+- Audit environment amendment (2026-11-30): Docker Desktop requires an organisation sign-in that is not available, so the owner chose a code-only audit of authenticated screens. Real browser screenshots cover login only. Authenticated-screen browser validation moves to implementation (Phase 0 harness).
+
+## D09 — Visual world: Workshop Shop Drawing
+
+- Status: Approved on 2026-11-30 (decision round, Impeccable seed reference `seed:3bfc51c05ef2c251`; the owner chose the "Workshop Shop Drawing" card over the assigned "Dinar Security Print", the "Boarding Pass & Gate Board" challenger and the category standard).
+- World: The workshop's own fabrication-drawing language: drafting-paper ground with a faint construction grid, graphite line weights, precise condensed grotesk type, and dimension lines (cotes) in millimetres.
+- Signature move: Dimension lines carry meaning. Physical dimensions and money are both "measured": a KPI or a job's amount carries a cote, and a job's settlement is measured as collected versus pending versus uncovered along one line.
+- Mode: Operate. The world lends type, palette, density and the signature move only. Navigation, layout and controls remain standard web components (D06.6 navigation is unchanged).
+- Detailed design system: `specs/001-commercial-readiness/design-system.md`. The final DESIGN.md is produced from the built world at the end of the implementation phase that delivers it.
+
+## D10 — UX workflow requirements and acceptance budgets
+
+- Status: Adopted for planning on 2026-11-30 from the end-to-end UX and workflow audit (`specs/001-commercial-readiness/ux-audit/ux-workflow-audit.md`). Subject to owner approval of the plan.
+- Principle: Functional correctness (FR/AS) and user-experience quality (UXR) are separate acceptance gates. A phase passes only when both pass.
+- Requirements: UXR-001 to UXR-017. They cover:
+  - bottom navigation, and a single sticky primary action from one `nextAction()`;
+  - sheets instead of centred dialogs, and a one-scroll draft or offered quote;
+  - one money card and selector, the line-card order, and inline customer creation;
+  - explicit send and contact confirmation, and the acceptance and payment sheets;
+  - the in-workspace final invoice draft, no horizontal scrolling at 360 px, and 44 px targets with numeric keypads;
+  - honest loading, error and empty states, the unsaved-change guard, preserved list context, and an end-to-end tap budget.
+- Boundary: The UXRs refine how approved requirements are experienced. They add no business rule and change no approved decision. Removing Travaux, Bons de livraison and Produits from the main navigation follows FR-077–FR-079 and the owner decisions F-01–F-03 (D11).
+
+## D11 — Owner decisions on code built after discovery and on planning assumptions
+
+- Status: Approved by the owner on 2026-11-30, all as recommended in plan.md "Assumptions requiring owner confirmation". This closes task T007 and analysis findings I1, I2, I3 and I5.
+- D11.1 (F-01) Product catalogue: kept only as optional, editable quote-line shortcuts, under Paramètres › Catalogue. No further catalogue scope at launch.
+- D11.2 (F-02) Production-style `work_status`: retired from the UI and RPC grants. It is replaced by the single fulfilment event (Retiré / Livré / Posé). The column stays read-only for history. The Travaux module leaves the navigation.
+- D11.3 (F-03) Delivery notes: full-scope transport evidence only at launch. No partial-quantity notes.
+- D11.4 (F-04) `forfait` unit: hidden for new lines. Existing lines render as piece × 1, with no change to stored history.
+- D11.5 (F-05) `follow_up` quote status: existing rows map to offered (`sent`) with a recorded event. Follow-up becomes a derived action.
+- D11.6 (A-01) Sales may archive and restore customer master data. This does not affect protected history.
+- D11.7 (A-02) Existing `quotes.notes` content moves to `internal_notes` (privacy first). The owner re-enters any text meant for customers.
+- D11.8 (A-03) Travaux, Bons de livraison and Produits leave the main navigation (UXR-001). Their routes redirect and no data is lost.
+
+## D12 — Development and test environment
+
+- Status: Approved by the owner on 2026-11-30. It replaces the local Docker stack assumed in R-01, T003 and the D08 audit amendment.
+- Environment: A separate hosted Supabase test project, `artissant-one-test` (ref `wpdqbbpecwxbhrswdyxw`, created 2026-11-30), in the owner's organisation (Central EU, Frankfurt). It is used for migrations, synthetic demo data, authentication, browser testing and development.
+- Production (`srvsmcmgcbbigvfnsdjd`) stays read-only for all tooling: the MCP server `supabase` is `read_only=true`. Production data is never modified and no production migration is applied without explicit owner authorization.
+- A second MCP server, `supabase-test`, is scoped to the test project. Before any write operation, the frontend environment and the CLI link must be verified to point at the test project.
+- Credentials: the test database password is kept in the local secret store, never in the repository.

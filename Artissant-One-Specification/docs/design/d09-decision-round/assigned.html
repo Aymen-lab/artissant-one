@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Artissant-One · Dinar Security Print · Accueil</title>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#EDF0EA;--paper-2:#F6F8F3;--ink:#14302A;--ink-2:#3C534C;--green:#2F6B4F;--saffron:#C8891A;--seal:#B3261E;--rule:#C9D2C7}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:"Readex Pro",system-ui,sans-serif;background:var(--paper);color:var(--ink);display:grid;grid-template-columns:232px 1fr;font-variant-numeric:tabular-nums}
+nav{background:var(--ink);color:#DCE6DE;padding:28px 18px;display:flex;flex-direction:column;gap:4px}
+.brand{font-weight:600;font-size:19px;letter-spacing:-.01em;color:#fff;margin-bottom:28px;padding-inline:10px}
+.brand span{display:block;font-weight:300;font-size:12px;color:#9FB5A8;margin-top:4px}
+nav a{display:flex;justify-content:space-between;padding:11px 10px;border-radius:6px;color:#C9D7CD;text-decoration:none;font-size:15px}
+nav a.on{background:#24473E;color:#fff;font-weight:600}
+nav a b{font-weight:600;font-size:12px;background:var(--seal);color:#fff;border-radius:10px;padding:1px 8px}
+nav .sp{flex:1}
+main{padding:30px 40px;display:grid;grid-template-rows:auto auto 1fr;gap:26px}
+header{display:flex;justify-content:space-between;align-items:end}
+h1{font-weight:600;font-size:30px;letter-spacing:-.02em}
+h1 small{display:block;font-weight:300;font-size:14px;color:var(--ink-2);letter-spacing:0;margin-bottom:4px}
+.btn{background:var(--ink);color:#fff;border:0;border-radius:8px;padding:12px 18px;font:600 15px "Readex Pro";margin-inline-start:10px}
+.btn.q{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.k{position:relative;background:var(--paper-2);border:1px solid var(--rule);border-radius:10px;padding:18px 20px 16px;overflow:hidden}
+.k::before{content:"";position:absolute;inset:6px;border:1px solid #D7DED4;border-radius:6px;pointer-events:none}
+.k::after{content:"";position:absolute;inset-inline-end:-40px;top:-40px;width:150px;height:150px;border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 5px,rgba(47,107,79,.13) 5px 6px);pointer-events:none}
+.k .l{font-size:13px;color:var(--ink-2);position:relative}
+.k .v{font-weight:600;font-size:34px;letter-spacing:-.02em;margin-top:8px;position:relative}
+.k .v i{font-style:normal;font-weight:300;font-size:15px;margin-inline-start:6px;color:var(--ink-2)}
+.k .s{font-size:12.5px;color:var(--ink-2);margin-top:6px;position:relative}
+.k.pend .v{color:#8A5D0E}
+.cols{display:grid;grid-template-columns:1.55fr 1fr;gap:24px;min-height:0}
+h2{font-weight:600;font-size:17px;margin-bottom:10px;display:flex;gap:10px;align-items:baseline}
+h2 em{font-style:normal;font-weight:300;font-size:13px;color:var(--ink-2)}
+.grp{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin:14px 0 6px}
+.row{display:grid;grid-template-columns:1fr 210px 130px;gap:18px;align-items:center;background:var(--paper-2);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin-bottom:8px}
+.row.hot{border-inline-start:5px solid var(--seal)}
+.row.due{border-inline-start:5px solid var(--saffron)}
+.row .t{font-weight:600;font-size:15px}
+.row .m{font-size:13px;color:var(--ink-2);margin-top:2px}
+.band{height:12px;border-radius:3px;display:flex;overflow:hidden;box-shadow:inset 0 0 0 1px var(--rule);background:var(--paper)}
+.band .c{background:var(--green)}
+.band .p{background:repeating-linear-gradient(-45deg,var(--saffron) 0 2px,transparent 2px 5px)}
+.band .r{background:var(--seal)}
+.bl{font-size:11.5px;color:var(--ink-2);margin-top:5px;display:flex;justify-content:space-between}
+.amt{text-align:end;font-weight:600;font-size:16px}
+.amt small{display:block;font-weight:300;font-size:12px;color:var(--ink-2)}
+.go{font-size:13px;font-weight:600;color:var(--green)}
+aside .card{background:var(--paper-2);border:1px solid var(--rule);border-radius:10px;padding:18px 20px;margin-bottom:16px}
+.leg{display:flex;gap:16px;font-size:12.5px;color:var(--ink-2);margin-top:10px}
+.leg span::before{content:"";display:inline-block;width:14px;height:10px;border-radius:2px;margin-inline-end:6px;vertical-align:-1px}
+.leg .a::before{background:var(--green)}.leg .b::before{background:repeating-linear-gradient(-45deg,var(--saffron) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px var(--rule)}.leg .d::before{background:var(--paper);box-shadow:inset 0 0 0 1px var(--rule)}
+.ins{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #DDE3DA;font-size:14px}
+.ins:last-child{border:0}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;background:#F3E3C2;color:#7A520C}
+.tag.x{background:#F5D6D3;color:var(--seal)}
+.demo{position:absolute;inset-inline-end:40px;bottom:14px;font-size:11px;color:var(--ink-2)}
+</style></head><body>
+<nav>
+<div class="brand">Artissant-One<span>Atelier Ben Salah Alu</span></div>
+<a class="on" href="#">Accueil</a><a href="#">Clients</a><a href="#">Devis</a><a href="#">Factures</a><a href="#">Actions <b>7</b></a>
+<div class="sp"></div><a href="#">Paramètres</a>
+</nav>
+<main>
+<header><h1><small>Lundi 30 novembre</small>Ce qui demande votre attention</h1><div><button class="btn q">Nouveau client</button><button class="btn">Nouveau devis</button></div></header>
+<section class="kpis">
+<div class="k"><div class="l">Encaissé net · novembre</div><div class="v">18 420,500<i>TND</i></div><div class="s">Encaissements moins remboursements</div></div>
+<div class="k"><div class="l">Reste à encaisser sur factures</div><div class="v">9 870,000<i>TND</i></div><div class="s">6 factures émises · dont 2 en retard</div></div>
+<div class="k"><div class="l">Accepté, non facturé</div><div class="v">31 250,000<i>TND</i></div><div class="s">8 chantiers · carnet de commandes</div></div>
+<div class="k pend"><div class="l">En attente d'encaissement</div><div class="v">6 400,000<i>TND</i></div><div class="s">3 chèques · 1 traite</div></div>
+</section>
+<section class="cols">
+<div>
+<h2>Actions <em>7 à traiter · triées par urgence</em></h2>
+<div class="grp">Urgent</div>
+<div class="row hot"><div><div class="t">Chèque rejeté · Hamdi Bâtiment</div><div class="m">Acompte DEV-26-7398 · Villa La Marsa · rejeté le 27 nov.</div></div><div><div class="band"><div class="c" style="width:30%"></div><div class="r" style="width:20%"></div></div><div class="bl"><span>30 % encaissé</span><span>2 400,000 non couvert</span></div></div><div class="amt">2 400,000<small>à recouvrer</small></div></div>
+<div class="row hot"><div><div class="t">Facture en retard de 12 jours · Karim Jaziri</div><div class="m">FAC-26-3114 · Appartement Ennasr</div></div><div><div class="band"><div class="c" style="width:55%"></div></div><div class="bl"><span>55 % encaissé</span><span>1 850,000 restant</span></div></div><div class="amt">1 850,000<small>non couvert</small></div></div>
+<div class="grp">À venir · 7 jours</div>
+<div class="row due"><div><div class="t">Traite à l'échéance le 4 déc. · Riadh Construction</div><div class="m">DEV-26-7405 · Immeuble Sousse Nord</div></div><div><div class="band"><div class="c" style="width:40%"></div><div class="p" style="width:35%"></div></div><div class="bl"><span>35 % en attente</span><span>25 % non couvert</span></div></div><div class="amt">3 000,000<small>en attente</small></div></div>
+<div class="row"><div><div class="t">Devis sans réponse depuis 6 jours · Amel Trabelsi</div><div class="m">DEV-26-7421 · révision 2 · valable jusqu'au 9 déc.</div></div><div class="go">Relancer sur WhatsApp</div><div class="amt">4 260,000<small>offert</small></div></div>
+</div>
+<aside>
+<div class="card"><h2>Encaissements en attente</h2>
+<div class="ins"><span>Chèque BIAT · Riadh Construction</span><span class="tag">4 déc.</span></div>
+<div class="ins"><span>Chèque Attijari · Sami Gharbi</span><span class="tag">7 déc.</span></div>
+<div class="ins"><span>Traite · Sarl Kef Habitat</span><span class="tag">15 déc.</span></div>
+<div class="ins"><span>Chèque STB · Hamdi Bâtiment</span><span class="tag x">Rejeté</span></div>
+<div class="leg"><span class="a">Encaissé</span><span class="b">En attente</span><span class="d">Non couvert</span></div>
+</div>
+</aside>
+</section>
+<div class="demo">Données de démonstration</div>
+</main>
+</body></html>

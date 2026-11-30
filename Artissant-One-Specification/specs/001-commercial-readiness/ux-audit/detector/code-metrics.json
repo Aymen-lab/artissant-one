@@ -1,0 +1,328 @@
+{
+ "physical": {
+  "total": 279,
+  "files": 50,
+  "top": [
+   [
+    "components/ui/sidebar.tsx",
+    20,
+    "components/ui/sidebar.tsx:237 `left-0`"
+   ],
+   [
+    "features/invoices/InvoiceDocument.tsx",
+    17,
+    "features/invoices/InvoiceDocument.tsx:110 `text-right`"
+   ],
+   [
+    "features/quotes/QuoteDetailPage.tsx",
+    17,
+    "features/quotes/QuoteDetailPage.tsx:767 `mr-1`"
+   ],
+   [
+    "features/invoices/InvoiceDetailPage.tsx",
+    14,
+    "features/invoices/InvoiceDetailPage.tsx:184 `mr-1`"
+   ],
+   [
+    "features/payments/PaymentHistory.tsx",
+    12,
+    "features/payments/PaymentHistory.tsx:52 `mr-1`"
+   ],
+   [
+    "components/ui/context-menu.tsx",
+    11,
+    "components/ui/context-menu.tsx:29 `pl-8`"
+   ],
+   [
+    "components/ui/dropdown-menu.tsx",
+    11,
+    "components/ui/dropdown-menu.tsx:31 `pl-8`"
+   ],
+   [
+    "components/ui/menubar.tsx",
+    11,
+    "components/ui/menubar.tsx:67 `pl-8`"
+   ],
+   [
+    "features/quotes/QuoteStatusActions.tsx",
+    11,
+    "features/quotes/QuoteStatusActions.tsx:60 `ml-auto`"
+   ],
+   [
+    "features/delivery-notes/CreateDeliveryNoteDialog.tsx",
+    10,
+    "features/delivery-notes/CreateDeliveryNoteDialog.tsx:157 `text-right`"
+   ],
+   [
+    "features/quotes/QuoteDocument.tsx",
+    10,
+    "features/quotes/QuoteDocument.tsx:27 `text-right`"
+   ],
+   [
+    "features/quotes/QuotesPage.tsx",
+    10,
+    "features/quotes/QuotesPage.tsx:138 `mr-2`"
+   ],
+   [
+    "features/quotes/detail/QuoteCommercialTab.tsx",
+    10,
+    "features/quotes/detail/QuoteCommercialTab.tsx:64 `mr-2`"
+   ],
+   [
+    "features/invoices/InvoicesPage.tsx",
+    9,
+    "features/invoices/InvoicesPage.tsx:165 `left-3`"
+   ],
+   [
+    "features/quotes/detail/QuoteCaseHeader.tsx",
+    7,
+    "features/quotes/detail/QuoteCaseHeader.tsx:108 `text-right`"
+   ]
+  ],
+  "tokens": [
+   [
+    "text-right",
+    64
+   ],
+   [
+    "mr-2",
+    55
+   ],
+   [
+    "text-left",
+    27
+   ],
+   [
+    "mr-1",
+    18
+   ],
+   [
+    "pl-8",
+    15
+   ],
+   [
+    "ml-auto",
+    13
+   ],
+   [
+    "pr-2",
+    7
+   ],
+   [
+    "left-0",
+    7
+   ],
+   [
+    "left-2",
+    6
+   ],
+   [
+    "border-l",
+    5
+   ],
+   [
+    "left-[",
+    4
+   ],
+   [
+    "left-1",
+    4
+   ],
+   [
+    "left-4",
+    3
+   ],
+   [
+    "pl-2",
+    3
+   ],
+   [
+    "rounded-l-",
+    3
+   ],
+   [
+    "rounded-r-",
+    3
+   ],
+   [
+    "border-r",
+    3
+   ],
+   [
+    "ml-2",
+    3
+   ],
+   [
+    "left-3",
+    3
+   ],
+   [
+    "pl-9",
+    3
+   ]
+  ]
+ },
+ "colors": {
+  "total": 54,
+  "files": 15,
+  "top": [
+   [
+    "features/delivery-notes/DeliveryNoteDocument.tsx",
+    8,
+    "features/delivery-notes/DeliveryNoteDocument.tsx:8 `bg-white`"
+   ],
+   [
+    "features/invoices/invoice-domain.ts",
+    8,
+    "features/invoices/invoice-domain.ts:51 `border-slate-300`"
+   ],
+   [
+    "lib/error-page.ts",
+    8,
+    "lib/error-page.ts:9 `#fafafa`"
+   ],
+   [
+    "features/quotes/QuoteLifecycleStepper.tsx",
+    6,
+    "features/quotes/QuoteLifecycleStepper.tsx:7 `text-white`"
+   ],
+   [
+    "components/ui/chart.tsx",
+    5,
+    "components/ui/chart.tsx:51 `#ccc`"
+   ],
+   [
+    "features/quotes/detail/QuoteCaseHeader.tsx",
+    4,
+    "features/quotes/detail/QuoteCaseHeader.tsx:27 `border-slate-300`"
+   ],
+   [
+    "features/quotes/QuoteDetailPage.tsx",
+    3,
+    "features/quotes/QuoteDetailPage.tsx:109 `border-slate-300`"
+   ],
+   [
+    "features/quotes/QuotesPage.tsx",
+    3,
+    "features/quotes/QuotesPage.tsx:31 `border-slate-300`"
+   ],
+   [
+    "features/work/WorkPage.tsx",
+    3,
+    "features/work/WorkPage.tsx:32 `border-slate-300`"
+   ],
+   [
+    "components/ui/alert-dialog.tsx",
+    1,
+    "components/ui/alert-dialog.tsx:19 `bg-black`"
+   ],
+   [
+    "components/ui/dialog.tsx",
+    1,
+    "components/ui/dialog.tsx:24 `bg-black`"
+   ],
+   [
+    "components/ui/drawer.tsx",
+    1,
+    "components/ui/drawer.tsx:26 `bg-black`"
+   ],
+   [
+    "components/ui/sheet.tsx",
+    1,
+    "components/ui/sheet.tsx:24 `bg-black`"
+   ],
+   [
+    "features/invoices/InvoiceDocument.tsx",
+    1,
+    "features/invoices/InvoiceDocument.tsx:95 `bg-white`"
+   ],
+   [
+    "routes/_app.tsx",
+    1,
+    "routes/_app.tsx:151 `bg-black`"
+   ]
+  ],
+  "tokens": [
+   [
+    "text-slate-700",
+    6
+   ],
+   [
+    "text-white",
+    6
+   ],
+   [
+    "bg-black",
+    5
+   ],
+   [
+    "border-slate-300",
+    5
+   ],
+   [
+    "bg-slate-100",
+    5
+   ],
+   [
+    "#fff",
+    4
+   ],
+   [
+    "#ccc",
+    3
+   ],
+   [
+    "text-gray-500",
+    3
+   ],
+   [
+    "#111",
+    3
+   ],
+   [
+    "bg-white",
+    2
+   ],
+   [
+    "border-black",
+    2
+   ],
+   [
+    "text-blue-700",
+    2
+   ],
+   [
+    "text-black",
+    1
+   ],
+   [
+    "bg-gray-50",
+    1
+   ],
+   [
+    "border-blue-200",
+    1
+   ],
+   [
+    "bg-blue-50",
+    1
+   ],
+   [
+    "rgba(",
+    1
+   ],
+   [
+    "#fafafa",
+    1
+   ],
+   [
+    "#4b5563",
+    1
+   ],
+   [
+    "#d1d5db",
+    1
+   ]
+  ]
+ }
+}

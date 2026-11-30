@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Artissant-One · Standard · Accueil</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#F9FAFB;color:#111827;display:grid;grid-template-columns:240px 1fr;font-variant-numeric:tabular-nums}
+nav{background:#fff;border-inline-end:1px solid #E5E7EB;padding:24px 16px;display:flex;flex-direction:column;gap:2px}
+.brand{font-weight:600;font-size:18px;margin:0 10px 24px}
+nav a{padding:10px;border-radius:8px;color:#4B5563;text-decoration:none;font-size:14.5px;display:flex;justify-content:space-between}
+nav a.on{background:#EFF6FF;color:#1D4ED8;font-weight:600}
+nav a b{font-size:12px;background:#FEE2E2;color:#B91C1C;border-radius:10px;padding:0 7px}
+nav .sp{flex:1}
+main{padding:28px 36px;display:grid;grid-template-rows:auto auto 1fr;gap:24px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:24px;font-weight:600}h1 small{display:block;font-size:13px;color:#6B7280;font-weight:400}
+.btn{background:#2563EB;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 14px Inter;margin-inline-start:8px}.btn.q{background:#fff;color:#111827;border:1px solid #D1D5DB}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.k{background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:18px}
+.k .l{font-size:13px;color:#6B7280}.k .v{font-size:26px;font-weight:600;margin-top:6px}.k .v i{font-style:normal;font-size:13px;color:#6B7280;font-weight:500}.k .s{font-size:12.5px;color:#6B7280;margin-top:4px}
+.cols{display:grid;grid-template-columns:1.6fr 1fr;gap:24px}
+.card{background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:18px}
+h2{font-size:16px;font-weight:600;margin-bottom:12px}
+.grp{font-size:12px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:.05em;margin:12px 0 6px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #F3F4F6}
+.t{font-weight:500;font-size:14.5px}.m{font-size:13px;color:#6B7280}
+.amt{font-weight:600}
+.pill{font-size:12px;font-weight:500;padding:2px 8px;border-radius:999px;background:#FEF3C7;color:#92400E;margin-inline-end:10px}.pill.r{background:#FEE2E2;color:#B91C1C}
+.demo{position:absolute;right:36px;bottom:12px;font-size:11px;color:#9CA3AF}
+</style></head><body>
+<nav><div class="brand">Artissant-One</div><a class="on" href="#">Accueil</a><a href="#">Clients</a><a href="#">Devis</a><a href="#">Factures</a><a href="#">Actions <b>7</b></a><div class="sp"></div><a href="#">Paramètres</a></nav>
+<main>
+<header><h1><small>Lundi 30 novembre · Atelier Ben Salah Alu</small>Bonjour Mehdi</h1><div><button class="btn q">Nouveau client</button><button class="btn">Nouveau devis</button></div></header>
+<section class="kpis">
+<div class="k"><div class="l">Encaissé net (novembre)</div><div class="v">18 420,500 <i>TND</i></div><div class="s">Encaissements − remboursements</div></div>
+<div class="k"><div class="l">Reste à encaisser</div><div class="v">9 870,000 <i>TND</i></div><div class="s">6 factures émises</div></div>
+<div class="k"><div class="l">Accepté non facturé</div><div class="v">31 250,000 <i>TND</i></div><div class="s">8 chantiers</div></div>
+<div class="k"><div class="l">En attente d'encaissement</div><div class="v">6 400,000 <i>TND</i></div><div class="s">3 chèques · 1 traite</div></div>
+</section>
+<section class="cols"><div class="card"><h2>Actions</h2>
+<div class="grp">Urgent</div>
+<div class="row"><div><div class="t">Chèque rejeté · Hamdi Bâtiment</div><div class="m">DEV-26-7398 · Villa La Marsa</div></div><div><span class="pill r">Rejeté</span><span class="amt">2 400,000</span></div></div>
+<div class="row"><div><div class="t">Facture en retard de 12 jours · Karim Jaziri</div><div class="m">FAC-26-3114</div></div><div><span class="pill r">En retard</span><span class="amt">1 850,000</span></div></div>
+<div class="grp">À venir</div>
+<div class="row"><div><div class="t">Traite le 4 déc. · Riadh Construction</div><div class="m">DEV-26-7405</div></div><div><span class="pill">En attente</span><span class="amt">3 000,000</span></div></div>
+<div class="row"><div><div class="t">Devis sans réponse · Amel Trabelsi</div><div class="m">DEV-26-7421 · rév. 2</div></div><div><span class="amt">4 260,000</span></div></div>
+</div>
+<div class="card"><h2>Encaissements en attente</h2>
+<div class="row"><span class="t">Chèque BIAT · Riadh Construction</span><span class="pill">4 déc.</span></div>
+<div class="row"><span class="t">Chèque Attijari · Sami Gharbi</span><span class="pill">7 déc.</span></div>
+<div class="row"><span class="t">Traite · Sarl Kef Habitat</span><span class="pill">15 déc.</span></div>
+</div></section>
+<div class="demo">Données de démonstration</div></main></body></html>
