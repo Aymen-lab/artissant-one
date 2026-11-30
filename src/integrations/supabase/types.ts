@@ -647,6 +647,50 @@ export type Database = {
           },
         ];
       };
+      member_invitations: {
+        Row: {
+          accepted_at: string | null;
+          accepted_by: string | null;
+          company_id: string;
+          created_at: string;
+          email: string;
+          id: string;
+          invited_by: string | null;
+          revoked_at: string | null;
+          role: Database["public"]["Enums"]["app_role"];
+        };
+        Insert: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          company_id: string;
+          created_at?: string;
+          email: string;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+          role?: Database["public"]["Enums"]["app_role"];
+        };
+        Update: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          company_id?: string;
+          created_at?: string;
+          email?: string;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+          role?: Database["public"]["Enums"]["app_role"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "member_invitations_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       payments: {
         Row: {
           amount: number;
@@ -1009,6 +1053,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      accept_member_invitation: { Args: never; Returns: string };
       archive_customer: {
         Args: { p_customer_id: string; p_reason?: string };
         Returns: {
@@ -1069,6 +1114,41 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      assert_company_role: {
+        Args: { p_roles: Database["public"]["Enums"]["app_role"][] };
+        Returns: undefined;
+      };
+      assert_same_company: {
+        Args: { p_company_id: string };
+        Returns: undefined;
+      };
+      assert_valid_tax_rate: {
+        Args: { p_tax_rate: number };
+        Returns: undefined;
+      };
+      calc_line_total: {
+        Args: {
+          p_contract_version?: string;
+          p_height_mm: number;
+          p_length_mm: number;
+          p_quantity: number;
+          p_unit: string;
+          p_unit_price: number;
+          p_width_mm: number;
+        };
+        Returns: number;
+      };
+      calc_quote_totals: {
+        Args: {
+          p_contract_version?: string;
+          p_discount: number;
+          p_installation: number;
+          p_lines: Json;
+          p_tax_rate: number;
+          p_transport: number;
+        };
+        Returns: Json;
       };
       cancel_delivery_note: {
         Args: { p_delivery_note_id: string; p_reason: string };
@@ -1138,6 +1218,7 @@ export type Database = {
         };
         Returns: string;
       };
+      create_customer: { Args: { p_payload: Json }; Returns: string };
       create_delivery_note_from_invoice: {
         Args: {
           p_delivery_address?: string;
@@ -1320,7 +1401,16 @@ export type Database = {
         };
       };
       current_company_id: { Args: never; Returns: string };
+      current_member_role: {
+        Args: never;
+        Returns: Database["public"]["Enums"]["app_role"];
+      };
+      customer_payload_text: {
+        Args: { p_key: string; p_payload: Json };
+        Returns: string;
+      };
       delete_follow_up: { Args: { p_followup_id: string }; Returns: undefined };
+      get_company_members: { Args: never; Returns: Json };
       get_invoice_delivery_candidates: {
         Args: { p_invoice_id: string };
         Returns: {
@@ -1366,6 +1456,13 @@ export type Database = {
           _user_id: string;
         };
         Returns: boolean;
+      };
+      invite_member: {
+        Args: {
+          p_email: string;
+          p_role?: Database["public"]["Enums"]["app_role"];
+        };
+        Returns: string;
       };
       is_company_member: { Args: never; Returns: boolean };
       mark_delivery_note_delivered: {
@@ -1413,83 +1510,59 @@ export type Database = {
         };
         Returns: string;
       };
+      remove_member: { Args: { p_user_id: string }; Returns: string };
+      revoke_invitation: { Args: { p_invitation_id: string }; Returns: string };
+      round_tnd: {
+        Args: { p_contract_version?: string; p_value: number };
+        Returns: number;
+      };
+      set_member_role: {
+        Args: {
+          p_role: Database["public"]["Enums"]["app_role"];
+          p_user_id: string;
+        };
+        Returns: string;
+      };
       set_profile_company_id: {
         Args: { p_company_id: string; p_user_id: string };
         Returns: undefined;
       };
-      set_quote_status:
-        | {
-            Args: { p_quote_id: string; p_status: string };
-            Returns: {
-              archive_reason: string | null;
-              archived_at: string | null;
-              archived_by: string | null;
-              company_id: string;
-              conditions: string | null;
-              created_at: string;
-              created_by: string | null;
-              customer_id: string;
-              discount: number;
-              id: string;
-              installation: number;
-              notes: string | null;
-              parent_quote_id: string | null;
-              planned_installation_date: string | null;
-              project_name: string | null;
-              quote_number: string;
-              quote_type: string;
-              status: Database["public"]["Enums"]["quote_status"];
-              subtotal: number;
-              tax_amount: number;
-              tax_rate: number;
-              total: number;
-              transport: number;
-              updated_at: string;
-              work_status: string;
-            };
-            SetofOptions: {
-              from: "*";
-              to: "quotes";
-              isOneToOne: true;
-              isSetofReturn: false;
-            };
-          }
-        | {
-            Args: { p_quote_id: string; p_reason?: string; p_status: string };
-            Returns: {
-              archive_reason: string | null;
-              archived_at: string | null;
-              archived_by: string | null;
-              company_id: string;
-              conditions: string | null;
-              created_at: string;
-              created_by: string | null;
-              customer_id: string;
-              discount: number;
-              id: string;
-              installation: number;
-              notes: string | null;
-              parent_quote_id: string | null;
-              planned_installation_date: string | null;
-              project_name: string | null;
-              quote_number: string;
-              quote_type: string;
-              status: Database["public"]["Enums"]["quote_status"];
-              subtotal: number;
-              tax_amount: number;
-              tax_rate: number;
-              total: number;
-              transport: number;
-              updated_at: string;
-              work_status: string;
-            };
-            SetofOptions: {
-              from: "*";
-              to: "quotes";
-              isOneToOne: true;
-              isSetofReturn: false;
-            };
-          };
+      set_quote_status: {
+        Args: { p_quote_id: string; p_reason?: string; p_status: string };
+        Returns: {
+          archive_reason: string | null;
+          archived_at: string | null;
+          archived_by: string | null;
+          company_id: string;
+          conditions: string | null;
+          created_at: string;
+          created_by: string | null;
+          customer_id: string;
+          discount: number;
+          id: string;
+          installation: number;
+          notes: string | null;
+          parent_quote_id: string | null;
+          planned_installation_date: string | null;
+          project_name: string | null;
+          quote_number: string;
+          quote_type: string;
+          status: Database["public"]["Enums"]["quote_status"];
+          subtotal: number;
+          tax_amount: number;
+          tax_rate: number;
+          total: number;
+          transport: number;
+          updated_at: string;
+          work_status: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "quotes";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       set_quote_work_status: {
         Args: {
           p_planned_installation_date?: string;
@@ -1533,6 +1606,11 @@ export type Database = {
       sync_invoice_totals: {
         Args: { p_invoice_id: string };
         Returns: undefined;
+      };
+      update_company_profile: { Args: { p_payload: Json }; Returns: string };
+      update_customer: {
+        Args: { p_customer_id: string; p_payload: Json };
+        Returns: string;
       };
       update_follow_up: {
         Args: {

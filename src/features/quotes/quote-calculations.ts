@@ -1,4 +1,4 @@
-import { lineTotal } from "@/shared/lib/format";
+import { calcQuoteTotals, metresToMm } from "@/shared/lib/money";
 import type { QuoteLineDraft, QuoteTotals } from "./quote.types";
 
 export type QuoteLineFormulaPart = {
@@ -32,14 +32,20 @@ export function calculateQuoteTotals({
   installation: number;
   taxRate: number;
 }): QuoteTotals {
-  const lineTotals = lines.map((l) =>
-    lineTotal(l.width, l.height, l.quantity, l.unit_price, l.unit),
-  );
-  const subtotal = lineTotals.reduce((a, b) => a + b, 0);
-  const base =
-    subtotal - Number(discount || 0) + Number(transport || 0) + Number(installation || 0);
-  const taxAmount = base * (Number(taxRate || 0) / 100);
-  return { lineTotals, subtotal, base, taxAmount, total: base + taxAmount };
+  // Mirror of the server calculation (contract provisional-1); the RPC result stays authoritative.
+  return calcQuoteTotals({
+    lines: lines.map((line) => ({
+      unit: line.unit,
+      widthMm: metresToMm(line.width || 0),
+      heightMm: metresToMm(line.height || 0),
+      quantity: line.quantity ?? 1,
+      unitPrice: line.unit_price || 0,
+    })),
+    discount,
+    transport,
+    installation,
+    taxRate: taxRate || 0,
+  });
 }
 
 export function getQuoteLineFormulaParts(line: QuoteLineDraft): QuoteLineFormulaPart[] {

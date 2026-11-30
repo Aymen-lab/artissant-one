@@ -301,7 +301,7 @@ export async function setQuoteStatus(id: string, status: QuoteStatus, reason?: s
   const { data, error } = await supabase.rpc("set_quote_status", {
     p_quote_id: id,
     p_status: status,
-    p_reason: reason?.trim() || null,
+    p_reason: reason?.trim() || undefined,
   });
 
   if (error) throw error;

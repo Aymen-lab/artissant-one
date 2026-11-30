@@ -43,6 +43,48 @@ end $$;
 
 grant execute on all functions in schema tests to authenticated;
 
+-- Both helpers run the statement in a subtransaction that is always rolled back (a private SQLSTATE
+-- carries the result out), so every attempt sees the fixture state and leaves no trace.
+-- tests.attempt: 'ok', 'forbidden' (DETAIL forbidden_role), 'not_found' (P0002) or 'error:<sqlstate>'.
+create function tests.attempt(p_sql text) returns text language plpgsql as $$
+declare v_state text; v_detail text; v_message text;
+begin
+  begin
+    execute p_sql;
+    raise exception 'ok' using errcode = 'TS001';
+  exception when sqlstate 'TS001' then
+    return 'ok';
+  end;
+exception when others then
+  get stacked diagnostics v_state = returned_sqlstate, v_detail = pg_exception_detail, v_message = message_text;
+  if v_detail = 'forbidden_role' then return 'forbidden'; end if;
+  if v_state = 'P0002' then return 'not_found'; end if;
+  raise notice 'attempt: % raised % %', left(p_sql, 60), v_state, v_message;
+  return 'error:' || v_state;
+end $$;
+
+-- tests.events_written: number of document_events rows the statement wrote for the caller, or null
+-- (with a NOTICE) when the statement raised.
+create function tests.events_written(p_sql text) returns integer language plpgsql as $$
+declare v_before bigint; v_after bigint; v_state text; v_message text;
+begin
+  select count(*) into v_before from public.document_events where actor_id = auth.uid();
+  begin
+    execute p_sql;
+    select count(*) into v_after from public.document_events where actor_id = auth.uid();
+    raise exception '%', v_after - v_before using errcode = 'TS002';
+  exception when sqlstate 'TS002' then
+    get stacked diagnostics v_message = message_text;
+    return v_message::integer;
+  end;
+exception when others then
+  get stacked diagnostics v_state = returned_sqlstate, v_message = message_text;
+  raise notice 'events_written: % raised % %', left(p_sql, 60), v_state, v_message;
+  return null;
+end $$;
+
+grant execute on function tests.attempt(text), tests.events_written(text) to authenticated;
+
 -- Fixture-building helpers (postgres only).
 create function tests.act_as(p_user uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true),
@@ -136,6 +178,34 @@ begin
   v_quote := tests.new_quote('quote_b_accepted', v_owner_b, v_customer_b, 'Accepte B');
   perform public.set_quote_status(v_quote, 'sent', null);
   perform public.set_quote_status(v_quote, 'accepted', null);
+
+  -- Company A post-acceptance objects for authorization tests.
+  v_quote := tests.new_quote('quote_a_accepted_open', v_owner_a, v_customer_a, 'Accepte A sans facture');
+  perform public.set_quote_status(v_quote, 'sent', null);
+  perform public.set_quote_status(v_quote, 'accepted', null);
+  perform tests.act_as(v_owner_a);
+  insert into tests.fixture_ids
+  select 'invoice_a', (public.create_invoice_from_quote(tests.id('quote_a_accepted'), current_date + 30)).id;
+  insert into tests.fixture_ids
+  select 'payment_a', (public.create_payment(tests.id('invoice_a'), 100, current_date, 'Virement bancaire', null)).id;
+  insert into tests.fixture_ids
+  select 'delivery_note_a', public.create_delivery_note_from_quote(
+    tests.id('quote_a_accepted'),
+    (select jsonb_agg(jsonb_build_object('source_quote_line_id', ql.id, 'quantity', 1))
+       from public.quote_lines ql where ql.quote_id = tests.id('quote_a_accepted')),
+    'Sfax', null);
+  insert into tests.fixture_ids
+  select 'follow_up_a', (public.create_follow_up(v_company_a, v_customer_a, 'new', 'medium', 'whatsapp', 'Bonjour',
+                                                 null, null, null, tests.id('invoice_a'), null, 'fr', 'friendly')).id;
+  v_quote := tests.new_quote('quote_a_invoiced_unpaid', v_owner_a, v_customer_a, 'Facture impayee A');
+  perform public.set_quote_status(v_quote, 'sent', null);
+  perform public.set_quote_status(v_quote, 'accepted', null);
+  perform tests.act_as(v_owner_a);
+  insert into tests.fixture_ids
+  select 'invoice_a_unpaid', (public.create_invoice_from_quote(v_quote, current_date + 30)).id;
+  perform tests.act_as(v_owner_b);
+  insert into tests.fixture_ids
+  select 'invoice_b', (public.create_invoice_from_quote(tests.id('quote_b_accepted'), current_date + 30)).id;
 
   perform set_config('request.jwt.claims', '', true);
   perform set_config('request.jwt.claim.sub', '', true);

@@ -40,8 +40,13 @@ const commands = {
     sqlFile,
     ...(rest.includes("--json") ? ["--output-format", "json"] : []),
   ],
-  push: ["db", "push", ...(dryRun ? ["--dry-run"] : [])],
-  seed: ["db", "push", "--include-seed", ...(dryRun ? ["--dry-run"] : [])],
+  push: ["db", "push", ...(dryRun ? ["--dry-run"] : rest.includes("--yes") ? ["--yes"] : [])],
+  seed: [
+    "db",
+    "push",
+    "--include-seed",
+    ...(dryRun ? ["--dry-run"] : rest.includes("--yes") ? ["--yes"] : []),
+  ],
   types: ["gen", "types", "typescript"],
 };
 

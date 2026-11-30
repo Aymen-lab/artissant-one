@@ -1,8 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import type { Json } from "@/integrations/supabase/types";
+import { throwRpcError } from "@/shared/lib/rpc-errors";
 import type { Customer, CustomerFormValues, CustomerWorkspace } from "./customers.types";
-
-type CustomerInsertRow = Database["public"]["Tables"]["customers"]["Insert"];
 
 /** List all ACTIVE customers for a company (excludes archived), newest first. */
 export async function fetchCustomers(companyId: string): Promise<Customer[]> {
@@ -16,26 +15,27 @@ export async function fetchCustomers(companyId: string): Promise<Customer[]> {
   return (data ?? []) as Customer[];
 }
 
-/** Insert a new customer or update an existing one. */
+/** Create or update a customer through the role-checked RPCs (T019/T026). Returns the customer id. */
 export async function saveCustomer(params: {
   companyId: string;
   values: CustomerFormValues;
   editingId?: string;
-}) {
-  const payload = { ...params.values, company_id: params.companyId } as CustomerInsertRow;
-  const { error } = params.editingId
-    ? await supabase.from("customers").update(payload).eq("id", params.editingId)
-    : await supabase.from("customers").insert(payload);
-  if (error) throw error;
+}): Promise<string> {
+  const payload = params.values as unknown as Json;
+  const { data, error } = params.editingId
+    ? await supabase.rpc("update_customer", { p_customer_id: params.editingId, p_payload: payload })
+    : await supabase.rpc("create_customer", { p_payload: payload });
+  if (error) throwRpcError(error);
+  return data as string;
 }
 
 /** Archive a customer instead of deleting it. */
 export async function archiveCustomer(customerId: string, reason?: string) {
-  const { data, error } = await (supabase as any).rpc("archive_customer", {
+  const { data, error } = await supabase.rpc("archive_customer", {
     p_customer_id: customerId,
-    p_reason: reason?.trim() || null,
+    p_reason: reason?.trim() || undefined,
   });
-  if (error) throw error;
+  if (error) throwRpcError(error);
   if (!data) throw new Error("Failed to archive customer");
   return data;
 }

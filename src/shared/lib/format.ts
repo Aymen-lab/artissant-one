@@ -1,3 +1,5 @@
+import { calcLineTotal, metresToMm } from "./money";
+
 export function formatTND(n: number | null | undefined) {
   const v = Number(n ?? 0);
   return (
@@ -36,6 +38,7 @@ export const UNITS: Record<string, string> = {
   forfait: "forfait",
 };
 
+/** Line total HT for the current metre-based line fields (contract provisional-1, see money.ts). */
 export function lineTotal(
   width: number,
   height: number,
@@ -43,8 +46,11 @@ export function lineTotal(
   unitPrice: number,
   unit: string,
 ) {
-  let base = 1;
-  if (unit === "m2") base = (Number(width) || 0) * (Number(height) || 0);
-  else if (unit === "ml") base = Number(width) || 0;
-  return base * (Number(qty) || 0) * (Number(unitPrice) || 0);
+  return calcLineTotal({
+    unit,
+    widthMm: metresToMm(width || 0),
+    heightMm: metresToMm(height || 0),
+    quantity: qty ?? 1,
+    unitPrice: unitPrice || 0,
+  });
 }

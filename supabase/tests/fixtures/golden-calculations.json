@@ -1,0 +1,262 @@
+{
+  "contract_version": "provisional-1",
+  "source": "contracts/calculation-contract.md",
+  "lines": [
+    {
+      "name": "m2 1200x1400 mm gives 1.680 m2 (US2 AS-2)",
+      "unit": "m2",
+      "width_mm": 1200,
+      "height_mm": 1400,
+      "length_mm": null,
+      "quantity": "1",
+      "unit_price": "200.000",
+      "expected_measure": "1.68",
+      "expected_total": "336.000"
+    },
+    {
+      "name": "m2 quantity 2",
+      "unit": "m2",
+      "width_mm": 1200,
+      "height_mm": 1400,
+      "length_mm": null,
+      "quantity": "2",
+      "unit_price": "480.000",
+      "expected_measure": "1.68",
+      "expected_total": "1612.800"
+    },
+    {
+      "name": "ml from length",
+      "unit": "ml",
+      "width_mm": null,
+      "height_mm": null,
+      "length_mm": 6200,
+      "quantity": "1",
+      "unit_price": "210.000",
+      "expected_measure": "6.2",
+      "expected_total": "1302.000"
+    },
+    {
+      "name": "ml legacy width as length",
+      "unit": "ml",
+      "width_mm": 2500,
+      "height_mm": null,
+      "length_mm": null,
+      "quantity": "1",
+      "unit_price": "100.000",
+      "expected_measure": "2.5",
+      "expected_total": "250.000"
+    },
+    {
+      "name": "piece ignores dimensions",
+      "unit": "piece",
+      "width_mm": 900,
+      "height_mm": 2150,
+      "length_mm": null,
+      "quantity": "1",
+      "unit_price": "2450.000",
+      "expected_measure": "1",
+      "expected_total": "2450.000"
+    },
+    {
+      "name": "forfait evaluated as piece",
+      "unit": "forfait",
+      "width_mm": null,
+      "height_mm": null,
+      "length_mm": null,
+      "quantity": "3",
+      "unit_price": "125.500",
+      "expected_measure": "1",
+      "expected_total": "376.500"
+    },
+    {
+      "name": "m2 non-integral area, line rounded once",
+      "unit": "m2",
+      "width_mm": 1235,
+      "height_mm": 987,
+      "length_mm": null,
+      "quantity": "3",
+      "unit_price": "123.457",
+      "expected_measure": "1.218945",
+      "expected_total": "451.462"
+    },
+    {
+      "name": "half a millime rounds away from zero",
+      "unit": "piece",
+      "width_mm": null,
+      "height_mm": null,
+      "length_mm": null,
+      "quantity": "1",
+      "unit_price": "0.0005",
+      "expected_measure": "1",
+      "expected_total": "0.001"
+    },
+    {
+      "name": "just under half a millime rounds down",
+      "unit": "piece",
+      "width_mm": null,
+      "height_mm": null,
+      "length_mm": null,
+      "quantity": "1",
+      "unit_price": "0.0004999",
+      "expected_measure": "1",
+      "expected_total": "0.000"
+    },
+    {
+      "name": "no minimum billable area",
+      "unit": "m2",
+      "width_mm": 100,
+      "height_mm": 100,
+      "length_mm": null,
+      "quantity": "1",
+      "unit_price": "50.000",
+      "expected_measure": "0.01",
+      "expected_total": "0.500"
+    }
+  ],
+  "quotes": [
+    {
+      "name": "preview draft DEV-26-0455 (m2, ml, piece) at 19 %",
+      "lines": [
+        {
+          "unit": "m2",
+          "width_mm": 1200,
+          "height_mm": 1400,
+          "length_mm": null,
+          "quantity": "2",
+          "unit_price": "480.000"
+        },
+        {
+          "unit": "ml",
+          "width_mm": null,
+          "height_mm": null,
+          "length_mm": 6200,
+          "quantity": "1",
+          "unit_price": "210.000"
+        },
+        {
+          "unit": "piece",
+          "width_mm": 900,
+          "height_mm": 2150,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "2450.000"
+        }
+      ],
+      "discount": "0",
+      "transport": "0",
+      "installation": "0",
+      "tax_rate": "19",
+      "expected": {
+        "subtotal": "5364.800",
+        "tax_base": "5364.800",
+        "tax_amount": "1019.312",
+        "total": "6384.112"
+      }
+    },
+    {
+      "name": "discount, transport and installation before VAT",
+      "lines": [
+        {
+          "unit": "m2",
+          "width_mm": 1200,
+          "height_mm": 1400,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "200.000"
+        },
+        {
+          "unit": "ml",
+          "width_mm": null,
+          "height_mm": null,
+          "length_mm": 6200,
+          "quantity": "1",
+          "unit_price": "210.000"
+        },
+        {
+          "unit": "piece",
+          "width_mm": 900,
+          "height_mm": 2150,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "2450.000"
+        }
+      ],
+      "discount": "100.000",
+      "transport": "50.000",
+      "installation": "200.000",
+      "tax_rate": "19",
+      "expected": {
+        "subtotal": "4088.000",
+        "tax_base": "4238.000",
+        "tax_amount": "805.220",
+        "total": "5043.220"
+      }
+    },
+    {
+      "name": "VAT rounded half away from zero",
+      "lines": [
+        {
+          "unit": "m2",
+          "width_mm": 1235,
+          "height_mm": 987,
+          "length_mm": null,
+          "quantity": "3",
+          "unit_price": "123.457"
+        }
+      ],
+      "discount": "0",
+      "transport": "0",
+      "installation": "0",
+      "tax_rate": "7",
+      "expected": {
+        "subtotal": "451.462",
+        "tax_base": "451.462",
+        "tax_amount": "31.602",
+        "total": "483.064"
+      }
+    },
+    {
+      "name": "zero VAT rate is explicit, not a default",
+      "lines": [
+        {
+          "unit": "m2",
+          "width_mm": 1200,
+          "height_mm": 1400,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "200.000"
+        }
+      ],
+      "discount": "0",
+      "transport": "0",
+      "installation": "0",
+      "tax_rate": "0",
+      "expected": {
+        "subtotal": "336.000",
+        "tax_base": "336.000",
+        "tax_amount": "0.000",
+        "total": "336.000"
+      }
+    }
+  ],
+  "advances": [
+    {
+      "name": "40 % of the preview contract",
+      "total": "9440.000",
+      "percent": "40",
+      "expected": "3776.000"
+    },
+    {
+      "name": "33 % rounds to the millime",
+      "total": "6384.112",
+      "percent": "33",
+      "expected": "2106.757"
+    },
+    {
+      "name": "12.5 % half away from zero",
+      "total": "0.004",
+      "percent": "12.5",
+      "expected": "0.001"
+    }
+  ]
+}

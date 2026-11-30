@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
+import { throwRpcError } from "@/shared/lib/rpc-errors";
 
 export type Company = Database["public"]["Tables"]["companies"]["Row"];
 
@@ -21,8 +22,10 @@ export type CompanyProfileUpdate = {
   payment_terms?: string;
 };
 
-/** Persist editable company profile fields. */
-export async function updateCompany(companyId: string, values: CompanyProfileUpdate) {
-  const { error } = await supabase.from("companies").update(values).eq("id", companyId);
-  if (error) throw error;
+/** Persist editable company profile fields (Owner/Admin, update_company_profile RPC). */
+export async function updateCompany(_companyId: string, values: CompanyProfileUpdate) {
+  const { error } = await supabase.rpc("update_company_profile", {
+    p_payload: values as unknown as Json,
+  });
+  if (error) throwRpcError(error);
 }
