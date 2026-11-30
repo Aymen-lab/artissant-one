@@ -34,7 +34,7 @@ description: "Task list for Artissant-One commercial readiness"
 - [x] T007 Record owner decisions F-01–F-05 and A-01–A-03 (plan.md) as decision-log entries D11.x in `Artissant-One-Specification/docs/product/decision-log.md`. Done 2026-11-30: D11.1–D11.8.
 - [ ] T008 [P] Open the compliance workstream tracking table (G-FIS-01–G-FIS-10) with owner, due date and status in `Artissant-One-Specification/docs/product/compliance-workstream.md`. This is external work: it records responsibility only.
 - [ ] T009 [P] Draft the production data inventory request for G-MIG-01 (metre dimensions, free-text payment methods, notes content, invoices without header snapshot) in `Artissant-One-Specification/specs/001-commercial-readiness/migration-inventory.md`.
-- [ ] T153 [P] Guard plain `npm run dev` (gap register GR-004): it loads `.env.local`, which targets production. Make `dev` default to the test project or require an explicit production opt-in, and apply the `supabase-env-guard` to `vite dev`.
+- [x] T153 [P] Guard plain `npm run dev` (gap register GR-004): it loads `.env.local`, which targets production. Make `dev` default to the test project or require an explicit production opt-in, and apply the `supabase-env-guard` to `vite dev`. *Done 2026-11-30: `vite.config.ts` productionDevGuard refuses `vite dev` when `.env.local` holds the production ref unless ALLOW_PRODUCTION_DEV=1; the Lovable sandbox (no `.env.local`), qa and Vitest modes are unaffected.*
 
 **Checkpoint**: `git status` is clean, the smoke test is green, and the decisions are recorded.
 
@@ -45,38 +45,38 @@ description: "Task list for Artissant-One commercial readiness"
 **Purpose**: Tenant and role enforcement at the authoritative boundary, plus one calculation contract. FR-080–FR-082 and FR-018 (provisional). **⚠️ No user-story phase starts before this checkpoint.**
 
 ### Tests first
-- [ ] T010 [P] Write `supabase/tests/authorization.test.sql`. For every existing mutation RPC (`create_quote_with_lines`, `update_quote_with_lines`, `set_quote_status`, `archive_quote`, `create_invoice_from_quote`, `cancel_invoice`, `create_payment`, `update_payment`, `void_payment`, `record_quote_deposit`, `set_quote_work_status`, delivery-note RPCs, follow-up RPCs, `archive_customer`), assert the allow/deny result for owner/admin/sales according to `contracts/authorization-matrix.md`. Also assert that every successful protected call writes exactly one `document_events` row with `actor_id = auth.uid()` (FR-084). The test must fail first.
-- [ ] T011 [P] Write `supabase/tests/tenant-isolation.test.sql`. A company-A user can neither read nor mutate any company-B row in any table or RPC, including indirect access via invoice→payment and quote→lines. Foreign ids must return `not_found` (SC-009, with T010).
-- [ ] T012 [P] Write `supabase/tests/direct-writes.test.sql`. Direct INSERT/UPDATE/DELETE from `authenticated` fails on customers, companies, user_roles, quotes, quote_lines, invoices, invoice_lines, payments, delivery_notes, follow_ups and document_events. `next_document_number` is not executable by `authenticated`.
-- [ ] T013 [P] Create `supabase/tests/fixtures/golden-calculations.json`: m², ml and piece lines; 1200×1400 mm → 1.680 m²; discount, accessories, VAT, percentage advance; rounding half-away cases.
-- [ ] T014 [P] Write `src/shared/lib/money.test.ts`, which consumes the golden fixtures.
-- [ ] T015 [P] Write `supabase/tests/calculation.test.sql`, which consumes the same golden fixtures through `calc_line_total` and `calc_quote_totals`.
-- [ ] T016 [P] Write `src/shared/lib/permissions.test.ts`, which iterates every row of the authorization matrix.
+- [x] T010 [P] Write `supabase/tests/authorization.test.sql`. For every existing mutation RPC (`create_quote_with_lines`, `update_quote_with_lines`, `set_quote_status`, `archive_quote`, `create_invoice_from_quote`, `cancel_invoice`, `create_payment`, `update_payment`, `void_payment`, `record_quote_deposit`, `set_quote_work_status`, delivery-note RPCs, follow-up RPCs, `archive_customer`), assert the allow/deny result for owner/admin/sales according to `contracts/authorization-matrix.md`. Also assert that every successful protected call writes exactly one `document_events` row with `actor_id = auth.uid()` (FR-084). The test must fail first. *Done 2026-11-30: 84 assertions: role per RPC × owner/admin/sales, callers without company denied, exactly one audit event per protected call.*
+- [x] T011 [P] Write `supabase/tests/tenant-isolation.test.sql`. A company-A user can neither read nor mutate any company-B row in any table or RPC, including indirect access via invoice→payment and quote→lines. Foreign ids must return `not_found` (SC-009, with T010). *Done 2026-11-30: 37 assertions: no company B row readable in 9 tables; 17 RPCs return not_found for B ids.*
+- [x] T012 [P] Write `supabase/tests/direct-writes.test.sql`. Direct INSERT/UPDATE/DELETE from `authenticated` fails on customers, companies, user_roles, quotes, quote_lines, invoices, invoice_lines, payments, delivery_notes, follow_ups and document_events. `next_document_number` is not executable by `authenticated`. *Done 2026-11-30: 47 assertions: no INSERT/UPDATE/DELETE grants on 14 tables, internal helpers revoked, one set_quote_status.*
+- [x] T013 [P] Create `supabase/tests/fixtures/golden-calculations.json`: m², ml and piece lines; 1200×1400 mm → 1.680 m²; discount, accessories, VAT, percentage advance; rounding half-away cases. *Done 2026-11-30: 10 line, 4 quote and 3 advance cases, including 1200×1400 mm → 1.680 m² and half-millime rounding.*
+- [x] T014 [P] Write `src/shared/lib/money.test.ts`, which consumes the golden fixtures. *Done 2026-11-30: 21 Vitest cases from the same fixture.*
+- [x] T015 [P] Write `supabase/tests/calculation.test.sql`, which consumes the same golden fixtures through `calc_line_total` and `calc_quote_totals`. *Done 2026-11-30: 34 pgTAP assertions from the same fixture plus null-VAT and over-discount rejection.*
+- [x] T016 [P] Write `src/shared/lib/permissions.test.ts`, which iterates every row of the authorization matrix. *Done 2026-11-30: Parses contracts/authorization-matrix.md directly; 40 cases.*
 
 ### Implementation
-- [ ] T017 Migration `supabase/migrations/20261201090000_p1_role_helpers.sql`: `current_member_role()`, `assert_company_role(variadic app_role[])`, `assert_same_company(uuid)`. Deduplicate `user_roles` and create the unique index on (user_id, company_id) unconditionally.
-- [ ] T018 Migration `20261201091000_p1_rpc_role_assertions.sql`: `create or replace` every existing mutation RPC to call `assert_company_role` first, according to the matrix, keeping all existing behavior. Drop the 2-argument `set_quote_status(uuid,text)` overload. (depends on T017)
-- [ ] T019 Migration `20261201092000_p1_close_direct_writes.sql`:
+- [x] T017 Migration `supabase/migrations/20261201090000_p1_role_helpers.sql`: `current_member_role()`, `assert_company_role(variadic app_role[])`, `assert_same_company(uuid)`. Deduplicate `user_roles` and create the unique index on (user_id, company_id) unconditionally. *Done 2026-11-30: Applied to the test project.*
+- [x] T018 Migration `20261201091000_p1_rpc_role_assertions.sql`: `create or replace` every existing mutation RPC to call `assert_company_role` first, according to the matrix, keeping all existing behavior. Drop the 2-argument `set_quote_status(uuid,text)` overload. (depends on T017) *Done 2026-11-30: Generated from the live definitions; follow-up RPCs report foreign ids as not_found.*
+- [x] T019 Migration `20261201092000_p1_close_direct_writes.sql`: *Done 2026-11-30: Customer audit trigger replaced by RPC events (one event per call); document_type gains company and member.*
   - Drop the customers INSERT/UPDATE policies, the companies INSERT policy and the `user_roles` "Owner manage roles" ALL policy.
   - Revoke execute on `next_document_number` from `authenticated`.
   - Add `create_customer`, `update_customer` and `update_company_profile` RPCs that replicate the current behavior (a minimal field set; Phase 2 extends them).
   - Fix the customer archive RLS defect.
   - (depends on T017)
-- [ ] T020 Migration `20261201093000_p1_membership.sql`:
+- [x] T020 Migration `20261201093000_p1_membership.sql`: *Done 2026-11-30: Plus get_company_members() and revoke_invitation(); invitations accepted automatically on sign-in (use-auth).*
   - `invite_member`, `set_member_role` and `remove_member` (Owner only; new members default to `sales`).
   - An invitation acceptance path that lets a non-owner invitee get `profiles.company_id` set.
   - Remove the client-supplied `p_created_by` trust in `create_quote_with_lines`; use `auth.uid()` instead.
-- [ ] T021 Migration `20261201094000_p1_calc_contract.sql`:
+- [x] T021 Migration `20261201094000_p1_calc_contract.sql`: *Done 2026-11-30: Money columns altered after a zero-drift check; quote RPCs write one audit event.*
   - `round_tnd`, `calc_line_total` and `calc_quote_totals` (contract `provisional-1`).
   - Refactor `quote_line_total_from_jsonb` and the quote RPCs to use them.
   - Reject a null `tax_rate` instead of coalescing it to 0.
   - Alter money columns to `numeric(14,3)` with no value change (assert zero rows change by more than 0.0005 before altering; abort otherwise).
-- [ ] T022 [P] Create `src/shared/lib/money.ts` (the TS mirror). Make `src/features/quotes/quote-calculations.ts` and `src/shared/lib/format.ts#lineTotal` delegate to it. Existing quote-calculation tests must still pass.
-- [ ] T023 [P] Create `src/shared/lib/permissions.ts` exporting `can(action, role)` and the `ActionKey` type, both generated from the matrix.
-- [ ] T024 Extend `src/hooks/use-auth.tsx` to load the role from `user_roles` for `profile.company_id` and expose `role` and `can(action)`.
+- [x] T022 [P] Create `src/shared/lib/money.ts` (the TS mirror). Make `src/features/quotes/quote-calculations.ts` and `src/shared/lib/format.ts#lineTotal` delegate to it. Existing quote-calculation tests must still pass. *Done 2026-11-30: Exact BigInt decimal arithmetic; quote-calculations.ts and format.ts#lineTotal delegate to it.*
+- [x] T023 [P] Create `src/shared/lib/permissions.ts` exporting `can(action, role)` and the `ActionKey` type, both generated from the matrix. *Done 2026-11-30.*
+- [x] T024 Extend `src/hooks/use-auth.tsx` to load the role from `user_roles` for `profile.company_id` and expose `role` and `can(action)`. *Done 2026-11-30.*
 - [ ] T025 Gate the existing mutation buttons by `can()`: payment/deposit/void in `src/features/payments/PaymentDialog.tsx`, `PaymentHistory.tsx` and `src/features/quotes/QuoteDetailPage.tsx`; invoice convert/cancel in `ConvertToInvoiceDialog.tsx` and `src/features/invoices/InvoiceDetailPage.tsx`; delivery notes in `src/features/delivery-notes/CreateDeliveryNoteDialog.tsx`; settings in `src/features/settings/SettingsPage.tsx`. Sales sees financial context read-only.
-- [ ] T026 Update `src/features/customers/customers.api.ts` and `src/features/settings/settings.api.ts` to call the new RPCs instead of direct table writes.
-- [ ] T027 Map RPC `DETAIL` error codes to French messages in the new `src/shared/lib/rpc-errors.ts`. Use it in all `*.api.ts` mutation helpers.
+- [x] T026 Update `src/features/customers/customers.api.ts` and `src/features/settings/settings.api.ts` to call the new RPCs instead of direct table writes. *Done 2026-11-30.*
+- [x] T027 Map RPC `DETAIL` error codes to French messages in the new `src/shared/lib/rpc-errors.ts`. Use it in all `*.api.ts` mutation helpers. *Done 2026-11-30: Codes from DETAIL; French database messages are kept.*
 - [ ] T028 [P] Owner-only Members section in `src/features/settings/SettingsPage.tsx` (invite, change role, remove), backed by the new `src/features/settings/members.api.ts`.
 - [ ] T029 Regenerate types, then run the quickstart standard gate.
 
@@ -199,9 +199,9 @@ description: "Task list for Artissant-One commercial readiness"
 ### Tests first
 - [x] T050 [P] [US3] `supabase/tests/revisions.test.sql`: offer freezes a snapshot; offered/rejected content is immutable; `start_quote_revision` creates n+1; the prior revision is superseded on next offer; the snapshot excludes internal notes; communication method and date are required. *Done 2026-11-30: `supabase/tests/40_revisions.test.sql` (38 checks), incl. the backfill check on existing test data.*
 - [x] T051 [P] [US3] `supabase/tests/acceptance.test.sql`: acceptance only on the current offered revision; date defaults and past dates allowed; actor and recorded_at are automatic; an expired offer requires reconfirmation; a changed expired offer cannot be accepted (AS-007, AS-008). *Done 2026-11-30: `supabase/tests/41_acceptance.test.sql` (34 checks), incl. AS-007/AS-008, deposits after acceptance and the evidence folder policies.*
-- [ ] T052 [P] [US4] `supabase/tests/instruments.test.sql`: cash/transfer/card are collected; cheque/traite are pending with an expected date; confirm and reject transitions; void is pending-only; reverse is collected-only and creates a linked correction; balances count collected only; advance allowed without a request; multiple mixed advances (AS-002, AS-003, AS-004).
+- [x] T052 [P] [US4] `supabase/tests/instruments.test.sql`: cash/transfer/card are collected; cheque/traite are pending with an expected date; confirm and reject transitions; void is pending-only; reverse is collected-only and creates a linked correction; balances count collected only; advance allowed without a request; multiple mixed advances (AS-002, AS-003, AS-004). *Done 2026-11-30: 30 assertions on the test project.*
 - [ ] T053 [P] [US4] `supabase/tests/concurrency.test.sql`: two sessions confirming the same pending payment or recording deposits beyond the remaining amount; exactly one succeeds and no duplicate event is written (FR-082).
-- [ ] T054 [P] [US4] `src/features/payments/payment-states.test.ts` (tests the pure module `payment-states.ts` created in T068): collected/pending/rejected/uncovered derivations; percentage advance recalculation without cash effect (FR-021–FR-023, FR-039–FR-040).
+- [x] T054 [P] [US4] `src/features/payments/payment-states.test.ts` (tests the pure module `payment-states.ts` created in T068): collected/pending/rejected/uncovered derivations; percentage advance recalculation without cash effect (FR-021–FR-023, FR-039–FR-040). *Done 2026-11-30: 11 cases, including the rejected-cheque no-double-count rule and the accepted-quote preview figures.*
 
 ### Implementation — US3
 - [x] T055 [US3] Migration `20261203090000_p3_revisions.sql`: `quote_revisions` with an immutability trigger, `offer_quote_revision`, `start_quote_revision`, `record_quote_rejection`, `quotes.current_revision_id`. Retire `follow_up` by mapping existing rows to `sent` with an event (F-05 🟡DECISION). `set_quote_status` delegates or is deprecated for sent/accepted/rejected. *Done 2026-11-30: as `20261203092000_p3_revisions.sql` (090000 was taken by T064); set_quote_status now refuses with invalid_state; existing sent/accepted/rejected quotes got a backfilled R1.*
@@ -223,7 +223,7 @@ description: "Task list for Artissant-One commercial readiness"
 ### Implementation — US4
 - [x] T062 [US4] Migration `20261203092000_p3_advance_request.sql`: `advance_request_mode`, `advance_request_value` and `advance_request_amount` on quotes, included in the revision snapshot and the create/update RPCs (FR-021, FR-022). *Done 2026-11-30: as `20261203091000_p3_advance_request.sql` (before T055 so the snapshot carries it); keys `advance_request_mode`/`advance_request_value` in p_details.*
 - [ ] T063 [US4] Price/Conditions section in `QuoteForm.tsx`: an optional advance-request toggle (off by default) with a fixed/percent switch and a live amount. The amount is shown on `QuoteDocument` as a payment condition (D01.1).
-- [ ] T064 [US4] Migration `20261203093000_p3_payment_instruments.sql`:
+- [x] T064 [US4] Migration `20261203093000_p3_payment_instruments.sql`: *Done 2026-11-30: Migration 20261203090000; client API in payments.api.ts (confirm, reject, void, reverse, instrument fields). The payment status UI is T065/T066.*
   - payments: `status`, `reference`, `bank_name`, `expected_collection_date`, `collected_at`, `rejected_*`, `reversal_of_payment_id`, `replacement_of_payment_id`, `recorded_by`, `recorded_at`, `method_legacy`, method CHECK.
   - Migrate existing rows to `collected` (status) and map methods conservatively, keeping the original in `method_legacy`.
   - New table `payment_corrections`.
@@ -240,7 +240,7 @@ description: "Task list for Artissant-One commercial readiness"
   - On mobile, rows become one-column cards.
   - Remove edit and delete of collected payments (FR-038, FR-042, FR-057, FR-058).
 - [ ] T067 [US4] [UXR-005] Accepted-quote finance summary as `MoneyCard` (T133) fed by one selector `src/features/payments/money-summary.ts` (requested vs received, collected, pending, uncovered, with the settlement `Cote`). It replaces the Overview "Reste devis" card and the Commercial-tab money header (FR-039).
-- [ ] T068 [US4] Create `src/features/payments/payment-states.ts` (collected/pending/rejected/uncovered derivations), then update `src/features/quotes/quote-workflow.ts`, `src/features/invoices/invoice-domain.ts`, `src/features/payments/payment-calculations.ts` and their tests to count collected only.
+- [ ] T068 [US4] Create `src/features/payments/payment-states.ts` (collected/pending/rejected/uncovered derivations), then update `src/features/quotes/quote-workflow.ts`, `src/features/invoices/invoice-domain.ts`, `src/features/payments/payment-calculations.ts` and their tests to count collected only. *2026-11-30: `payment-states.ts` exists; switching quote-workflow, invoice-domain and payment-calculations to collected-only waits for the payment status column (T064).*
 - [ ] T069 [P] [US4] ⛔GATED(G-FIS-04) Advance fiscal document: document type, numbering and VAT event for advances received before the final invoice (`invoices.document_type='advance_document'` plus an `issue_advance_document` RPC). Not started until the gate closes.
 - [ ] T070 [P] [US4] ⛔GATED(G-FIS-01) Required evidence fields for the `other` payment method.
 - [ ] T144 [US3] [US4] [UXR-002] Extend `next-action.ts` and its tests (T126) to the revision, acceptance and payment states: offered → "Enregistrer l'acceptation"; accepted with a requested advance uncovered → "Enregistrer un acompte"; pending instrument due → "Encaisser le chèque". The `ActionBar` primary and the Home card actions (Phase 6) read only from it.
@@ -261,14 +261,14 @@ description: "Task list for Artissant-One commercial readiness"
 **Independent Test**: An amendment changes the contract only on acceptance. A completed job produces one final invoice applying collected advances once.
 
 ### Tests first
-- [ ] T072 [P] [US5] `src/features/quotes/amendment-diff.test.ts`: added, removed and changed lines; net TTC delta; resulting total; sequencing over prior accepted amendments.
+- [x] T072 [P] [US5] `src/features/quotes/amendment-diff.test.ts`: added, removed and changed lines; net TTC delta; resulting total; sequencing over prior accepted amendments. *Done 2026-11-30: 4 cases.*
 - [ ] T073 [P] [US5] `supabase/tests/amendments.test.sql`: the working copy equals the current agreed scope; at most one offered amendment; draft/offered/rejected/withdrawn amendments have no financial effect; acceptance updates the contract; a decrease below collected advances flags an overpayment; an amendment cannot be invoiced (AS-005, AS-006).
 - [ ] T074 [P] [US6] `supabase/tests/fulfilment.test.sql`: one completion per root; fulfilment, payment and invoice states are independent; transport is independent of installation (AS-012).
 - [ ] T075 [P] [US6] `supabase/tests/final-invoice.test.sql`: a draft has no number; issue assigns a gapless FAC number; snapshots are frozen; offered amendment blocks issue; early invoicing requires confirmation; collected advances are allocated once and pending/rejected are excluded; a second issue is rejected; fiscal readiness blocks with a `missing[]` list (AS-011, SC-004, SC-011).
 
 ### Implementation — US5
 - [ ] T076 [US5] Migration `20261204090000_p4_amendments.sql`: `quotes.root_quote_id`, `quote_lines.source_line_id`, `create_amendment` (full-scope copy), `withdraw_amendment`, `accept_amendment`, `calc_amendment_delta` (FR-045–FR-047); `create_amendment` rejects roots with an issued final invoice (FR-054); the one-offered-amendment partial unique index, and the root `current_contract_amount` update (FR-046).
-- [ ] T077 [P] [US5] Create the pure module `src/features/quotes/amendment-diff.ts`.
+- [x] T077 [P] [US5] Create the pure module `src/features/quotes/amendment-diff.ts`. *Done 2026-11-30: Plus currentContractAmount() for FR-046.*
 - [ ] T078 [US5] Replace `createAmendmentQuote` in `src/features/quotes/quotes.api.ts` with `create_amendment` (behind a confirmation, never created on a single tap). The amendment editor reuses `QuoteForm` in amendment mode, prefilled with the full current scope. It adds a "Vérifier l'avenant" review panel before offer: additions, removals, changes, a net delta `Cote` and the resulting total (FR-044).
 - [ ] T079 [US5] [UXR-002, UXR-004, UXR-005] Consolidated accepted-work workspace in `QuoteDetailPage.tsx` / `detail/QuoteCaseHeader.tsx`:
   - The header shows three independent `StateChip`s: Paiement, Réalisation, Facture.
@@ -353,9 +353,9 @@ description: "Task list for Artissant-One commercial readiness"
 **Independent Test**: Every KPI equals its drill-down sum, and each obligation appears as exactly one action.
 
 - [ ] T103 [P] [US8] `supabase/tests/reconciliation.test.sql`: each KPI equals its drill-down sum per company and period; obligation keys are unique (FR-068); a pending cheque produces only a collection action; a rejected instrument returns to uncovered (SC-005, SC-006).
-- [ ] T104 [P] [US8] `src/features/dashboard/action-priority.test.ts`: Urgent/Upcoming(7 days)/Routine grouping; ordering by blocker, then impact, then date (FR-067).
+- [x] T104 [P] [US8] `src/features/dashboard/action-priority.test.ts`: Urgent/Upcoming(7 days)/Routine grouping; ordering by blocker, then impact, then date (FR-067). *Done 2026-11-30: 9 cases.*
 - [ ] T105 [US8] Migration `20261206090000_p6_kpis_actions.sql`: views `v_cash_movements`, `v_invoice_balances`, `v_accepted_not_invoiced`, `v_pending_instruments`, `v_obligations`; RPCs `get_home_kpis`, `get_kpi_records`, `get_actions`, `record_contact`; `follow_ups.contact_recorded_at` and `contact_method`.
-- [ ] T106 [P] [US8] Create the pure module `src/features/dashboard/action-priority.ts`.
+- [x] T106 [P] [US8] Create the pure module `src/features/dashboard/action-priority.ts`. *Done 2026-11-30.*
 - [ ] T107 [US8] [UXR-005, UXR-014] Rewrite `src/features/dashboard/dashboard.api.ts`, `DashboardPage.tsx`, `components/KpiTile.tsx` and `components/ActionCockpit.tsx` as Home:
   - The four KPIs fit the first viewport at 390 px, each with a `Cote`, a period chip and "au [date]" labelling for balances (period vs balance).
   - Each tile opens the drill-down filtered to exactly the records that make up its figure.

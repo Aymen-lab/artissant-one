@@ -105,7 +105,9 @@ function evaluate(lines) {
 const cliArgs = process.argv.slice(2);
 const withPending = cliArgs.includes("--with-pending");
 // --extra=<file.sql> applies an additional migration (outside supabase/migrations) after the pending ones.
-const extras = cliArgs.filter((arg) => arg.startsWith("--extra=")).map((arg) => resolve(arg.slice(8)));
+const extras = cliArgs
+  .filter((arg) => arg.startsWith("--extra="))
+  .map((arg) => resolve(arg.slice(8)));
 const files = testFiles(cliArgs.filter((arg) => !arg.startsWith("--")));
 if (!files.length) {
   console.error(`[pgtap] no *.test.sql files in ${testsDir}`);

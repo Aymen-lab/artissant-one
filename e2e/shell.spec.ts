@@ -171,6 +171,34 @@ test.describe("every width", () => {
     }
   });
 
+  test("quickstart gate: Tab shows the 2 px teal focus ring and no PVALUX remains", async ({
+    page,
+  }) => {
+    for (const route of LIST_ROUTES) {
+      await page.goto(route);
+      await settled(page);
+      expect(await page.content(), route).not.toContain("PVALUX");
+    }
+    await expect(page).toHaveTitle(/Artissant-One/);
+    await page.goto("/quotes");
+    await settled(page);
+    // First Tab reaches the skip link; the next ones walk real controls.
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press("Tab");
+      const ring = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (!el || el === document.body) return null;
+        const style = getComputedStyle(el);
+        return { width: style.outlineWidth, style: style.outlineStyle, color: style.outlineColor };
+      });
+      expect(ring, `Tab ${i + 1}`).not.toBeNull();
+      expect(ring!.style).toBe("solid");
+      expect(ring!.width).toBe("2px");
+      // --teal (#0E7C66), reported in its OKLCH source form.
+      expect(ring!.color).toMatch(/^(oklch\(0\.5246 0\.0966 174\.06\)|rgb\(14, 124, 102\))$/);
+    }
+  });
+
   test("redirects keep old links working", async ({ page }) => {
     for (const [from, to] of [
       ["/work", /\/quotes\?filter=accepted$/],

@@ -6,6 +6,8 @@
 
 **Source of truth**: This file governs visual decisions until the implementation phase that builds the world. That phase produces `DESIGN.md` and `.impeccable/design.json` from the built result (Impeccable documenter), and from then on those files govern.
 
+**Implementation reference**: [`DESIGN.md`](../../../DESIGN.md) at the application root documents the system as built in Phase 1B (T141, 2026-11-30). This file stays the planning source.
+
 **Chosen sketch**: `.impeccable/mocks/decision/model-pick.html` (Home at 1440×900, synthetic data).
 
 ---
