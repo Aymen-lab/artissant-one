@@ -153,3 +153,13 @@ export function calcQuoteTotals(input: QuoteTotalsInput): QuoteTotalsResult {
 export function calcAdvanceRequest(totalTtc: Numeric, percent: Numeric): number {
   return toNumber(round3(shift(mul(dec(totalTtc), dec(percent)), 2)));
 }
+
+/** Exact sum of TND amounts, rounded to the millime. */
+export function sumTnd(values: Numeric[]): number {
+  return toNumber(round3(values.map((value) => dec(value)).reduce(add, dec(0))));
+}
+
+/** Exact `minuend − Σ subtrahends`, rounded to the millime. */
+export function subtractTnd(minuend: Numeric, ...subtrahends: Numeric[]): number {
+  return toNumber(round3(subtrahends.map((value) => neg(dec(value))).reduce(add, dec(minuend))));
+}
