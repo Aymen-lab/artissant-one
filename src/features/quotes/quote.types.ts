@@ -52,6 +52,106 @@ export type QuoteDetails = {
   customer_notes?: string | null;
   /** ISO date (yyyy-mm-dd). Defaults to today + companies.default_quote_validity_days. */
   valid_until?: string | null;
+  /**
+   * Optional advance request (FR-021, D01.1), off by default. The RPC computes
+   * advance_request_amount: percent of the total TTC (recalculated with the draft), or the fixed TND
+   * amount (refused above the total). It is a payment condition, never a payment (FR-023).
+   */
+  advance_request_mode?: AdvanceRequestMode;
+  advance_request_value?: number | null;
+};
+
+export type AdvanceRequestMode = "none" | "fixed" | "percent";
+
+/** How an offer was communicated (FR-027). Recorded only by the explicit "Avez-vous envoyé ?" step. */
+export type CommunicationMethod =
+  | "whatsapp"
+  | "email"
+  | "in_person"
+  | "printed"
+  | "phone"
+  | "other";
+
+/** How the customer accepted (D06.3). Stored rows may also read `legacy` (backfilled before Phase 3). */
+export type AcceptanceMethod = "signed_paper" | "in_person" | "whatsapp" | "email" | "phone";
+
+export type QuoteRevisionStatus = "offered" | "accepted" | "rejected" | "superseded" | "withdrawn";
+
+/** Customer-visible content frozen when an offer is communicated. Never contains internal notes. */
+export type QuoteRevisionSnapshot = {
+  schema_version: 1;
+  quote_id: string;
+  quote_number: string;
+  quote_type: QuoteType;
+  rounding_contract_version: string | null;
+  /** True for R1 rows created from existing data in Phase 3: not what was communicated at the time. */
+  backfilled?: boolean;
+  snapshot_taken_at?: string;
+  issuer: {
+    company_id: string;
+    name: string;
+    legal_name: string | null;
+    tax_id: string | null;
+    address: string | null;
+    phone: string | null;
+    email: string | null;
+    logo_url: string | null;
+    currency: string;
+    vat_status: string | null;
+  };
+  customer: {
+    customer_id: string;
+    customer_type: "particulier" | "entreprise" | null;
+    name: string;
+    legal_name: string | null;
+    tax_id: string | null;
+    phone: string | null;
+    whatsapp: string | null;
+    email: string | null;
+    address: string | null;
+    billing_address: string | null;
+    contact_person: string | null;
+  };
+  terms: {
+    customer_id: string;
+    chantier: {
+      project_label: string | null;
+      installation_address: string | null;
+      site_contact_name: string | null;
+      site_contact_phone: string | null;
+    };
+    lines: {
+      position: number;
+      description: string | null;
+      product_type: string;
+      category: string | null;
+      location_label: string | null;
+      unit: string;
+      width_mm: number | null;
+      height_mm: number | null;
+      length_mm: number | null;
+      width: number | null;
+      height: number | null;
+      dimension_source: "mm_entry" | "migrated_from_m" | "legacy_m";
+      quantity: number;
+      unit_price: number;
+      total: number;
+    }[];
+    totals: {
+      subtotal: number;
+      discount: number;
+      transport: number;
+      installation: number;
+      tax_rate: number;
+      tax_base: number | null;
+      tax_amount: number;
+      total: number;
+    };
+    advance_request: { mode: AdvanceRequestMode; value: number | null; amount: number | null };
+    customer_notes: string | null;
+    conditions: string | null;
+    valid_until: string | null;
+  };
 };
 
 export type QuoteFormInitialValues = {

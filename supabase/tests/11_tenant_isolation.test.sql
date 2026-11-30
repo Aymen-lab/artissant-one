@@ -1,6 +1,7 @@
 -- T011 (SC-009): a company A user can neither read nor change any company B row. Foreign ids are
 -- reported as not found, so they cannot be told apart from missing rows.
-select plan(41);
+select plan(47);
+select set_config('t11.b_revision', (select current_revision_id from public.quotes where id = tests.id('quote_b_accepted'))::text, true);
 
 select tests.authenticate_as('owner@a.fixture.artissant.test');
 select is((select count(*)::int from public.quotes where company_id = tests.id('company_b')), 0, 'owner@a reads no company B quotes');
@@ -29,6 +30,12 @@ select is((select count(*)::int from public.quote_lines ql where ql.quote_id = t
 select is((select count(*)::int from public.companies where id = tests.id('company_b')), 0, 'company B is not readable');
 select is(tests.attempt($sql$select public.update_quote_with_lines(tests.id('quote_b_accepted'), tests.id('customer_a'), 'X', null, null, 0, 0, 0, 19, '[{"description":"T","unit":"piece","quantity":1,"unit_price":10}]'::jsonb)$sql$), 'not_found', 'update_quote_with_lines on a B quote: not found');
 select is(tests.attempt($sql$select public.set_quote_status(tests.id('quote_b_accepted'), 'rejected', null)$sql$), 'not_found', 'set_quote_status on a B quote: not found');
+select is(tests.attempt($sql$select public.offer_quote_revision(tests.id('quote_b_accepted'), 'whatsapp', current_date)$sql$), 'not_found', 'offer_quote_revision on a B quote: not found');
+select is(tests.attempt($sql$select public.start_quote_revision(tests.id('quote_b_accepted'))$sql$), 'not_found', 'start_quote_revision on a B quote: not found');
+select is(tests.attempt(format($sql$select public.record_quote_acceptance(%L::uuid, current_date, 'in_person', 'X')$sql$, current_setting('t11.b_revision'))), 'not_found', 'record_quote_acceptance on a B revision: not found');
+select is(tests.attempt(format($sql$select public.record_quote_rejection(%L::uuid, 'x')$sql$, current_setting('t11.b_revision'))), 'not_found', 'record_quote_rejection on a B revision: not found');
+select is((select count(*)::int from public.quote_revisions where company_id = tests.id('company_b')), 0, 'owner@a reads no company B quote_revisions');
+select is((select count(*)::int from public.quote_acceptances where company_id = tests.id('company_b')), 0, 'owner@a reads no company B quote_acceptances');
 select is(tests.attempt($sql$select public.archive_quote(tests.id('quote_b_accepted'), 'x')$sql$), 'not_found', 'archive_quote on a B quote: not found');
 select is(tests.attempt($sql$select public.create_invoice_from_quote(tests.id('quote_b_accepted'), current_date)$sql$), 'not_found', 'create_invoice_from_quote on a B quote: not found');
 select is(tests.attempt($sql$select public.record_quote_deposit(tests.id('quote_b_accepted'), 1, current_date, 'x', null)$sql$), 'not_found', 'record_quote_deposit on a B quote: not found');

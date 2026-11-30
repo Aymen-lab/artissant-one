@@ -1019,6 +1019,92 @@ export type Database = {
           },
         ];
       };
+      quote_acceptances: {
+        Row: {
+          acceptance_date: string;
+          accepting_person: string;
+          backfilled: boolean;
+          company_id: string;
+          evidence_path: string | null;
+          id: string;
+          method: string;
+          notes: string | null;
+          quote_id: string;
+          reconfirmation_method: string | null;
+          reconfirmed_on: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          revision_id: string;
+          root_quote_id: string;
+          was_expired: boolean;
+        };
+        Insert: {
+          acceptance_date: string;
+          accepting_person: string;
+          backfilled?: boolean;
+          company_id: string;
+          evidence_path?: string | null;
+          id?: string;
+          method: string;
+          notes?: string | null;
+          quote_id: string;
+          reconfirmation_method?: string | null;
+          reconfirmed_on?: string | null;
+          recorded_at?: string;
+          recorded_by?: string | null;
+          revision_id: string;
+          root_quote_id: string;
+          was_expired?: boolean;
+        };
+        Update: {
+          acceptance_date?: string;
+          accepting_person?: string;
+          backfilled?: boolean;
+          company_id?: string;
+          evidence_path?: string | null;
+          id?: string;
+          method?: string;
+          notes?: string | null;
+          quote_id?: string;
+          reconfirmation_method?: string | null;
+          reconfirmed_on?: string | null;
+          recorded_at?: string;
+          recorded_by?: string | null;
+          revision_id?: string;
+          root_quote_id?: string;
+          was_expired?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "quote_acceptances_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quote_acceptances_quote_id_fkey";
+            columns: ["quote_id"];
+            isOneToOne: false;
+            referencedRelation: "quotes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quote_acceptances_revision_id_fkey";
+            columns: ["revision_id"];
+            isOneToOne: true;
+            referencedRelation: "quote_revisions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quote_acceptances_root_quote_id_fkey";
+            columns: ["root_quote_id"];
+            isOneToOne: false;
+            referencedRelation: "quotes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       quote_lines: {
         Row: {
           category: string | null;
@@ -1097,8 +1183,106 @@ export type Database = {
           },
         ];
       };
+      quote_revisions: {
+        Row: {
+          backfilled: boolean;
+          communicated_method: string | null;
+          communicated_on: string | null;
+          company_id: string;
+          created_by: string | null;
+          delta_ttc: number | null;
+          diff: Json | null;
+          id: string;
+          kind: string;
+          quote_id: string;
+          recorded_at: string;
+          revision_no: number;
+          root_quote_id: string;
+          rounding_contract_version: string | null;
+          snapshot: Json;
+          status: string;
+          status_changed_at: string | null;
+          status_changed_by: string | null;
+          status_reason: string | null;
+          totals_ttc: number;
+          valid_until: string | null;
+        };
+        Insert: {
+          backfilled?: boolean;
+          communicated_method?: string | null;
+          communicated_on?: string | null;
+          company_id: string;
+          created_by?: string | null;
+          delta_ttc?: number | null;
+          diff?: Json | null;
+          id?: string;
+          kind?: string;
+          quote_id: string;
+          recorded_at?: string;
+          revision_no: number;
+          root_quote_id: string;
+          rounding_contract_version?: string | null;
+          snapshot: Json;
+          status: string;
+          status_changed_at?: string | null;
+          status_changed_by?: string | null;
+          status_reason?: string | null;
+          totals_ttc: number;
+          valid_until?: string | null;
+        };
+        Update: {
+          backfilled?: boolean;
+          communicated_method?: string | null;
+          communicated_on?: string | null;
+          company_id?: string;
+          created_by?: string | null;
+          delta_ttc?: number | null;
+          diff?: Json | null;
+          id?: string;
+          kind?: string;
+          quote_id?: string;
+          recorded_at?: string;
+          revision_no?: number;
+          root_quote_id?: string;
+          rounding_contract_version?: string | null;
+          snapshot?: Json;
+          status?: string;
+          status_changed_at?: string | null;
+          status_changed_by?: string | null;
+          status_reason?: string | null;
+          totals_ttc?: number;
+          valid_until?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "quote_revisions_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quote_revisions_quote_id_fkey";
+            columns: ["quote_id"];
+            isOneToOne: false;
+            referencedRelation: "quotes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quote_revisions_root_quote_id_fkey";
+            columns: ["root_quote_id"];
+            isOneToOne: false;
+            referencedRelation: "quotes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       quotes: {
         Row: {
+          accepted_revision_id: string | null;
+          advance_request_amount: number | null;
+          advance_request_mode: string;
+          advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
@@ -1106,6 +1290,8 @@ export type Database = {
           conditions: string | null;
           created_at: string;
           created_by: string | null;
+          current_contract_amount: number | null;
+          current_revision_id: string | null;
           customer_id: string;
           customer_notes: string | null;
           discount: number;
@@ -1136,6 +1322,10 @@ export type Database = {
           work_status: string;
         };
         Insert: {
+          accepted_revision_id?: string | null;
+          advance_request_amount?: number | null;
+          advance_request_mode?: string;
+          advance_request_value?: number | null;
           archive_reason?: string | null;
           archived_at?: string | null;
           archived_by?: string | null;
@@ -1143,6 +1333,8 @@ export type Database = {
           conditions?: string | null;
           created_at?: string;
           created_by?: string | null;
+          current_contract_amount?: number | null;
+          current_revision_id?: string | null;
           customer_id: string;
           customer_notes?: string | null;
           discount?: number;
@@ -1173,6 +1365,10 @@ export type Database = {
           work_status?: string;
         };
         Update: {
+          accepted_revision_id?: string | null;
+          advance_request_amount?: number | null;
+          advance_request_mode?: string;
+          advance_request_value?: number | null;
           archive_reason?: string | null;
           archived_at?: string | null;
           archived_by?: string | null;
@@ -1180,6 +1376,8 @@ export type Database = {
           conditions?: string | null;
           created_at?: string;
           created_by?: string | null;
+          current_contract_amount?: number | null;
+          current_revision_id?: string | null;
           customer_id?: string;
           customer_notes?: string | null;
           discount?: number;
@@ -1211,10 +1409,24 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: "quotes_accepted_revision_id_fkey";
+            columns: ["accepted_revision_id"];
+            isOneToOne: false;
+            referencedRelation: "quote_revisions";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "quotes_company_id_fkey";
             columns: ["company_id"];
             isOneToOne: false;
             referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quotes_current_revision_id_fkey";
+            columns: ["current_revision_id"];
+            isOneToOne: false;
+            referencedRelation: "quote_revisions";
             referencedColumns: ["id"];
           },
           {
@@ -1383,6 +1595,10 @@ export type Database = {
       archive_quote: {
         Args: { p_quote_id: string; p_reason?: string };
         Returns: {
+          accepted_revision_id: string | null;
+          advance_request_amount: number | null;
+          advance_request_mode: string;
+          advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
@@ -1390,6 +1606,8 @@ export type Database = {
           conditions: string | null;
           created_at: string;
           created_by: string | null;
+          current_contract_amount: number | null;
+          current_revision_id: string | null;
           customer_id: string;
           customer_notes: string | null;
           discount: number;
@@ -1437,6 +1655,15 @@ export type Database = {
       assert_valid_tax_rate: {
         Args: { p_tax_rate: number };
         Returns: undefined;
+      };
+      calc_advance_request: {
+        Args: {
+          p_contract_version?: string;
+          p_mode: string;
+          p_total: number;
+          p_value: number;
+        };
+        Returns: number;
       };
       calc_line_total: {
         Args: {
@@ -1734,6 +1961,10 @@ export type Database = {
           p_transport: number;
         };
         Returns: {
+          accepted_revision_id: string | null;
+          advance_request_amount: number | null;
+          advance_request_mode: string;
+          advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
@@ -1741,6 +1972,8 @@ export type Database = {
           conditions: string | null;
           created_at: string;
           created_by: string | null;
+          current_contract_amount: number | null;
+          current_revision_id: string | null;
           customer_id: string;
           customer_notes: string | null;
           discount: number;
@@ -2025,7 +2258,80 @@ export type Database = {
       normalize_phone: { Args: { p_phone: string }; Returns: string };
       normalize_quote_lines: { Args: { p_lines: Json }; Returns: Json };
       normalize_tax_id: { Args: { p_tax_id: string }; Returns: string };
+      offer_quote_revision: {
+        Args: {
+          p_communicated_on: string;
+          p_method: string;
+          p_quote_id: string;
+        };
+        Returns: {
+          backfilled: boolean;
+          communicated_method: string | null;
+          communicated_on: string | null;
+          company_id: string;
+          created_by: string | null;
+          delta_ttc: number | null;
+          diff: Json | null;
+          id: string;
+          kind: string;
+          quote_id: string;
+          recorded_at: string;
+          revision_no: number;
+          root_quote_id: string;
+          rounding_contract_version: string | null;
+          snapshot: Json;
+          status: string;
+          status_changed_at: string | null;
+          status_changed_by: string | null;
+          status_reason: string | null;
+          totals_ttc: number;
+          valid_until: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "quote_revisions";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       quote_line_total_from_jsonb: { Args: { p_line: Json }; Returns: number };
+      quote_revision_snapshot: { Args: { p_quote_id: string }; Returns: Json };
+      record_quote_acceptance: {
+        Args: {
+          p_acceptance_date?: string;
+          p_accepting_person?: string;
+          p_evidence_path?: string;
+          p_method?: string;
+          p_notes?: string;
+          p_reconfirmation_method?: string;
+          p_reconfirmed_on?: string;
+          p_revision_id: string;
+        };
+        Returns: {
+          acceptance_date: string;
+          accepting_person: string;
+          backfilled: boolean;
+          company_id: string;
+          evidence_path: string | null;
+          id: string;
+          method: string;
+          notes: string | null;
+          quote_id: string;
+          reconfirmation_method: string | null;
+          reconfirmed_on: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          revision_id: string;
+          root_quote_id: string;
+          was_expired: boolean;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "quote_acceptances";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       record_quote_deposit: {
         Args: {
           p_amount: number;
@@ -2038,6 +2344,38 @@ export type Database = {
           p_reference?: string;
         };
         Returns: string;
+      };
+      record_quote_rejection: {
+        Args: { p_reason?: string; p_revision_id: string };
+        Returns: {
+          backfilled: boolean;
+          communicated_method: string | null;
+          communicated_on: string | null;
+          company_id: string;
+          created_by: string | null;
+          delta_ttc: number | null;
+          diff: Json | null;
+          id: string;
+          kind: string;
+          quote_id: string;
+          recorded_at: string;
+          revision_no: number;
+          root_quote_id: string;
+          rounding_contract_version: string | null;
+          snapshot: Json;
+          status: string;
+          status_changed_at: string | null;
+          status_changed_by: string | null;
+          status_reason: string | null;
+          totals_ttc: number;
+          valid_until: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "quote_revisions";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       reject_payment: {
         Args: {
@@ -2138,6 +2476,10 @@ export type Database = {
       set_quote_status: {
         Args: { p_quote_id: string; p_reason?: string; p_status: string };
         Returns: {
+          accepted_revision_id: string | null;
+          advance_request_amount: number | null;
+          advance_request_mode: string;
+          advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
@@ -2145,6 +2487,8 @@ export type Database = {
           conditions: string | null;
           created_at: string;
           created_by: string | null;
+          current_contract_amount: number | null;
+          current_revision_id: string | null;
           customer_id: string;
           customer_notes: string | null;
           discount: number;
@@ -2188,6 +2532,10 @@ export type Database = {
           p_work_status: string;
         };
         Returns: {
+          accepted_revision_id: string | null;
+          advance_request_amount: number | null;
+          advance_request_mode: string;
+          advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
@@ -2195,6 +2543,60 @@ export type Database = {
           conditions: string | null;
           created_at: string;
           created_by: string | null;
+          current_contract_amount: number | null;
+          current_revision_id: string | null;
+          customer_id: string;
+          customer_notes: string | null;
+          discount: number;
+          id: string;
+          installation: number;
+          installation_address: string | null;
+          internal_notes: string | null;
+          internal_site_notes: string | null;
+          notes: string | null;
+          parent_quote_id: string | null;
+          planned_installation_date: string | null;
+          project_label: string | null;
+          project_name: string | null;
+          quote_number: string;
+          quote_type: string;
+          rounding_contract_version: string | null;
+          site_contact_name: string | null;
+          site_contact_phone: string | null;
+          status: Database["public"]["Enums"]["quote_status"];
+          subtotal: number;
+          tax_amount: number;
+          tax_base: number | null;
+          tax_rate: number;
+          total: number;
+          transport: number;
+          updated_at: string;
+          valid_until: string | null;
+          work_status: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "quotes";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      start_quote_revision: {
+        Args: { p_quote_id: string };
+        Returns: {
+          accepted_revision_id: string | null;
+          advance_request_amount: number | null;
+          advance_request_mode: string;
+          advance_request_value: number | null;
+          archive_reason: string | null;
+          archived_at: string | null;
+          archived_by: string | null;
+          company_id: string;
+          conditions: string | null;
+          created_at: string;
+          created_by: string | null;
+          current_contract_amount: number | null;
+          current_revision_id: string | null;
           customer_id: string;
           customer_notes: string | null;
           discount: number;
@@ -2340,6 +2742,10 @@ export type Database = {
           p_transport: number;
         };
         Returns: {
+          accepted_revision_id: string | null;
+          advance_request_amount: number | null;
+          advance_request_mode: string;
+          advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
@@ -2347,6 +2753,8 @@ export type Database = {
           conditions: string | null;
           created_at: string;
           created_by: string | null;
+          current_contract_amount: number | null;
+          current_revision_id: string | null;
           customer_id: string;
           customer_notes: string | null;
           discount: number;

@@ -8,8 +8,8 @@ select is((select role::text from public.user_roles where user_id = tests.id('sa
 
 select set_eq(
   $$ select status::text from public.quotes where company_id = tests.id('company_a') $$,
-  array['draft', 'sent', 'follow_up', 'accepted', 'rejected'],
-  'company A has a quote in every current commercial state'
+  array['draft', 'sent', 'accepted', 'rejected'],
+  'company A has a quote in every current commercial state (follow_up retired, F-05)'
 );
 select ok((select total > 0 from public.quotes where id = tests.id('quote_a_draft')), 'fixture quote totals are computed by the RPC');
 

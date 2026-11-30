@@ -1,5 +1,5 @@
 -- T012: no direct INSERT/UPDATE/DELETE from authenticated clients; internal helpers are not executable.
-select plan(59);
+select plan(70);
 
 select ok(not has_table_privilege('authenticated', 'public.customers', 'INSERT'), 'authenticated has no INSERT on customers');
 select ok(not has_table_privilege('authenticated', 'public.customers', 'UPDATE'), 'authenticated has no UPDATE on customers');
@@ -47,6 +47,17 @@ select ok(not has_function_privilege('authenticated', 'public.next_document_numb
 select ok(not has_function_privilege('authenticated', 'public.sync_invoice_totals(uuid)', 'execute'), 'public.sync_invoice_totals(uuid) is not executable by clients');
 select ok(not has_function_privilege('authenticated', 'public.set_profile_company_id(uuid, uuid)', 'execute'), 'public.set_profile_company_id(uuid, uuid) is not executable by clients');
 select is((select count(*)::int from pg_proc where proname = 'set_quote_status'), 1, 'only the 3-argument set_quote_status remains');
+select ok(not has_table_privilege('authenticated', 'public.quote_revisions', 'INSERT'), 'authenticated has no INSERT on quote_revisions');
+select ok(not has_table_privilege('authenticated', 'public.quote_revisions', 'UPDATE'), 'authenticated has no UPDATE on quote_revisions');
+select ok(not has_table_privilege('authenticated', 'public.quote_revisions', 'DELETE'), 'authenticated has no DELETE on quote_revisions');
+select ok(not has_table_privilege('authenticated', 'public.quote_acceptances', 'INSERT'), 'authenticated has no INSERT on quote_acceptances');
+select ok(not has_table_privilege('authenticated', 'public.quote_acceptances', 'UPDATE'), 'authenticated has no UPDATE on quote_acceptances');
+select ok(not has_table_privilege('authenticated', 'public.quote_acceptances', 'DELETE'), 'authenticated has no DELETE on quote_acceptances');
+select ok(not has_function_privilege('anon', 'public.offer_quote_revision(uuid, text, date)', 'execute'), 'public.offer_quote_revision is not executable by anon');
+select ok(not has_function_privilege('anon', 'public.start_quote_revision(uuid)', 'execute'), 'public.start_quote_revision is not executable by anon');
+select ok(not has_function_privilege('anon', 'public.record_quote_acceptance(uuid, date, text, text, text, text, date, text)', 'execute'), 'public.record_quote_acceptance is not executable by anon');
+select ok(not has_function_privilege('anon', 'public.record_quote_rejection(uuid, text)', 'execute'), 'public.record_quote_rejection is not executable by anon');
+select ok(not has_function_privilege('authenticated', 'public.quote_revision_snapshot(uuid)', 'execute'), 'public.quote_revision_snapshot(uuid) is not executable by clients');
 select ok(not has_function_privilege('anon', 'public.create_customer(jsonb, boolean)', 'execute'), 'public.create_customer is not executable by anon');
 select ok(not has_function_privilege('anon', 'public.update_customer(uuid, jsonb, boolean)', 'execute'), 'public.update_customer is not executable by anon');
 select ok(not has_function_privilege('anon', 'public.restore_customer(uuid)', 'execute'), 'public.restore_customer is not executable by anon');

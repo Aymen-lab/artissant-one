@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { sqlNull } from "@/integrations/supabase/rpc-args";
 import type { Json } from "@/integrations/supabase/types";
 import type {
+  AdvanceRequestMode,
   QuoteCustomerOption,
   QuoteDetails,
   QuoteFormInitialValues,
@@ -164,6 +165,8 @@ function quoteDetailsFromRow(quote: {
   internal_site_notes: string | null;
   customer_notes: string | null;
   valid_until: string | null;
+  advance_request_mode: string;
+  advance_request_value: number | null;
 }): QuoteDetails {
   return {
     project_label: quote.project_label,
@@ -174,6 +177,8 @@ function quoteDetailsFromRow(quote: {
     internal_site_notes: quote.internal_site_notes,
     customer_notes: quote.customer_notes,
     valid_until: quote.valid_until,
+    advance_request_mode: quote.advance_request_mode as AdvanceRequestMode,
+    advance_request_value: quote.advance_request_value,
   };
 }
 
@@ -344,6 +349,11 @@ export async function archiveQuote(id: string, reason?: string) {
   return data;
 }
 
+/**
+ * @deprecated Since Phase 3 (T055) the RPC refuses every change with `invalid_state`: use
+ * offerQuoteRevision, recordQuoteAcceptance, recordQuoteRejection or startQuoteRevision
+ * (quote-revisions.api.ts). Kept so the current screens show the French refusal instead of crashing.
+ */
 export async function setQuoteStatus(id: string, status: QuoteStatus, reason?: string) {
   const { data, error } = await supabase.rpc("set_quote_status", {
     p_quote_id: id,
@@ -463,7 +473,12 @@ export async function createAmendmentQuote({
         unit_price: 0,
       },
     ],
-    p_details: { ...quoteDetailsFromRow(orig), internal_notes: amendmentNotes, valid_until: null },
+    p_details: {
+      ...quoteDetailsFromRow(orig),
+      internal_notes: amendmentNotes,
+      valid_until: null,
+      advance_request_mode: "none",
+    },
   });
 
   if (error) throw error;

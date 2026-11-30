@@ -12,8 +12,7 @@
 --   tests.attempt(sql)             'ok' | 'forbidden' | 'not_found' | 'error:<sqlstate>'
 --   tests.error_detail(sql)        'ok' or the DETAIL code (e.g. 'invalid_state'), else the SQLSTATE
 --
--- Not yet possible with the current schema (added by later phases): revision/acceptance records
--- (T055/T056). Fixture customers are inserted directly, so they get the new-record default type
+-- Quote states are reached through the revision RPCs (tests.set_state). Fixture customers are inserted directly, so they get the new-record default type
 -- (particulier); historical null types are tested by clearing the column explicitly.
 
 create schema tests;
@@ -148,6 +147,24 @@ begin
   return v_quote.id;
 end $$;
 
+-- Commercial states through the revision RPCs (T055/T056): sent = offered R1, accepted/rejected = the
+-- answer recorded on R1. Before those RPCs exist, the former set_quote_status path is used.
+create function tests.set_state(p_quote uuid, p_state text) returns void language plpgsql as $$
+declare v_revision uuid;
+begin
+  if to_regprocedure('public.offer_quote_revision(uuid,text,date)') is null then
+    perform public.set_quote_status(p_quote, 'sent', null);
+    if p_state <> 'sent' then perform public.set_quote_status(p_quote, p_state, null); end if;
+    return;
+  end if;
+  v_revision := (public.offer_quote_revision(p_quote, 'whatsapp', current_date)).id;
+  if p_state = 'accepted' then
+    perform public.record_quote_acceptance(v_revision, current_date, 'in_person', 'Client (fixture)');
+  elsif p_state = 'rejected' then
+    perform public.record_quote_rejection(v_revision, 'Trop cher (fixture)');
+  end if;
+end $$;
+
 do $$
 declare
   v_owner_a uuid := tests.new_user('owner_a', 'owner@a.fixture.artissant.test', 'Owner A');
@@ -194,26 +211,22 @@ begin
   -- Company A: one quote per commercial state reachable today.
   perform tests.new_quote('quote_a_draft', v_owner_a, v_customer_a, 'Brouillon A');
   v_quote := tests.new_quote('quote_a_sent', v_owner_a, v_customer_a, 'Envoye A');
-  perform public.set_quote_status(v_quote, 'sent', null);
+  perform tests.set_state(v_quote, 'sent');
+  -- follow_up is retired (F-05): this key is a second offered quote.
   v_quote := tests.new_quote('quote_a_follow_up', v_owner_a, v_customer_a, 'Relance A');
-  perform public.set_quote_status(v_quote, 'sent', null);
-  perform public.set_quote_status(v_quote, 'follow_up', null);
+  perform tests.set_state(v_quote, 'sent');
   v_quote := tests.new_quote('quote_a_accepted', v_owner_a, v_customer_a, 'Accepte A');
-  perform public.set_quote_status(v_quote, 'sent', null);
-  perform public.set_quote_status(v_quote, 'accepted', null);
+  perform tests.set_state(v_quote, 'accepted');
   v_quote := tests.new_quote('quote_a_rejected', v_owner_a, v_customer_a, 'Refuse A');
-  perform public.set_quote_status(v_quote, 'sent', null);
-  perform public.set_quote_status(v_quote, 'rejected', null);
+  perform tests.set_state(v_quote, 'rejected');
 
   -- Company B: one accepted quote, enough for cross-tenant checks.
   v_quote := tests.new_quote('quote_b_accepted', v_owner_b, v_customer_b, 'Accepte B');
-  perform public.set_quote_status(v_quote, 'sent', null);
-  perform public.set_quote_status(v_quote, 'accepted', null);
+  perform tests.set_state(v_quote, 'accepted');
 
   -- Company A post-acceptance objects for authorization tests.
   v_quote := tests.new_quote('quote_a_accepted_open', v_owner_a, v_customer_a, 'Accepte A sans facture');
-  perform public.set_quote_status(v_quote, 'sent', null);
-  perform public.set_quote_status(v_quote, 'accepted', null);
+  perform tests.set_state(v_quote, 'accepted');
   perform tests.act_as(v_owner_a);
   insert into tests.fixture_ids
   select 'invoice_a', (public.create_invoice_from_quote(tests.id('quote_a_accepted'), current_date + 30)).id;
@@ -236,8 +249,7 @@ begin
   select 'follow_up_a', (public.create_follow_up(v_company_a, v_customer_a, 'new', 'medium', 'whatsapp', 'Bonjour',
                                                  null, null, null, tests.id('invoice_a'), null, 'fr', 'friendly')).id;
   v_quote := tests.new_quote('quote_a_invoiced_unpaid', v_owner_a, v_customer_a, 'Facture impayee A');
-  perform public.set_quote_status(v_quote, 'sent', null);
-  perform public.set_quote_status(v_quote, 'accepted', null);
+  perform tests.set_state(v_quote, 'accepted');
   perform tests.act_as(v_owner_a);
   insert into tests.fixture_ids
   select 'invoice_a_unpaid', (public.create_invoice_from_quote(v_quote, current_date + 30)).id;
