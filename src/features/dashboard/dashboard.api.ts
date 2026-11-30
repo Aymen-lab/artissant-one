@@ -126,7 +126,7 @@ export async function fetchDashboardActions(companyId: string): Promise<Dashboar
     (supabase as any)
       .from("invoices")
       .select(
-        "id, invoice_number, customers(name), quotes(quote_lines(id, quantity)), delivery_notes(status, delivery_note_lines(source_quote_line_id, quantity))",
+        "id, invoice_number, customers(name), quotes!invoices_quote_id_fkey(quote_lines(id, quantity)), delivery_notes(status, delivery_note_lines(source_quote_line_id, quantity))",
       )
       .eq("company_id", companyId)
       .is("cancelled_at", null)

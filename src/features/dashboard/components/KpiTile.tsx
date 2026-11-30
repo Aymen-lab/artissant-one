@@ -13,15 +13,18 @@ export type KpiTileProps = {
   scope: string;
   to: "/quotes" | "/invoices" | "/follow-ups";
   loading?: boolean;
+  /** Desktop-only figure: phones show the money tiles and go straight to the actions. */
+  desktopOnly?: boolean;
 };
 
 /** One measured cell of the KPI strip: label, figure and its scope cote. */
-export function KpiTile({ label, value, money, scope, to, loading }: KpiTileProps) {
+export function KpiTile({ label, value, money, scope, to, loading, desktopOnly }: KpiTileProps) {
   return (
     <Link
       to={to}
       className={cn(
         "grid content-start gap-0.5 px-3 py-2.5 text-ink hover:bg-row-hover md:gap-1.5 md:px-[18px] md:py-3.5",
+        desktopOnly && "max-md:hidden",
       )}
     >
       <span className="text-xs font-medium leading-4 text-muted-foreground md:text-[13px] md:leading-[18px]">

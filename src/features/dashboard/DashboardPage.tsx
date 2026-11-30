@@ -51,24 +51,16 @@ export function DashboardPage() {
   const s = stats.data;
   const a = actions.data;
   const totalActions = a
-    ? a.overdueInvoices.length + a.acceptedQuotes.length + a.pendingQuotes.length
+    ? a.overdueInvoices.length +
+      a.acceptedQuotes.length +
+      a.pendingQuotes.length +
+      (a.pendingInstruments?.length ?? 0)
     : 0;
   const loadingStats = stats.isLoading || !s;
 
+  // Money first; the two counts and "À traiter" (listed just below) are desktop-only so the urgent
+  // actions are above the fold on a phone (preview-review §6a).
   const tiles: KpiTileProps[] = [
-    {
-      label: C.kpi.monthQuotes,
-      value: s?.monthQuotes ?? 0,
-      scope: C.kpi.monthQuotesScope,
-      to: "/quotes",
-    },
-    { label: C.kpi.accepted, value: s?.accepted ?? 0, scope: C.kpi.acceptedScope, to: "/quotes" },
-    {
-      label: C.kpi.open,
-      value: s?.openCount ?? 0,
-      scope: C.kpi.openScope(formatTND(s?.openAmount ?? 0)),
-      to: "/invoices",
-    },
     {
       label: C.kpi.overdue,
       value: s?.overdueAmt ?? 0,
@@ -83,7 +75,34 @@ export function DashboardPage() {
       scope: C.kpi.cashScope,
       to: "/invoices",
     },
-    { label: C.kpi.toTreat, value: totalActions, scope: C.kpi.toTreatScope, to: "/follow-ups" },
+    {
+      label: C.kpi.open,
+      value: s?.openCount ?? 0,
+      scope: C.kpi.openScope(formatTND(s?.openAmount ?? 0)),
+      to: "/invoices",
+      desktopOnly: true,
+    },
+    {
+      label: C.kpi.monthQuotes,
+      value: s?.monthQuotes ?? 0,
+      scope: C.kpi.monthQuotesScope,
+      to: "/quotes",
+      desktopOnly: true,
+    },
+    {
+      label: C.kpi.accepted,
+      value: s?.accepted ?? 0,
+      scope: C.kpi.acceptedScope,
+      to: "/quotes",
+      desktopOnly: true,
+    },
+    {
+      label: C.kpi.toTreat,
+      value: totalActions,
+      scope: C.kpi.toTreatScope,
+      to: "/follow-ups",
+      desktopOnly: true,
+    },
   ];
 
   // UXR-014: a workshop without data gets its first steps, not "Tout est à jour".
@@ -138,7 +157,9 @@ export function DashboardPage() {
         />
       )}
 
-      <QuickActions />
+      <div className="max-md:order-last">
+        <QuickActions />
+      </div>
 
       {actions.error ? (
         <InlineError

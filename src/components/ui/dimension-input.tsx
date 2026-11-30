@@ -49,7 +49,7 @@ function MmField({
       <Label htmlFor={id}>{label}</Label>
       <div
         className={cn(
-          "flex h-11 items-center gap-2 pe-3 focus-within:border-[1.5px] focus-within:border-ink focus-within:shadow-[0_0_0_2px_var(--paper),0_0_0_4px_var(--teal)]",
+          "flex h-11 min-w-0 items-center gap-2 pe-3 focus-within:border-[1.5px] focus-within:border-ink focus-within:shadow-[0_0_0_2px_var(--paper),0_0_0_4px_var(--teal)]",
           fieldClasses,
           "px-0",
         )}
@@ -60,7 +60,7 @@ function MmField({
           value={value}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
-          className="money h-full min-w-0 flex-1 bg-transparent ps-3 text-[17px] outline-none"
+          className="money h-full w-full min-w-0 flex-1 bg-transparent ps-3 text-[17px] outline-none"
         />
         <span aria-hidden="true" className="text-sm font-medium text-muted-foreground">
           mm
@@ -91,7 +91,7 @@ export function DimensionInput({
   return (
     <div className={cn("grid gap-2", className)}>
       {w && <Cote aria-label={`${widthLabel} ${MM.format(w)} mm`}>{MM.format(w)} mm</Cote>}
-      <div className="grid grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)] items-end gap-x-2.5 gap-y-2 md:grid-cols-[minmax(0,1fr)_24px_minmax(0,1fr)_auto]">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)] items-end gap-x-2.5 gap-y-2 md:grid-cols-[minmax(0,1fr)_24px_minmax(0,1fr)_auto]">
         <MmField
           id={`${id}-width`}
           label={widthLabel}

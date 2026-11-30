@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Segmented } from "@/components/ui/segmented";
 import {
   Select,
   SelectContent,
@@ -255,57 +256,15 @@ function QuoteLineFields({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-3">
-        <Field label="Catégorie">
-          <Select
-            value={line.category}
-            onValueChange={(value) => onSetLine(index, { category: value })}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CATEGORIES.map((category) => (
-                <SelectItem key={category} value={category}>
-                  {category}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-
-        <Field label="Type de produit">
-          <Select
-            value={line.product_type}
-            onValueChange={(value) => onSetLine(index, { product_type: value })}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(PRODUCT_TYPES).map(([key, value]) => (
-                <SelectItem key={key} value={key}>
-                  {value}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-
-        <Field label="Unité de mesure">
-          <Select value={line.unit} onValueChange={(value) => onSetLine(index, { unit: value })}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(UNITS).map(([key, value]) => (
-                <SelectItem key={key} value={key}>
-                  {value}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+      <div className="grid gap-1.5">
+        <Label>Facturé au</Label>
+        <Segmented
+          label="Unité de facturation"
+          block
+          value={line.unit}
+          onChange={(value) => onSetLine(index, { unit: value })}
+          options={Object.entries(UNITS).map(([value, label]) => ({ value, label }))}
+        />
       </div>
 
       <Field label="Description / référence">
@@ -355,6 +314,43 @@ function QuoteLineFields({
             placeholder="0.000"
             onChange={(value) => onSetLine(index, { unit_price: value })}
           />
+        </Field>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Field label="Catégorie">
+          <Select
+            value={line.category}
+            onValueChange={(value) => onSetLine(index, { category: value })}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CATEGORIES.map((category) => (
+                <SelectItem key={category} value={category}>
+                  {category}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+
+        <Field label="Type de produit">
+          <Select
+            value={line.product_type}
+            onValueChange={(value) => onSetLine(index, { product_type: value })}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(PRODUCT_TYPES).map(([key, value]) => (
+                <SelectItem key={key} value={key}>
+                  {value}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
       </div>
     </div>
