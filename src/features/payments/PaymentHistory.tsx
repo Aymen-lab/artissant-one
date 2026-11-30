@@ -19,14 +19,19 @@ import {
 } from "@/components/ui/alert-dialog";
 import { StateChip } from "@/components/ui/state-chip";
 import { Amount } from "@/components/ui/money-card";
+import { ChoiceChips } from "@/components/ui/choice-chips";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { FOLLOW_UP_STATE, stateToken } from "@/shared/lib/state-tokens";
 import type { PaymentRecord } from "./PaymentDialog";
 import {
+  PAYMENT_METHOD_LABELS,
   PAYMENT_STATE_LABELS,
+  isPendingMethod,
   methodLabel,
+  normalizeMethod,
   paymentState,
+  type PaymentMethod,
   type PaymentState,
 } from "./payment-states";
 import {
@@ -70,7 +75,7 @@ const ACTION_COPY = {
   reverse: {
     title: "Corriger un paiement encaissé",
     description:
-      "Une contre-écriture liée annule son effet. Ressaisissez ensuite le bon paiement. Ce n'est pas un remboursement.",
+      "Une contre-écriture liée annule son effet ; vous pouvez ressaisir le bon paiement ci-dessous. Ce n'est pas un remboursement.",
     confirm: "Corriger",
     reason: "Motif de la correction *",
   },
@@ -95,6 +100,20 @@ export function PaymentRows({
   const [action, setAction] = useState<PendingAction | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  // Optional replacement entered with the correction (same step, linked by the RPC).
+  const [replace, setReplace] = useState(true);
+  const [rAmount, setRAmount] = useState("");
+  const [rMethod, setRMethod] = useState<PaymentMethod>("cash");
+  const [rExpected, setRExpected] = useState("");
+
+  const openAction = (next: PendingAction) => {
+    setAction(next);
+    setReason("");
+    setReplace(true);
+    setRAmount(String(next.payment.amount));
+    setRMethod(normalizeMethod(next.payment.method));
+    setRExpected("");
+  };
 
   const run = async () => {
     if (!action) return;
@@ -106,7 +125,24 @@ export function PaymentRows({
       if (kind === "collect") await confirmPaymentCollection(payment.id);
       if (kind === "reject") await rejectPayment(payment.id, reason);
       if (kind === "void") await voidPayment(payment.id, reason);
-      if (kind === "reverse") await reversePayment(payment.id, reason);
+      if (kind === "reverse") {
+        const amount = Number(rAmount.replace(",", "."));
+        if (replace && !(amount > 0)) throw new Error("Montant du bon paiement invalide");
+        if (replace && isPendingMethod(rMethod) && !rExpected)
+          throw new Error("Indiquez la date d'encaissement prévue");
+        await reversePayment(
+          payment.id,
+          reason,
+          replace
+            ? {
+                amount,
+                method: rMethod,
+                paid_at: payment.paid_at?.slice(0, 10),
+                expected_collection_date: isPendingMethod(rMethod) ? rExpected : undefined,
+              }
+            : undefined,
+        );
+      }
       toast.success(
         {
           collect: "Encaissement confirmé",
@@ -182,13 +218,13 @@ export function PaymentRows({
                 <div className="flex flex-wrap gap-2 sm:justify-end">
                   {state === "pending" && (
                     <>
-                      <Button size="sm" onClick={() => setAction({ kind: "collect", payment: p })}>
+                      <Button size="sm" onClick={() => openAction({ kind: "collect", payment: p })}>
                         Encaissé
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => setAction({ kind: "reject", payment: p })}
+                        onClick={() => openAction({ kind: "reject", payment: p })}
                       >
                         Rejeté
                       </Button>
@@ -200,7 +236,7 @@ export function PaymentRows({
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => setAction({ kind: "void", payment: p })}
+                        onClick={() => openAction({ kind: "void", payment: p })}
                       >
                         Annuler
                       </Button>
@@ -210,7 +246,7 @@ export function PaymentRows({
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => setAction({ kind: "reverse", payment: p })}
+                      onClick={() => openAction({ kind: "reverse", payment: p })}
                     >
                       Corriger
                     </Button>
@@ -243,6 +279,55 @@ export function PaymentRows({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
+            </div>
+          )}
+          {action?.kind === "reverse" && (
+            <div className="grid gap-3 rounded-sm border border-line p-3">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={replace}
+                  onChange={(e) => setReplace(e.target.checked)}
+                />
+                Ressaisir le bon paiement
+              </label>
+              {replace && (
+                <>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="replacement-amount">Montant correct (TND)</Label>
+                    <Input
+                      id="replacement-amount"
+                      inputMode="decimal"
+                      className="money"
+                      value={rAmount}
+                      onChange={(e) => setRAmount(e.target.value)}
+                    />
+                  </div>
+                  <ChoiceChips
+                    label="Mode du bon paiement"
+                    value={rMethod}
+                    onChange={setRMethod}
+                    options={(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map(
+                      (value) => ({
+                        value,
+                        label: PAYMENT_METHOD_LABELS[value],
+                      }),
+                    )}
+                  />
+                  {isPendingMethod(rMethod) && (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="replacement-expected">Encaissement prévu *</Label>
+                      <Input
+                        id="replacement-expected"
+                        type="date"
+                        value={rExpected}
+                        onChange={(e) => setRExpected(e.target.value)}
+                      />
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           )}
           <AlertDialogFooter>

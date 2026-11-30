@@ -94,7 +94,10 @@ import {
   recordQuoteAcceptance,
   recordQuoteRejection,
   startQuoteRevision,
+  uploadAcceptanceEvidence,
 } from "./quote-revisions.api";
+import { RevisionBanner, RevisionHistory } from "./detail/QuoteRevisionHistory";
+import { MoneyCard } from "@/components/ui/money-card";
 import {
   canSendQuote,
   getRecommendedQuoteAction,
@@ -164,6 +167,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
   const [acceptPerson, setAcceptPerson] = useState("");
   const [acceptDate, setAcceptDate] = useState("");
   const [needsReconfirm, setNeedsReconfirm] = useState(false);
+  const [acceptFile, setAcceptFile] = useState<File | null>(null);
 
   const { data, error } = useQuery({
     queryKey: ["quote", id],
@@ -303,6 +307,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
     qc.invalidateQueries({ queryKey: ["quotes"] });
     qc.invalidateQueries({ queryKey: ["quote-work-cases", cid] });
     qc.invalidateQueries({ queryKey: ["quote-status-events", id] });
+    qc.invalidateQueries({ queryKey: ["quote-revisions", id] });
     qc.invalidateQueries({ queryKey: ["active-work-count", cid] });
     qc.invalidateQueries({ queryKey: ["dashboard", cid] });
     qc.invalidateQueries({ queryKey: ["dashboard-actions", cid] });
@@ -503,19 +508,27 @@ export function QuoteDetailPage({ id }: { id: string }) {
     if (!revisionId) return toast.error("Enregistrez d'abord l'envoi du devis.");
     if (!acceptPerson.trim()) return toast.error("Indiquez qui a accepté le devis.");
     const date = acceptDate || today;
-    const ok = await runStatusChange("accepted", () =>
-      recordQuoteAcceptance({
+    if (acceptFile && acceptFile.size > 10 * 1024 * 1024)
+      return toast.error("Le justificatif dépasse 10 Mo.");
+    const ok = await runStatusChange("accepted", async () => {
+      const evidencePath =
+        acceptFile && cid
+          ? await uploadAcceptanceEvidence({ companyId: cid, quoteId: q.id, file: acceptFile })
+          : null;
+      return recordQuoteAcceptance({
+        evidencePath,
         revisionId,
         acceptanceDate: date,
         method: acceptMethod,
         acceptingPerson: acceptPerson.trim(),
         reconfirmedOn: needsReconfirm ? date : null,
         reconfirmationMethod: needsReconfirm ? acceptMethod : null,
-      }),
-    );
+      });
+    });
     if (ok) {
       setAcceptOpen(false);
       setNeedsReconfirm(false);
+      setAcceptFile(null);
     }
   };
 
@@ -652,6 +665,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
               </TabsContent>
 
               <TabsContent value="quote" className="m-0 space-y-4">
+                <RevisionBanner quoteId={q.id} status={status} />
                 <QuoteCommercialTab
                   q={q}
                   lines={lines}
@@ -664,6 +678,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
                   onArchive={() => setArchiveOpen(true)}
                   onPrint={() => window.print()}
                 />
+                <RevisionHistory quoteId={q.id} />
               </TabsContent>
 
               <TabsContent value="work" className="m-0 space-y-4">
@@ -758,6 +773,8 @@ export function QuoteDetailPage({ id }: { id: string }) {
           acceptDate={acceptDate || today}
           onAcceptDateChange={setAcceptDate}
           needsReconfirm={needsReconfirm}
+          acceptFile={acceptFile}
+          onAcceptFileChange={setAcceptFile}
           today={today}
         />
       </div>
@@ -1073,23 +1090,22 @@ function QuoteFinanceTab({
 }: any) {
   return (
     <>
-      <div className="grid gap-3 md:grid-cols-3">
-        <FinancialSummaryCard label="Total devis" value={formatTND(q.total)} />
+      <MoneyCard
+        title="Contrat TTC"
+        scope={q.quote_number}
+        contract={Number(q.total || 0)}
+        collected={depositPaid}
+        pending={depositPending}
+        uncovered={depositRemaining}
+        requested={q.advance_request_amount == null ? null : Number(q.advance_request_amount)}
+      />
+      {existingInvoice && (
         <FinancialSummaryCard
-          label={
-            depositPending > 0
-              ? `EncaissÃ© (+ ${formatTND(depositPending)} en attente)`
-              : "EncaissÃ©"
-          }
-          value={formatTND(depositPaid)}
-          tone="success"
+          label="Solde facture"
+          value={formatTND(existingInvoice.balance ?? 0)}
+          tone={Number(existingInvoice.balance ?? 0) > 0 ? "warning" : "success"}
         />
-        <FinancialSummaryCard
-          label={existingInvoice ? "Solde facture" : "Reste devis"}
-          value={formatTND(existingInvoice?.balance ?? depositRemaining)}
-          tone={Number(existingInvoice?.balance ?? depositRemaining) > 0 ? "warning" : "success"}
-        />
-      </div>
+      )}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
           <CardTitle className="text-sm">Acomptes</CardTitle>
@@ -1106,7 +1122,7 @@ function QuoteFinanceTab({
           <PaymentRows
             payments={deposits}
             onChanged={onDepositsChanged}
-            emptyText="Aucun acompte enregistrÃ©."
+            emptyText="Aucun acompte enregistré."
           />
         </CardContent>
       </Card>
@@ -1236,6 +1252,13 @@ function QuoteDialogs(props: any) {
               max={props.today}
               value={props.acceptDate}
               onChange={(event) => props.onAcceptDateChange(event.target.value)}
+            />
+          </FormField>
+          <FormField label="Justificatif (photo ou PDF, optionnel)">
+            <Input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
+              onChange={(event) => props.onAcceptFileChange(event.target.files?.[0] ?? null)}
             />
           </FormField>
           {props.needsReconfirm && (

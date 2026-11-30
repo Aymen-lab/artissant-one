@@ -12,6 +12,7 @@ export function useInvoicePayments(invoiceId: string) {
     qc.invalidateQueries({ queryKey: ["invoices"] });
     qc.invalidateQueries({ queryKey: ["invoice", invoiceId] });
     qc.invalidateQueries({ queryKey: ["payments", invoiceId] });
+    qc.invalidateQueries({ queryKey: ["invoice-pending", invoiceId] });
     qc.invalidateQueries({ queryKey: ["dashboard", companyId] });
     qc.invalidateQueries({ queryKey: ["dashboard-actions", companyId] });
   };

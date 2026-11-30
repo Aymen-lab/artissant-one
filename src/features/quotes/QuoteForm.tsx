@@ -3,6 +3,9 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Textarea } from "@/components/ui/textarea";
+import { Segmented } from "@/components/ui/segmented";
+import { advanceRequestAmount } from "@/features/payments/payment-states";
+import { formatTND } from "@/shared/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -110,6 +113,14 @@ export function QuoteForm({
     if (lines.some((line) => Number(line.unit_price) < 0))
       return "Le prix unitaire doit être supérieur ou égal à 0";
     if (totals.total < 0) return "Le total ne peut pas être négatif";
+    const advanceMode = details.advance_request_mode ?? "none";
+    const advanceValue = Number(details.advance_request_value ?? 0);
+    if (advanceMode !== "none" && !(advanceValue > 0))
+      return "Indiquez le montant de l'acompte demandé";
+    if (advanceMode === "percent" && advanceValue > 100)
+      return "Le pourcentage d'acompte ne peut pas dépasser 100 %";
+    if (advanceMode === "fixed" && advanceValue > totals.total)
+      return "L'acompte demandé dépasse le total TTC";
     if (effectiveTax == null)
       return "Saisissez le taux de TVA ou configurez la TVA par défaut dans Paramètres";
     return null;
@@ -264,6 +275,60 @@ export function QuoteForm({
               onChange={(e) => setDetail("customer_notes", e.target.value)}
               placeholder="Ex : délai de fabrication 3 semaines après acompte"
             />
+          </div>
+          <div className="grid gap-2 sm:col-span-2">
+            <Label>Acompte demandé (optionnel)</Label>
+            <Segmented
+              label="Acompte demandé"
+              value={details.advance_request_mode ?? "none"}
+              onChange={(mode) =>
+                setDetails((d) => ({
+                  ...d,
+                  advance_request_mode: mode,
+                  advance_request_value: mode === "none" ? null : d.advance_request_value,
+                }))
+              }
+              options={[
+                { value: "none", label: "Aucun" },
+                { value: "percent", label: "En %" },
+                { value: "fixed", label: "Montant" },
+              ]}
+            />
+            {(details.advance_request_mode ?? "none") !== "none" && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Input
+                  id="quote-form-advance-value"
+                  aria-label={
+                    details.advance_request_mode === "percent"
+                      ? "Pourcentage d'acompte"
+                      : "Montant d'acompte (TND)"
+                  }
+                  inputMode="decimal"
+                  className="money w-36"
+                  value={details.advance_request_value ?? ""}
+                  onChange={(e) =>
+                    setDetails((d) => ({
+                      ...d,
+                      advance_request_value:
+                        e.target.value === "" ? null : Number(e.target.value.replace(",", ".")),
+                    }))
+                  }
+                />
+                <span className="text-sm text-muted-foreground">
+                  {details.advance_request_mode === "percent" ? "% du TTC" : "TND"} ={" "}
+                  <span className="font-medium text-foreground">
+                    {formatTND(
+                      advanceRequestAmount({
+                        mode: details.advance_request_mode!,
+                        value: Number(details.advance_request_value ?? 0),
+                        totalTtc: totals.total,
+                      }),
+                    )}
+                  </span>{" "}
+                  demandés à la commande. Ce n'est pas un paiement.
+                </span>
+              </div>
+            )}
           </div>
           <div>
             <Label htmlFor="quote-form-valid-until">Valable jusqu'au</Label>

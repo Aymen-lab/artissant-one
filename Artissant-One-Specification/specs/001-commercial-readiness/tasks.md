@@ -74,10 +74,10 @@ description: "Task list for Artissant-One commercial readiness"
 - [x] T022 [P] Create `src/shared/lib/money.ts` (the TS mirror). Make `src/features/quotes/quote-calculations.ts` and `src/shared/lib/format.ts#lineTotal` delegate to it. Existing quote-calculation tests must still pass. *Done 2026-11-30: Exact BigInt decimal arithmetic; quote-calculations.ts and format.ts#lineTotal delegate to it.*
 - [x] T023 [P] Create `src/shared/lib/permissions.ts` exporting `can(action, role)` and the `ActionKey` type, both generated from the matrix. *Done 2026-11-30.*
 - [x] T024 Extend `src/hooks/use-auth.tsx` to load the role from `user_roles` for `profile.company_id` and expose `role` and `can(action)`. *Done 2026-11-30.*
-- [ ] T025 Gate the existing mutation buttons by `can()`: payment/deposit/void in `src/features/payments/PaymentDialog.tsx`, `PaymentHistory.tsx` and `src/features/quotes/QuoteDetailPage.tsx`; invoice convert/cancel in `ConvertToInvoiceDialog.tsx` and `src/features/invoices/InvoiceDetailPage.tsx`; delivery notes in `src/features/delivery-notes/CreateDeliveryNoteDialog.tsx`; settings in `src/features/settings/SettingsPage.tsx`. Sales sees financial context read-only.
+- [x] T025 Gate the existing mutation buttons by `can()`: payment/deposit/void in `src/features/payments/PaymentDialog.tsx`, `PaymentHistory.tsx` and `src/features/quotes/QuoteDetailPage.tsx`; invoice convert/cancel in `ConvertToInvoiceDialog.tsx` and `src/features/invoices/InvoiceDetailPage.tsx`; delivery notes in `src/features/delivery-notes/CreateDeliveryNoteDialog.tsx`; settings in `src/features/settings/SettingsPage.tsx`. Sales sees financial context read-only.
 - [x] T026 Update `src/features/customers/customers.api.ts` and `src/features/settings/settings.api.ts` to call the new RPCs instead of direct table writes. *Done 2026-11-30.*
 - [x] T027 Map RPC `DETAIL` error codes to French messages in the new `src/shared/lib/rpc-errors.ts`. Use it in all `*.api.ts` mutation helpers. *Done 2026-11-30: Codes from DETAIL; French database messages are kept.*
-- [ ] T028 [P] Owner-only Members section in `src/features/settings/SettingsPage.tsx` (invite, change role, remove), backed by the new `src/features/settings/members.api.ts`.
+- [x] T028 [P] Owner-only Members section in `src/features/settings/SettingsPage.tsx` (invite, change role, remove), backed by the new `src/features/settings/members.api.ts`.
 - [ ] T029 Regenerate types, then run the quickstart standard gate.
 
 **Checkpoint (Phase 1 exit)**: T010–T016 pass. AS-015 holds for every RPC × role × company. The existing 52 Vitest tests pass.
@@ -171,7 +171,7 @@ description: "Task list for Artissant-One commercial readiness"
 - [ ] T043 [P] [US2] 🟡DECISION(F-04) Hide `forfait` for new lines in `src/shared/lib/format.ts` UNITS and `QuoteLineEditor.tsx`. Existing lines render as piece × 1.
 - [ ] T044 [P] [US2] 🟡DECISION(F-01) Restrict `ProductSelectorDialog` output to an editable line prefill. Freeze the Products page scope (no new fields).
 - [ ] T045 [US2] [UXR-015] Create `src/shared/lib/use-unsaved-changes-guard.ts` (TanStack Router `useBlocker` plus `beforeunload`) and apply it in `NewQuotePage.tsx` and `EditQuotePage.tsx`. Preserve valid input after server validation errors (FR-025).
-- [ ] T046 [US2] Separate `src/features/quotes/QuoteDocument.tsx` and `QuoteTotalsCard.tsx`: render `customer_notes` and `conditions` only; never render internal fields; display the dimensions, quantity, unit, unit price and line total columns separately; print the actual `valid_until` (FR-012, FR-017). Apply the same rule to the WhatsApp text builder in `QuoteDetailPage.tsx`.
+- [x] T046 [US2] Separate `src/features/quotes/QuoteDocument.tsx` and `QuoteTotalsCard.tsx`: render `customer_notes` and `conditions` only; never render internal fields; display the dimensions, quantity, unit, unit price and line total columns separately; print the actual `valid_until` (FR-012, FR-017). Apply the same rule to the WhatsApp text builder in `QuoteDetailPage.tsx`.
 - [ ] T047 [US2] Add a "Review quote" exact customer preview route state in `QuoteDetailPage.tsx` that reuses `QuoteDocument`, highlighting missing data for the next action.
 - [ ] T048 [P] [US2] ⛔GATED(G-FIS-02) Restrict the VAT rate input to the verified supported-rate list from `fiscal_rule_sets`. Until then, accept any rate between 0 and 100 with a "rate not yet verified" note.
 - [ ] T142 [US2] [UXR-002, UXR-004] Draft and offered quote workspace in `QuoteDetailPage.tsx` and `detail/QuoteCaseHeader.tsx`, as one scroll with no tabs before acceptance:
@@ -206,23 +206,23 @@ description: "Task list for Artissant-One commercial readiness"
 ### Implementation — US3
 - [x] T055 [US3] Migration `20261203090000_p3_revisions.sql`: `quote_revisions` with an immutability trigger, `offer_quote_revision`, `start_quote_revision`, `record_quote_rejection`, `quotes.current_revision_id`. Retire `follow_up` by mapping existing rows to `sent` with an event (F-05 🟡DECISION). `set_quote_status` delegates or is deprecated for sent/accepted/rejected. *Done 2026-11-30: as `20261203092000_p3_revisions.sql` (090000 was taken by T064); set_quote_status now refuses with invalid_state; existing sent/accepted/rejected quotes got a backfilled R1.*
 - [x] T056 [US3] Migration `20261203091000_p3_acceptance.sql`: `quote_acceptances`, `record_quote_acceptance`, storage bucket `acceptance-evidence` with company-scoped storage policies, `quotes.accepted_revision_id` and `current_contract_amount`. *Done 2026-11-30: as `20261203093000_p3_acceptance.sql`; bucket and storage policies created by the migration; existing accepted quotes got a backfilled `legacy` acceptance.*
-- [ ] T057 [P] [US3] `src/features/quotes/quote-revisions.api.ts` and hooks for offer, revise, accept, reject and history.
-- [ ] T058 [US3] [UXR-008] Replace the "mark sent" flow in `QuoteDetailPage.tsx` with a send sheet:
+- [x] T057 [P] [US3] `src/features/quotes/quote-revisions.api.ts` and hooks for offer, revise, accept, reject and history.
+- [x] T058 [US3] [UXR-008] Replace the "mark sent" flow in `QuoteDetailPage.tsx` with a send sheet:
   - The sticky "Envoyer au client" action opens a method sheet (WhatsApp preselected, print/PDF), then the external app.
   - On return, a separate "Avez-vous envoyé R{n} ?" confirmation with method and date prefilled.
   - Only that confirmation records the communication and freezes the revision. Opening WhatsApp or printing never changes status (FR-026, FR-027).
-- [ ] T059 [US3] [UXR-003, UXR-009] Acceptance sheet (`SheetForm`) in the quote workspace:
+- [x] T059 [US3] [UXR-003, UXR-009] Acceptance sheet (`SheetForm`) in the quote workspace:
   - A summary of what is being accepted (revision, total, advance request).
   - Date (today by default), method and accepting person, all prefilled.
   - Notes and optional photo or evidence upload.
   - The expired-offer reconfirmation block.
   - Wording must say "Acceptation enregistrée par l'atelier — pas une signature électronique", never "signature" (FR-029–FR-034).
-- [ ] T060 [US3] Edit actions on offered/rejected quotes call `start_quote_revision` and navigate to the editor. A revision banner and history list render each revision's snapshot through `QuoteDocument` in snapshot mode (FR-028).
+- [x] T060 [US3] Edit actions on offered/rejected quotes call `start_quote_revision` and navigate to the editor. A revision banner and history list render each revision's snapshot through `QuoteDocument` in snapshot mode (FR-028).
 - [ ] T061 [US3] Update `quote-capabilities.ts`, `quote-lifecycle.ts`, `quote-commercial-workflow.ts` and their tests to the revision model. Remove the unused `QuoteLifecycleStepper.tsx`.
 
 ### Implementation — US4
 - [x] T062 [US4] Migration `20261203092000_p3_advance_request.sql`: `advance_request_mode`, `advance_request_value` and `advance_request_amount` on quotes, included in the revision snapshot and the create/update RPCs (FR-021, FR-022). *Done 2026-11-30: as `20261203091000_p3_advance_request.sql` (before T055 so the snapshot carries it); keys `advance_request_mode`/`advance_request_value` in p_details.*
-- [ ] T063 [US4] Price/Conditions section in `QuoteForm.tsx`: an optional advance-request toggle (off by default) with a fixed/percent switch and a live amount. The amount is shown on `QuoteDocument` as a payment condition (D01.1).
+- [x] T063 [US4] Price/Conditions section in `QuoteForm.tsx`: an optional advance-request toggle (off by default) with a fixed/percent switch and a live amount. The amount is shown on `QuoteDocument` as a payment condition (D01.1).
 - [x] T064 [US4] Migration `20261203093000_p3_payment_instruments.sql`: *Done 2026-11-30: Migration 20261203090000; client API in payments.api.ts (confirm, reject, void, reverse, instrument fields). The payment status UI is T065/T066.*
   - payments: `status`, `reference`, `bank_name`, `expected_collection_date`, `collected_at`, `rejected_*`, `reversal_of_payment_id`, `replacement_of_payment_id`, `recorded_by`, `recorded_at`, `method_legacy`, method CHECK.
   - Migrate existing rows to `collected` (status) and map methods conservatively, keeping the original in `method_legacy`.
@@ -230,17 +230,17 @@ description: "Task list for Artissant-One commercial readiness"
   - RPCs `confirm_payment_collection`, `reject_payment` and `reverse_payment`; `void_payment` restricted to pending; `update_payment` restricted to pending entries (collected entries are corrected only through `reverse_payment`, FR-056).
   - `sync_invoice_totals` and the deposit cap count collected only.
   - View `v_payment_effects`.
-- [ ] T065 [US4] [UXR-003, UXR-010, UXR-013] Refactor `src/features/payments/PaymentDialog.tsx` into one payment sheet (`SheetForm`). It is the same component for an accepted-quote advance and an invoice payment, opened from the quote workspace without a route change.
+- [x] T065 [US4] [UXR-003, UXR-010, UXR-013] Refactor `src/features/payments/PaymentDialog.tsx` into one payment sheet (`SheetForm`). It is the same component for an accepted-quote advance and an invoice payment, opened from the quote workspace without a route change.
   - Amount prefilled from the requested advance or the uncovered amount (never 0), with `inputMode="decimal"`. Quick chips are labelled by what they compute ("Acompte demandé", "Reste à couvrir").
   - Method chips. Immediate methods need no status input. Cheque and traite reveal reference, bank and expected date (FR-035–FR-037).
-- [ ] T066 [US4] [UXR-010] Refactor `src/features/payments/PaymentHistory.tsx`:
+- [x] T066 [US4] [UXR-010] Refactor `src/features/payments/PaymentHistory.tsx`:
   - State chip on every row.
   - Pending rows show explicit "Encaissé" and "Rejeté" buttons (44 px, date prefilled).
   - Void (pending) and "Corriger une erreur de saisie" (collected: a reason sheet creating a reversal with optional replacement), with permanent rejected history.
   - On mobile, rows become one-column cards.
   - Remove edit and delete of collected payments (FR-038, FR-042, FR-057, FR-058).
-- [ ] T067 [US4] [UXR-005] Accepted-quote finance summary as `MoneyCard` (T133) fed by one selector `src/features/payments/money-summary.ts` (requested vs received, collected, pending, uncovered, with the settlement `Cote`). It replaces the Overview "Reste devis" card and the Commercial-tab money header (FR-039).
-- [ ] T068 [US4] Create `src/features/payments/payment-states.ts` (collected/pending/rejected/uncovered derivations), then update `src/features/quotes/quote-workflow.ts`, `src/features/invoices/invoice-domain.ts`, `src/features/payments/payment-calculations.ts` and their tests to count collected only. *2026-11-30: `payment-states.ts` exists; switching quote-workflow, invoice-domain and payment-calculations to collected-only waits for the payment status column (T064).*
+- [x] T067 [US4] [UXR-005] Accepted-quote finance summary as `MoneyCard` (T133) fed by one selector `src/features/payments/money-summary.ts` (requested vs received, collected, pending, uncovered, with the settlement `Cote`). It replaces the Overview "Reste devis" card and the Commercial-tab money header (FR-039).
+- [x] T068 [US4] Create `src/features/payments/payment-states.ts` (collected/pending/rejected/uncovered derivations), then update `src/features/quotes/quote-workflow.ts`, `src/features/invoices/invoice-domain.ts`, `src/features/payments/payment-calculations.ts` and their tests to count collected only. *2026-11-30: `payment-states.ts` exists; switching quote-workflow, invoice-domain and payment-calculations to collected-only waits for the payment status column (T064).*
 - [ ] T069 [P] [US4] ⛔GATED(G-FIS-04) Advance fiscal document: document type, numbering and VAT event for advances received before the final invoice (`invoices.document_type='advance_document'` plus an `issue_advance_document` RPC). Not started until the gate closes.
 - [ ] T070 [P] [US4] ⛔GATED(G-FIS-01) Required evidence fields for the `other` payment method.
 - [ ] T144 [US3] [US4] [UXR-002] Extend `next-action.ts` and its tests (T126) to the revision, acceptance and payment states: offered → "Enregistrer l'acceptation"; accepted with a requested advance uncovered → "Enregistrer un acompte"; pending instrument due → "Encaisser le chèque". The `ActionBar` primary and the Home card actions (Phase 6) read only from it.

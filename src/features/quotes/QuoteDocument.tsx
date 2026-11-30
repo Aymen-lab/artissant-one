@@ -119,11 +119,16 @@ export function QuoteDocument({ quote: q, lines, company, status }: QuoteDocumen
           </div>
         </div>
 
-        {(q.customer_notes || q.conditions || q.valid_until) && (
+        {(q.customer_notes || q.conditions || q.valid_until || q.advance_request_amount) && (
           <div className="text-xs text-muted-foreground space-y-2 pt-4 border-t">
             {q.customer_notes && (
               <div className="whitespace-pre-line">
                 <b>Notes :</b> {q.customer_notes}
+              </div>
+            )}
+            {q.advance_request_amount != null && Number(q.advance_request_amount) > 0 && (
+              <div>
+                <b>Acompte demandé à la commande :</b> {formatTND(q.advance_request_amount)}
               </div>
             )}
             {q.valid_until && (

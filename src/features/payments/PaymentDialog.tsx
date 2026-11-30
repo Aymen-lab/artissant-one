@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import {
@@ -16,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ChoiceChips } from "@/components/ui/choice-chips";
 import { cn } from "@/lib/utils";
 import { formatTND } from "@/shared/lib/format";
-import { roundTnd, subtractTnd } from "@/shared/lib/money";
+import { roundTnd, subtractTnd, sumTnd } from "@/shared/lib/money";
 import { createPayment, recordQuoteDeposit, updatePayment } from "./payments.api";
 import {
   PAYMENT_METHOD_LABELS,
@@ -66,12 +68,26 @@ export function PaymentDialog({ invoice, deposit, payment, open, onOpenChange, o
   const { invalidateInvoicePayments } = useInvoicePayments(invoice?.id ?? "");
   const isEdit = !!payment;
   const editing = isEdit ? Number(payment!.amount) : 0;
+  // Callers that do not know the pending cheques/traites (e.g. the invoice list) get them here, so the
+  // suggested amount never exceeds what the database will accept (cap = collected + pending).
+  const needsPending = open && !!invoice && invoice.pending === undefined;
+  const { data: loadedPending, isLoading: pendingLoading } = useQuery({
+    queryKey: ["invoice-pending", invoice?.id],
+    enabled: needsPending,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("payments")
+        .select("amount")
+        .eq("invoice_id", invoice!.id)
+        .eq("status", "pending");
+      if (error) throw error;
+      return sumTnd((data ?? []).map((p) => p.amount));
+    },
+  });
+  const pendingAmount = invoice?.pending ?? loadedPending ?? 0;
   const ceiling = deposit
     ? roundTnd(deposit.remaining + editing)
-    : Math.max(
-        0,
-        subtractTnd(invoice?.total ?? 0, invoice?.paid ?? 0, invoice?.pending ?? 0) + editing,
-      );
+    : Math.max(0, subtractTnd(invoice?.total ?? 0, invoice?.paid ?? 0, pendingAmount) + editing);
 
   const [amount, setAmount] = useState("");
   const [paidAt, setPaidAt] = useState(today());
@@ -83,8 +99,10 @@ export function PaymentDialog({ invoice, deposit, payment, open, onOpenChange, o
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const ready = !(needsPending && pendingLoading);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open || !ready) return;
     setAmount(payment ? String(payment.amount) : ceiling > 0 ? String(ceiling) : "");
     setPaidAt(payment?.paid_at?.slice(0, 10) ?? today());
     setMethod(normalizeMethod(payment?.method ?? "cash"));
@@ -95,7 +113,7 @@ export function PaymentDialog({ invoice, deposit, payment, open, onOpenChange, o
     setError(null);
     // ceiling only seeds the amount when the sheet opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, payment]);
+  }, [open, payment, ready]);
 
   const pendingMethod = isPendingMethod(method);
   const value = Number(amount.replace(",", "."));
@@ -283,7 +301,7 @@ export function PaymentDialog({ invoice, deposit, payment, open, onOpenChange, o
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Annuler
           </Button>
-          <Button onClick={save} disabled={busy}>
+          <Button onClick={save} disabled={busy || !ready}>
             {busy ? "Enregistrement…" : "Enregistrer"}
           </Button>
         </DialogFooter>
