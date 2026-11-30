@@ -6,6 +6,7 @@ import {
   useLocation,
   useNavigate,
 } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useState } from "react";
@@ -18,15 +19,19 @@ import {
   Users,
   FileText,
   Receipt,
+  Truck,
   Settings,
+  Package,
   LogOut,
   Menu,
   X,
   Building2,
   Flame,
+  Hammer,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { fetchActiveWorkCount } from "@/features/quotes/quotes.api";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async () => {
@@ -40,8 +45,11 @@ export const Route = createFileRoute("/_app")({
 const NAV = [
   { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard },
   { to: "/customers", label: "Clients", icon: Users },
+  { to: "/products", label: "Produits", icon: Package },
   { to: "/quotes", label: "Devis", icon: FileText },
+  { to: "/work", label: "Travaux", icon: Hammer },
   { to: "/invoices", label: "Factures", icon: Receipt },
+  { to: "/delivery-notes", label: "Bons de livraison", icon: Truck },
   { to: "/follow-ups", label: "Relances IA", icon: Flame },
   { to: "/settings", label: "Paramètres", icon: Settings },
 ] as const;
@@ -51,6 +59,11 @@ function AppLayout() {
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   const nav = useNavigate();
+  const { data: activeWorkCount = 0 } = useQuery({
+    queryKey: ["active-work-count", profile?.company_id],
+    enabled: !!profile?.company_id,
+    queryFn: () => fetchActiveWorkCount(profile!.company_id!),
+  });
 
   if (loading)
     return (
@@ -104,6 +117,18 @@ function AppLayout() {
               >
                 <Icon className="size-4" />
                 {item.label}
+                {item.to === "/work" && activeWorkCount > 0 && (
+                  <span
+                    className={cn(
+                      "ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-[11px] font-bold",
+                      active
+                        ? "bg-accent text-accent-foreground"
+                        : "bg-sidebar-foreground/10 text-sidebar-foreground/80",
+                    )}
+                  >
+                    {activeWorkCount}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -155,10 +180,10 @@ function Onboarding({ onDone }: { onDone: () => Promise<void> }) {
     setBusy(true);
     try {
       const { error } = await supabase.rpc("create_company_with_owner", {
-        p_address: address.trim() || null,
-        p_email: user?.email ?? null,
+        p_address: address.trim() || undefined,
+        p_email: user?.email ?? undefined,
         p_name: name.trim(),
-        p_phone: phone.trim() || null,
+        p_phone: phone.trim() || undefined,
       });
 
       if (error) {

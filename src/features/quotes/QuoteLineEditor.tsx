@@ -12,15 +12,19 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { ProductSelectorDialog } from "@/features/products/ProductSelectorDialog";
+import type { Product } from "@/features/products/products.types";
 import { CATEGORIES, PRODUCT_TYPES, UNITS, formatTND } from "@/shared/lib/format";
 import { ChevronDown, Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { getQuoteLineFormulaParts } from "./quote-calculations";
 import type { QuoteLineDraft } from "./quote.types";
 
 type QuoteLineEditorProps = {
+  companyId?: string | null;
   lines: QuoteLineDraft[];
   lineTotals: number[];
   onAddLine: () => void;
+  onAddProductLine: (product: Product) => void;
   onDuplicateLine: (index: number) => void;
   onRemoveLine: (index: number) => void;
   onSetLine: (index: number, patch: Partial<QuoteLineDraft>) => void;
@@ -38,14 +42,17 @@ type QuoteLineCardProps = {
 };
 
 export function QuoteLineEditor({
+  companyId,
   lines,
   lineTotals,
   onAddLine,
+  onAddProductLine,
   onDuplicateLine,
   onRemoveLine,
   onSetLine,
 }: QuoteLineEditorProps) {
   const [openIndex, setOpenIndex] = useState<number | null>(lines.length ? 0 : null);
+  const [selectorOpen, setSelectorOpen] = useState(false);
 
   useEffect(() => {
     if (!lines.length) {
@@ -84,10 +91,21 @@ export function QuoteLineEditor({
             {lines.length} {lines.length > 1 ? "lignes" : "ligne"} configurée
           </div>
         </div>
-        <Button size="sm" onClick={handleAddLine}>
-          <Plus className="size-4" />
-          Ajouter une ligne
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setSelectorOpen(true)}
+            disabled={!companyId}
+          >
+            <Plus className="size-4" />
+            Ajouter depuis le catalogue
+          </Button>
+          <Button size="sm" onClick={handleAddLine}>
+            <Plus className="size-4" />
+            Ajouter une ligne libre
+          </Button>
+        </div>
       </div>
 
       <div className="space-y-2">
@@ -107,6 +125,15 @@ export function QuoteLineEditor({
           />
         ))}
       </div>
+      <ProductSelectorDialog
+        companyId={companyId}
+        open={selectorOpen}
+        onOpenChange={setSelectorOpen}
+        onSelect={(product) => {
+          setOpenIndex(lines.length);
+          onAddProductLine(product);
+        }}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 export type QuoteType = "initial" | "amendment" | "duplicate";
 
 export type QuoteLineDraft = {
+  product_id?: string | null;
   category: string;
   product_type: string;
   description: string;

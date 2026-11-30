@@ -9,7 +9,16 @@ export function ActionCockpit({ actions }: { actions: DashboardActions | undefin
   const overdueInvoices = actions?.overdueInvoices ?? [];
   const acceptedQuotes = actions?.acceptedQuotes ?? [];
   const pendingQuotes = actions?.pendingQuotes ?? [];
-  const totalActions = overdueInvoices.length + acceptedQuotes.length + pendingQuotes.length;
+  const undeliveredInvoices = actions?.undeliveredInvoices ?? [];
+  const partiallyDeliveredInvoices = actions?.partiallyDeliveredInvoices ?? [];
+  const draftDeliveryNotes = actions?.draftDeliveryNotes ?? [];
+  const totalActions =
+    overdueInvoices.length +
+    acceptedQuotes.length +
+    pendingQuotes.length +
+    undeliveredInvoices.length +
+    partiallyDeliveredInvoices.length +
+    draftDeliveryNotes.length;
 
   return (
     <Card>
@@ -71,7 +80,7 @@ export function ActionCockpit({ actions }: { actions: DashboardActions | undefin
         {acceptedQuotes.length > 0 && (
           <div>
             <div className="px-5 py-2 text-xs font-semibold uppercase text-success tracking-wide border-b">
-              Devis acceptés — à facturer
+              Devis acceptes - a suivre
             </div>
             {acceptedQuotes.map((q) => (
               <Link
@@ -122,7 +131,73 @@ export function ActionCockpit({ actions }: { actions: DashboardActions | undefin
             ))}
           </div>
         )}
+
+        {undeliveredInvoices.length > 0 && (
+          <DeliveryInvoiceGroup
+            title="Factures sans bon de livraison"
+            items={undeliveredInvoices}
+          />
+        )}
+
+        {partiallyDeliveredInvoices.length > 0 && (
+          <DeliveryInvoiceGroup
+            title="Factures partiellement livrees"
+            items={partiallyDeliveredInvoices}
+          />
+        )}
+
+        {draftDeliveryNotes.length > 0 && (
+          <div>
+            <div className="px-5 py-2 text-xs font-semibold uppercase text-primary tracking-wide border-b">
+              Bons de livraison brouillon
+            </div>
+            {draftDeliveryNotes.map((note) => (
+              <Link
+                key={note.id}
+                to="/delivery-notes/$id"
+                params={{ id: note.id }}
+                className="flex items-center justify-between px-5 py-3 hover:bg-muted/40 border-b last:border-0"
+              >
+                <div>
+                  <div className="font-medium text-sm">{note.customers?.name}</div>
+                  <div className="text-xs text-muted-foreground">{note.delivery_number}</div>
+                </div>
+                <ArrowRight className="size-4 text-muted-foreground" />
+              </Link>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
+  );
+}
+
+function DeliveryInvoiceGroup({
+  title,
+  items,
+}: {
+  title: string;
+  items: { id: string; invoice_number: string; customers: { name: string | null } | null }[];
+}) {
+  return (
+    <div>
+      <div className="px-5 py-2 text-xs font-semibold uppercase text-primary tracking-wide border-b">
+        {title}
+      </div>
+      {items.map((invoice) => (
+        <Link
+          key={invoice.id}
+          to="/invoices/$id"
+          params={{ id: invoice.id }}
+          className="flex items-center justify-between px-5 py-3 hover:bg-muted/40 border-b last:border-0"
+        >
+          <div>
+            <div className="font-medium text-sm">{invoice.customers?.name}</div>
+            <div className="text-xs text-muted-foreground">{invoice.invoice_number}</div>
+          </div>
+          <ArrowRight className="size-4 text-muted-foreground" />
+        </Link>
+      ))}
+    </div>
   );
 }

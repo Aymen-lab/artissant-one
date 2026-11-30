@@ -62,7 +62,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
   if (isLoading) return <div className="text-muted-foreground">Chargement…</div>;
   if (!data?.customer) return <div className="text-muted-foreground">Client introuvable.</div>;
 
-  const { customer, quotes, invoices, payments } = data;
+  const { customer, quotes, invoices, payments, deliveryNotes } = data;
 
   const totalQuoted = quotes.reduce((s: number, q: any) => s + Number(q.total || 0), 0);
   const totalInvoiced = invoices.reduce((s: number, i: any) => s + Number(i.total || 0), 0);
@@ -81,8 +81,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
   // Recommended next action
   let nextAction: string | null = null;
   if (overdueAmount > 0) nextAction = `Relancer pour ${formatTND(overdueAmount)} en retard`;
-  else if (acceptedNotInvoiced > 0)
-    nextAction = `Créer ${acceptedNotInvoiced} facture(s) depuis les devis acceptés`;
+  else if (acceptedNotInvoiced > 0) nextAction = `Suivre ${acceptedNotInvoiced} devis accepte(s)`;
   else if (pendingQuotes > 0) nextAction = `Faire un suivi sur ${pendingQuotes} devis en attente`;
   else if (totalBalance > 0) nextAction = `Encaisser le solde de ${formatTND(totalBalance)}`;
 
@@ -346,6 +345,34 @@ export function CustomerDetailPage({ id }: { id: string }) {
                   </div>
                   <div className="text-xs text-muted-foreground">{fmtD(p.paid_at)}</div>
                 </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {deliveryNotes.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Bons de livraison ({deliveryNotes.length})</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="divide-y">
+              {deliveryNotes.map((note: any) => (
+                <Link
+                  key={note.id}
+                  to="/delivery-notes/$id"
+                  params={{ id: note.id }}
+                  className="flex items-center gap-3 p-4 text-sm hover:bg-muted/30"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium">{note.delivery_number}</div>
+                    <div className="text-xs text-muted-foreground">
+                      Facture {note.invoices?.invoice_number ?? "-"} • {fmtD(note.delivery_date)}
+                    </div>
+                  </div>
+                  <Badge variant="secondary">{note.status}</Badge>
+                </Link>
               ))}
             </div>
           </CardContent>

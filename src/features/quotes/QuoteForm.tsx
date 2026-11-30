@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { calculateQuoteTotals, emptyQuoteLine } from "./quote-calculations";
+import type { Product } from "@/features/products/products.types";
+import { productToQuoteLine } from "@/features/products/products.helpers";
 import { createQuoteWithLines } from "./quotes.api";
 import { QuoteLineEditor } from "./QuoteLineEditor";
 import { QuoteTotalsCard } from "./QuoteTotalsCard";
@@ -66,6 +68,8 @@ export function QuoteForm({
   const duplicateLine = (i: number) =>
     setLines((ls) => [...ls.slice(0, i + 1), { ...ls[i] }, ...ls.slice(i + 1)]);
   const removeLine = (i: number) => setLines((ls) => ls.filter((_, idx) => idx !== i));
+  const addProductLine = (product: Product) =>
+    setLines((ls) => [...ls, productToQuoteLine(product)]);
 
   const validate = () => {
     if (!customerId) return "Sélectionnez un client";
@@ -148,9 +152,11 @@ export function QuoteForm({
       <Card>
         <CardContent className="space-y-3 pt-6">
           <QuoteLineEditor
+            companyId={companyId}
             lines={lines}
             lineTotals={totals.lineTotals}
             onAddLine={() => setLines([...lines, emptyQuoteLine()])}
+            onAddProductLine={addProductLine}
             onDuplicateLine={duplicateLine}
             onRemoveLine={removeLine}
             onSetLine={setLine}

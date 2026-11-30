@@ -29,7 +29,12 @@ export const PRODUCT_TYPES: Record<string, string> = {
 
 export const CATEGORIES = ["Cuisine", "Salon", "Chambre", "Salle de bain", "Bureau", "Extérieur"];
 
-export const UNITS: Record<string, string> = { m2: "m²", ml: "ml", piece: "pièce" };
+export const UNITS: Record<string, string> = {
+  m2: "m²",
+  ml: "ml",
+  piece: "pièce",
+  forfait: "forfait",
+};
 
 export function lineTotal(
   width: number,

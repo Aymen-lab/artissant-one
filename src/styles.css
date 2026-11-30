@@ -108,8 +108,35 @@
   }
 }
 
+.print-only {
+  display: none;
+}
+
+.quote-workspace-tabs [role="tab"] {
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  padding: 0.75rem 1rem;
+  box-shadow: none;
+  color: var(--color-muted-foreground);
+  font-weight: 800;
+}
+
+.quote-workspace-tabs [role="tab"][data-state="active"] {
+  border-bottom-color: var(--color-accent);
+  background: transparent;
+  color: var(--color-primary);
+  box-shadow: none;
+}
+
 /* Print styles for PDF quote / invoice */
 @media print {
+  .screen-only {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
   body * {
     visibility: hidden;
   }

@@ -29,6 +29,9 @@ type QuoteStatusActionsProps = {
   onWhatsApp: (markAsSent?: boolean) => void;
   onReminderWhatsApp: () => void;
   onOpenConvert: () => void;
+  onOpenDeposit?: () => void;
+  onOpenDelivery?: () => void;
+  onFocusWork?: () => void;
 };
 
 export function QuoteStatusActions({
@@ -40,15 +43,18 @@ export function QuoteStatusActions({
   onWhatsApp,
   onReminderWhatsApp,
   onOpenConvert,
+  onOpenDeposit,
+  onOpenDelivery,
+  onFocusWork,
 }: QuoteStatusActionsProps) {
   if (status === "rejected") {
     return (
       <div className="flex items-center gap-3 bg-destructive/5 border border-destructive/20 rounded-xl px-4 py-3 text-sm">
         <XCircle className="size-5 text-destructive shrink-0" />
         <div>
-          <div className="font-semibold text-destructive">Devis refusé</div>
+          <div className="font-semibold text-destructive">Devis refuse</div>
           <div className="text-muted-foreground text-xs mt-0.5">
-            Ce devis a été refusé. Vous pouvez le modifier et le renvoyer.
+            Ce devis a ete refuse. Vous pouvez le modifier et le renvoyer.
           </div>
         </div>
         <div className="ml-auto">
@@ -80,11 +86,11 @@ export function QuoteStatusActions({
         )}
         <div>
           <div className={`font-semibold ${isInvPaid ? "text-success" : "text-primary"}`}>
-            {isInvPaid ? "Facture payée ✓" : "Facture créée — paiement en attente"}
+            {isInvPaid ? "Facture payee" : "Facture creee - paiement en attente"}
           </div>
           <div className="text-muted-foreground text-xs mt-0.5">
             {existingInvoice.invoice_number}
-            {!isInvPaid && ` — Reste : ${formatTND(existingInvoice.balance)}`}
+            {!isInvPaid && ` - Reste : ${formatTND(existingInvoice.balance)}`}
           </div>
         </div>
         <div className="ml-auto flex gap-2">
@@ -107,18 +113,34 @@ export function QuoteStatusActions({
 
   if (status === "accepted") {
     return (
-      <div className="flex items-center gap-3 bg-success/5 border border-success/20 rounded-xl px-4 py-3 text-sm">
+      <div className="flex items-center gap-3 bg-success/5 border border-success/20 rounded-xl px-4 py-3 text-sm flex-wrap">
         <CheckCircle2 className="size-5 text-success shrink-0" />
-        <div>
-          <div className="font-semibold text-success">Devis accepté</div>
+        <div className="flex-1 min-w-64">
+          <div className="font-semibold text-success">Devis accepte</div>
           <div className="text-muted-foreground text-xs mt-0.5">
-            Créez la facture pour commencer la phase de paiement.
+            Enregistrez les acomptes recus, suivez l'avancement du travail, creez vos bons de
+            livraison / pose ou facturez selon votre besoin.
           </div>
         </div>
-        <div className="ml-auto">
-          <Button onClick={onOpenConvert} size="sm">
+        <div className="ml-auto flex gap-2 flex-wrap justify-end">
+          {onOpenDeposit && (
+            <Button onClick={onOpenDeposit} size="sm">
+              Enregistrer un acompte
+            </Button>
+          )}
+          {onFocusWork && (
+            <Button onClick={onFocusWork} size="sm" variant="outline">
+              Mettre a jour le travail
+            </Button>
+          )}
+          {onOpenDelivery && (
+            <Button onClick={onOpenDelivery} size="sm" variant="outline">
+              Creer un bon de livraison / pose
+            </Button>
+          )}
+          <Button onClick={onOpenConvert} size="sm" variant="outline">
             <FileCheck className="size-4 mr-2" />
-            Créer la facture
+            Creer la facture
           </Button>
         </div>
       </div>
@@ -130,9 +152,9 @@ export function QuoteStatusActions({
       <div className="flex items-center gap-3 bg-primary/5 border border-primary/20 rounded-xl px-4 py-3 text-sm flex-wrap">
         <Send className="size-5 text-primary shrink-0" />
         <div className="flex-1 min-w-0">
-          <div className="font-semibold text-primary">En attente de réponse</div>
+          <div className="font-semibold text-primary">En attente de reponse</div>
           <div className="text-muted-foreground text-xs mt-0.5">
-            Marquez le résultat dès que le client répond.
+            Marquez le resultat des que le client repond.
           </div>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -150,7 +172,7 @@ export function QuoteStatusActions({
             disabled={updatingStatus}
           >
             <XCircle className="size-4 mr-1" />
-            Refusé
+            Refuse
           </Button>
           <Button
             size="sm"
@@ -159,7 +181,7 @@ export function QuoteStatusActions({
             disabled={updatingStatus}
           >
             <CheckCircle2 className="size-4 mr-1" />
-            Accepté
+            Accepte
           </Button>
         </div>
       </div>
@@ -172,7 +194,7 @@ export function QuoteStatusActions({
       <div className="flex-1 min-w-0">
         <div className="font-semibold">Brouillon</div>
         <div className="text-muted-foreground text-xs mt-0.5">
-          Envoyez ce devis au client pour obtenir sa réponse.
+          Envoyez ce devis au client pour obtenir sa reponse.
         </div>
       </div>
       <div className="flex gap-2 flex-wrap">
@@ -194,7 +216,7 @@ export function QuoteStatusActions({
             </TooltipTrigger>
             {!hasPhone && (
               <TooltipContent>
-                <p>Ajoutez un numéro WhatsApp ou téléphone au client d'abord</p>
+                <p>Ajoutez un numero WhatsApp ou telephone au client d'abord</p>
               </TooltipContent>
             )}
           </Tooltip>
@@ -206,7 +228,7 @@ export function QuoteStatusActions({
           disabled={updatingStatus}
         >
           <Send className="size-4 mr-1" />
-          Marquer comme envoyé
+          Marquer comme envoye
         </Button>
       </div>
     </div>

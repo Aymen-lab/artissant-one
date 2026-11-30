@@ -35,4 +35,5 @@ export type CustomerWorkspace = {
   quotes: QuoteRow[];
   invoices: InvoiceRow[];
   payments: CustomerPayment[];
+  deliveryNotes: any[];
 };

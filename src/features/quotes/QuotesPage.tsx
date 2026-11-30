@@ -1,59 +1,64 @@
-import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/shared/components";
 import { formatTND, formatDate } from "@/shared/lib/format";
-import { Plus, FileText, Search, SlidersHorizontal } from "lucide-react";
-import { fetchQuotes } from "./quotes.api";
+import { cn } from "@/lib/utils";
+import { Archive, Copy, FileText, Hammer, MoreHorizontal, Plus, Search } from "lucide-react";
+import { toast } from "sonner";
+import { duplicateQuote, fetchQuotes } from "./quotes.api";
+import { QUOTE_WORK_STATUS_LABELS, normalizeWorkStatus } from "./quote-workflow";
+import {
+  getPrimaryQuoteListAction,
+  matchesQuoteListFilter,
+  type QuoteListFilter,
+} from "./quote-list-helpers";
 
-const STATUS_META: Record<string, { label: string; cls: string; action: string }> = {
-  draft: {
-    label: "Brouillon",
-    cls: "bg-muted text-muted-foreground",
-    action: "Envoyer au client",
-  },
-  sent: {
-    label: "Envoyé",
-    cls: "bg-primary/10 text-primary",
-    action: "En attente de réponse",
-  },
-  follow_up: {
-    label: "Relance",
-    cls: "bg-warning/15 text-warning",
-    action: "Relancer le client",
-  },
-  accepted: {
-    label: "Accepté",
-    cls: "bg-success/15 text-success",
-    action: "Créer la facture",
-  },
-  rejected: {
-    label: "Refusé",
-    cls: "bg-destructive/15 text-destructive",
-    action: "Clôturé",
-  },
+type QuoteListItem = Awaited<ReturnType<typeof fetchQuotes>>[number];
+
+const STATUS_META: Record<string, { label: string; cls: string }> = {
+  draft: { label: "Brouillon", cls: "border-slate-300 bg-slate-100 text-slate-700" },
+  sent: { label: "Envoyé", cls: "border-primary/20 bg-primary/10 text-primary" },
+  follow_up: { label: "Relance", cls: "border-warning/30 bg-warning/15 text-warning" },
+  accepted: { label: "Accepté", cls: "border-success/30 bg-success/15 text-success" },
+  rejected: { label: "Refusé", cls: "border-destructive/30 bg-destructive/10 text-destructive" },
 };
 
-type SortKey = "newest" | "oldest" | "highest" | "lowest";
+const FILTERS: { value: QuoteListFilter; label: string }[] = [
+  { value: "all", label: "Tous" },
+  { value: "draft", label: "Brouillons" },
+  { value: "sent", label: "Envoyés" },
+  { value: "accepted", label: "Acceptés" },
+  { value: "rejected", label: "Refusés" },
+  { value: "archived", label: "Archivés" },
+];
+
+const QUOTE_GRID =
+  "md:grid-cols-[minmax(240px,1.25fr)_minmax(135px,.62fr)_minmax(128px,.6fr)_minmax(190px,.9fr)_minmax(132px,.68fr)_132px_42px]";
+
+function activeInvoice(quote: QuoteListItem) {
+  return (quote as any).invoices?.find((invoice: any) => !invoice.cancelled_at) ?? null;
+}
 
 export function QuotesPage() {
   const { profile } = useAuth();
   const cid = profile?.company_id;
-
+  const nav = useNavigate();
+  const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState<string>("all");
-  const [sort, setSort] = useState<SortKey>("newest");
+  const [filterStatus, setFilterStatus] = useState<QuoteListFilter>("all");
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
 
   const {
     data: allQuotes = [],
@@ -66,189 +71,293 @@ export function QuotesPage() {
   });
 
   const filtered = useMemo(() => {
-    let list = allQuotes as any[];
+    const needle = search.trim().toLowerCase();
+    return allQuotes.filter((quote) => {
+      const textMatches =
+        !needle ||
+        quote.quote_number?.toLowerCase().includes(needle) ||
+        quote.customers?.name?.toLowerCase().includes(needle) ||
+        quote.project_name?.toLowerCase().includes(needle) ||
+        quote.customers?.phone?.includes(needle);
 
-    // Search
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      list = list.filter(
-        (r) =>
-          r.quote_number?.toLowerCase().includes(q) ||
-          r.customers?.name?.toLowerCase().includes(q) ||
-          r.project_name?.toLowerCase().includes(q) ||
-          r.customers?.phone?.includes(q),
-      );
+      return textMatches && matchesQuoteListFilter(quote, filterStatus);
+    });
+  }, [allQuotes, filterStatus, search]);
+
+  const counts = useMemo(
+    () =>
+      FILTERS.reduce(
+        (acc, item) => ({
+          ...acc,
+          [item.value]: allQuotes.filter((quote) => matchesQuoteListFilter(quote, item.value))
+            .length,
+        }),
+        {} as Record<QuoteListFilter, number>,
+      ),
+    [allQuotes],
+  );
+
+  const openQuote = (quoteId: string, tab: "quote" | "work" | "finance" = "quote") => {
+    nav({
+      to: "/quotes/$id",
+      params: { id: quoteId },
+      search: { tab, from: "quotes" } as never,
+    });
+  };
+
+  const handleDuplicate = async (quote: QuoteListItem) => {
+    if (!cid) return;
+    setDuplicatingId(quote.id);
+    try {
+      const id = await duplicateQuote({
+        originalQuoteId: quote.id,
+        companyId: cid,
+        createdBy: profile?.id,
+      });
+      toast.success("Devis dupliqué");
+      qc.invalidateQueries({ queryKey: ["quotes"] });
+      nav({ to: "/quotes/$id/edit", params: { id } });
+    } catch (error: any) {
+      toast.error(error?.message ?? "Impossible de dupliquer le devis");
+    } finally {
+      setDuplicatingId(null);
     }
-
-    // Status filter
-    if (filterStatus !== "all") {
-      list = list.filter((r) => r.status === filterStatus);
-    }
-
-    // Sort
-    switch (sort) {
-      case "oldest":
-        list = [...list].sort(
-          (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-        );
-        break;
-      case "highest":
-        list = [...list].sort((a, b) => Number(b.total) - Number(a.total));
-        break;
-      case "lowest":
-        list = [...list].sort((a, b) => Number(a.total) - Number(b.total));
-        break;
-      default:
-        // newest — already default from Supabase
-        break;
-    }
-
-    return list;
-  }, [allQuotes, search, filterStatus, sort]);
-
-  const totalAmount = filtered.reduce((s: number, q: any) => s + Number(q.total || 0), 0);
+  };
 
   return (
-    <div className="space-y-5 max-w-6xl">
-      {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 flex-1">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Rechercher devis, client, projet…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+    <div className="mx-auto w-full max-w-[1540px] space-y-4 bg-muted/30 p-3 sm:p-6 lg:p-8">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-black tracking-tight">Devis</h1>
+          <p className="text-sm text-muted-foreground">
+            Préparez, envoyez et suivez les propositions acceptées.
+          </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 text-muted-foreground">
-            <SlidersHorizontal className="size-4" />
-          </div>
-          <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="w-36">
-              <SelectValue placeholder="Statut" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tous les statuts</SelectItem>
-              {Object.entries(STATUS_META).map(([k, v]) => (
-                <SelectItem key={k} value={k}>
-                  {v.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
-            <SelectTrigger className="w-36">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="newest">Plus récent</SelectItem>
-              <SelectItem value="oldest">Plus ancien</SelectItem>
-              <SelectItem value="highest">Montant ↓</SelectItem>
-              <SelectItem value="lowest">Montant ↑</SelectItem>
-            </SelectContent>
-          </Select>
-          <Link to="/quotes/new">
-            <Button size="sm">
-              <Plus className="size-4 mr-1" />
-              Nouveau devis
+        <Link to="/quotes/new">
+          <Button className="h-11 w-full rounded-[11px] px-4 text-xs font-extrabold lg:w-auto">
+            <Plus className="mr-2 size-4" />
+            Nouveau devis
+          </Button>
+        </Link>
+      </div>
+
+      <div className="grid gap-2 lg:grid-cols-[minmax(280px,420px)_1fr]">
+        <div className="relative">
+          <Search className="absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Rechercher un client, un devis ou un projet..."
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="h-11 rounded-[11px] bg-card pl-11 shadow-sm"
+          />
+        </div>
+        <div className="flex gap-1 overflow-x-auto rounded-[11px] bg-muted p-1">
+          {FILTERS.map((item) => (
+            <Button
+              key={item.value}
+              type="button"
+              variant={filterStatus === item.value ? "secondary" : "ghost"}
+              size="sm"
+              onClick={() => setFilterStatus(item.value)}
+              className="h-9 shrink-0 rounded-[8px] px-3 text-xs font-extrabold"
+            >
+              {item.label}
+              {counts[item.value] > 0 && (
+                <span className="ml-2 rounded-full bg-background px-1.5 py-0.5 text-[10px]">
+                  {counts[item.value]}
+                </span>
+              )}
             </Button>
-          </Link>
+          ))}
         </div>
       </div>
 
-      {/* Summary line */}
-      {filtered.length > 0 && (
-        <div className="text-xs text-muted-foreground">
-          {filtered.length} devis{filterStatus !== "all" || search ? " (filtrés)" : ""} — total :{" "}
-          <span className="font-medium">{formatTND(totalAmount)}</span>
+      <section className="space-y-2">
+        <div
+          className={`hidden min-h-11 items-center gap-4 rounded-[12px] border bg-muted/40 px-5 text-[11px] font-extrabold uppercase tracking-[0.07em] text-muted-foreground shadow-sm md:grid ${QUOTE_GRID}`}
+        >
+          <div>Devis / Client</div>
+          <div>Date</div>
+          <div>Montant</div>
+          <div>Suivi</div>
+          <div>Statut</div>
+          <div>Action</div>
+          <div />
         </div>
-      )}
 
-      {/* List */}
-      <Card>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="p-10 text-center text-muted-foreground text-sm">Chargement…</div>
-          ) : error ? (
-            <div className="p-10 text-center text-sm text-destructive">
-              Impossible de charger les devis. Veuillez reessayer.
-            </div>
-          ) : allQuotes.length === 0 ? (
-            /* Empty state */
-            <div className="p-12 text-center space-y-3">
-              <FileText className="size-10 text-muted-foreground/40 mx-auto" />
-              <div className="font-semibold text-muted-foreground">Aucun devis pour le moment</div>
-              <div className="text-sm text-muted-foreground">
-                Commencez par créer un devis pour un client.
-              </div>
+        {isLoading ? (
+          <div className="space-y-2">
+            {[0, 1, 2].map((item) => (
+              <Skeleton key={item} className="h-[98px] rounded-[12px]" />
+            ))}
+          </div>
+        ) : error ? (
+          <EmptyState
+            className="rounded-[15px] border bg-card p-10 text-center text-sm text-destructive shadow-sm"
+            description="Impossible de charger les devis. Veuillez réessayer."
+          />
+        ) : allQuotes.length === 0 ? (
+          <EmptyState
+            className="rounded-[15px] border bg-card p-10 text-center text-sm text-muted-foreground shadow-sm"
+            title="Aucun devis pour le moment"
+            description="Commencez par créer un devis pour un client."
+            action={
               <Link to="/quotes/new">
-                <Button size="sm" className="mt-1">
-                  <Plus className="size-4 mr-1" />
+                <Button size="sm">
+                  <Plus className="mr-1 size-4" />
                   Créer un devis
                 </Button>
               </Link>
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="p-10 text-center text-muted-foreground text-sm">
-              Aucun devis ne correspond à votre recherche.
-            </div>
-          ) : (
-            <div className="divide-y">
-              {filtered.map((q: any) => {
-                const meta = STATUS_META[q.status] ?? {
-                  label: q.status,
-                  cls: "bg-muted text-muted-foreground",
-                  action: "",
-                };
-                return (
-                  <Link
-                    key={q.id}
-                    to="/quotes/$id"
-                    params={{ id: q.id }}
-                    className="flex items-center gap-3 p-4 hover:bg-muted/30 group"
+            }
+          />
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            className="rounded-[15px] border bg-card p-10 text-center text-sm text-muted-foreground shadow-sm"
+            description="Aucun devis ne correspond à votre recherche."
+          />
+        ) : (
+          <div className="space-y-2">
+            {filtered.map((quote) => {
+              const invoice = activeInvoice(quote);
+              const action = getPrimaryQuoteListAction(quote);
+              const status = quote.archived_at ? "archived" : (quote.status ?? "draft");
+              const meta = STATUS_META[quote.status ?? "draft"] ?? STATUS_META.draft;
+              const workStatus = normalizeWorkStatus(quote.work_status);
+
+              return (
+                <article
+                  key={quote.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openQuote(quote.id, "quote")}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      openQuote(quote.id, "quote");
+                    }
+                  }}
+                  className={`grid min-h-[98px] cursor-pointer grid-cols-1 gap-4 rounded-[15px] border bg-card p-[18px] shadow-sm transition-all hover:-translate-y-px hover:bg-muted/20 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 md:items-center md:rounded-[12px] md:px-5 md:py-[15px] ${QUOTE_GRID}`}
+                >
+                  <div className="min-w-0">
+                    <div className="mb-1.5 flex items-center gap-2">
+                      <FileText className="size-4 shrink-0 text-primary" />
+                      <h2 className="truncate text-lg font-black leading-tight">
+                        {quote.project_name || quote.quote_number}
+                      </h2>
+                    </div>
+                    <div className="truncate text-sm font-semibold">
+                      {quote.customers?.name ?? "Client non renseigné"}
+                    </div>
+                    <div className="mt-1 truncate text-xs text-muted-foreground">
+                      {quote.quote_number}
+                    </div>
+                  </div>
+
+                  <div className="text-sm">
+                    <div className="font-semibold">{formatDate(quote.created_at)}</div>
+                    <div className="text-xs text-muted-foreground">Créé</div>
+                  </div>
+
+                  <div className="whitespace-nowrap text-lg font-black">
+                    {formatTND(quote.total)}
+                  </div>
+
+                  <div className="min-w-0 text-sm">
+                    {quote.status === "accepted" ? (
+                      <div className="space-y-1">
+                        <Badge variant="secondary" className="max-w-full truncate">
+                          <Hammer className="mr-1 size-3.5" />
+                          {QUOTE_WORK_STATUS_LABELS[workStatus]}
+                        </Badge>
+                        <div className="truncate text-xs text-muted-foreground">
+                          {invoice ? `Facture ${invoice.invoice_number}` : "Facture non créée"}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Commercial</span>
+                    )}
+                  </div>
+
+                  <Badge
+                    className={cn(
+                      "inline-flex h-7 w-fit self-center rounded-full border px-2.5 text-[11px] font-extrabold",
+                      status === "archived"
+                        ? "border-border bg-muted text-muted-foreground"
+                        : meta.cls,
+                    )}
                   >
-                    <div className="size-10 rounded-md bg-primary/10 text-primary grid place-items-center shrink-0">
-                      <FileText className="size-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium">{q.quote_number}</span>
-                        <Badge className={meta.cls}>{meta.label}</Badge>
-                        {q.quote_type === "amendment" && (
-                          <Badge className="bg-warning/15 text-warning border-warning/30 border text-[10px]">
-                            Avenant
-                          </Badge>
+                    {status === "archived" ? "Archivé" : meta.label}
+                  </Badge>
+
+                  <div
+                    className="flex items-center md:justify-end"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <Button
+                      size="sm"
+                      disabled={duplicatingId === quote.id}
+                      onClick={() => {
+                        if (action.label === "Dupliquer") {
+                          handleDuplicate(quote);
+                          return;
+                        }
+                        if (action.label === "Voir la facture" && invoice) {
+                          nav({ to: "/invoices/$id", params: { id: invoice.id } });
+                          return;
+                        }
+                        openQuote(quote.id, action.tab);
+                      }}
+                      className="h-10 w-full rounded-[10px] text-xs font-extrabold md:w-32"
+                    >
+                      {action.label}
+                    </Button>
+                  </div>
+
+                  <div
+                    className="flex items-center justify-end"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="icon" aria-label="Actions du devis">
+                          <MoreHorizontal className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => openQuote(quote.id, "quote")}>
+                          <FileText className="mr-2 size-4" />
+                          Voir le devis
+                        </DropdownMenuItem>
+                        {quote.status === "accepted" && (
+                          <DropdownMenuItem onClick={() => openQuote(quote.id, "work")}>
+                            <Hammer className="mr-2 size-4" />
+                            Suivre le travail
+                          </DropdownMenuItem>
                         )}
-                        {q.quote_type === "duplicate" && (
-                          <Badge className="bg-muted text-muted-foreground text-[10px]">
-                            Copie
-                          </Badge>
+                        {invoice && (
+                          <DropdownMenuItem onClick={() => openQuote(quote.id, "finance")}>
+                            Voir finance
+                          </DropdownMenuItem>
                         )}
-                        {meta.action && (
-                          <span className="text-[10px] text-muted-foreground hidden sm:inline">
-                            → {meta.action}
-                          </span>
+                        <DropdownMenuItem onClick={() => handleDuplicate(quote)}>
+                          <Copy className="mr-2 size-4" />
+                          Dupliquer
+                        </DropdownMenuItem>
+                        {quote.archived_at && (
+                          <DropdownMenuItem disabled>
+                            <Archive className="mr-2 size-4" />
+                            Archivé
+                          </DropdownMenuItem>
                         )}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {q.customers?.name}
-                        {q.project_name ? ` • ${q.project_name}` : ""}
-                        {" • "}
-                        {formatDate(q.created_at)}
-                      </div>
-                    </div>
-                    <div className="font-semibold text-right shrink-0">{formatTND(q.total)}</div>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

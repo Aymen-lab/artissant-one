@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { sqlNull } from "@/integrations/supabase/rpc-args";
 import type {
   QuoteCustomerOption,
   QuoteFormInitialValues,
@@ -9,21 +10,126 @@ import type {
   QuoteType,
 } from "./quote.types";
 import type { QuoteStatus } from "./quote-status";
+import { ACTIVE_QUOTE_WORK_STATUSES, type QuoteWorkStatus } from "./quote-workflow";
 
 export async function fetchQuotes(companyId: string) {
-  const { data, error } = await supabase
+  const { data: quotes, error } = await supabase
     .from("quotes")
-    .select("*, customers(name, phone)")
+    .select("*")
     .eq("company_id", companyId)
-    .is("archived_at", null)
     .order("created_at", { ascending: false });
 
   if (error) throw error;
-  return data ?? [];
+  const rows = quotes ?? [];
+  if (!rows.length) return [];
+
+  const customerIds = [...new Set(rows.map((quote) => quote.customer_id).filter(Boolean))];
+  const quoteIds = rows.map((quote) => quote.id);
+  const [customersRes, invoicesRes] = await Promise.all([
+    customerIds.length
+      ? supabase.from("customers").select("id, name, phone").in("id", customerIds)
+      : Promise.resolve({ data: [], error: null }),
+    quoteIds.length
+      ? supabase
+          .from("invoices")
+          .select("id, quote_id, invoice_number, status, balance, paid, cancelled_at")
+          .eq("company_id", companyId)
+          .in("quote_id", quoteIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  if (customersRes.error) throw customersRes.error;
+  if (invoicesRes.error) throw invoicesRes.error;
+
+  const customersById = new Map(
+    (customersRes.data ?? []).map((customer) => [customer.id, customer]),
+  );
+  const invoicesByQuoteId = new Map<string, any[]>();
+  for (const invoice of invoicesRes.data ?? []) {
+    if (!invoice.quote_id) continue;
+    const current = invoicesByQuoteId.get(invoice.quote_id) ?? [];
+    current.push(invoice);
+    invoicesByQuoteId.set(invoice.quote_id, current);
+  }
+
+  return rows.map((quote) => ({
+    ...quote,
+    customers: customersById.get(quote.customer_id) ?? null,
+    invoices: invoicesByQuoteId.get(quote.id) ?? [],
+  }));
+}
+
+export async function fetchActiveWorkCount(companyId: string) {
+  const { count, error } = await supabase
+    .from("quotes")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", companyId)
+    .eq("status", "accepted")
+    .is("archived_at", null)
+    .in("work_status", ACTIVE_QUOTE_WORK_STATUSES);
+
+  if (error) throw error;
+  return count ?? 0;
+}
+
+export async function fetchAcceptedQuoteCases(companyId: string) {
+  const { data: quotes, error } = await supabase
+    .from("quotes")
+    .select("*, customers(name, phone)")
+    .eq("company_id", companyId)
+    .eq("status", "accepted")
+    .is("archived_at", null)
+    .order("updated_at", { ascending: false });
+
+  if (error) throw error;
+
+  const cases = await Promise.all(
+    (quotes ?? []).map(async (quote) => {
+      const [linesRes, depositsRes, notesRes, invoiceRes] = await Promise.all([
+        supabase.from("quote_lines").select("id, quantity").eq("quote_id", quote.id),
+        (supabase as any)
+          .from("payments")
+          .select("*")
+          .eq("quote_id", quote.id)
+          .eq("payment_type", "deposit")
+          .order("paid_at", { ascending: false }),
+        (supabase as any)
+          .from("delivery_notes")
+          .select("*, delivery_note_lines(*)")
+          .eq("quote_id", quote.id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("invoices")
+          .select("id, invoice_number, status, balance, paid, cancelled_at")
+          .eq("quote_id", quote.id)
+          .is("cancelled_at", null)
+          .maybeSingle(),
+      ]);
+
+      if (linesRes.error) throw linesRes.error;
+      if (depositsRes.error) throw depositsRes.error;
+      if (notesRes.error) throw notesRes.error;
+      if (invoiceRes.error) throw invoiceRes.error;
+
+      return {
+        quote: {
+          ...quote,
+          work_status: quote.work_status as QuoteWorkStatus | string,
+        },
+        lines: linesRes.data ?? [],
+        deposits: depositsRes.data ?? [],
+        deliveryNotes: notesRes.data ?? [],
+        invoice: invoiceRes.data,
+      };
+    }),
+  );
+
+  return cases;
 }
 
 function linesForRpc(lines: QuoteLineDraft[]) {
   return lines.map((line) => ({
+    product_id: line.product_id ?? null,
     category: line.category,
     product_type: line.product_type,
     description: line.description,
@@ -73,6 +179,19 @@ export async function fetchQuoteDetail(quoteId: string, companyId: string) {
   };
 }
 
+export async function fetchQuoteStatusEvents(quoteId: string) {
+  const { data, error } = await supabase
+    .from("document_events")
+    .select("event_type, created_at, metadata")
+    .eq("document_type", "quote")
+    .eq("document_id", quoteId)
+    .in("event_type", ["quote_sent", "quote_accepted", "quote_rejected", "status_changed"])
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+  return data ?? [];
+}
+
 export async function createQuoteWithLines({
   companyId,
   customerId,
@@ -114,9 +233,9 @@ export async function createQuoteWithLines({
     p_transport: transport,
     p_installation: installation,
     p_tax_rate: taxRate,
-    p_created_by: createdBy ?? null,
+    p_created_by: sqlNull(createdBy),
     p_quote_type: quoteType,
-    p_parent_quote_id: parentQuoteId,
+    p_parent_quote_id: sqlNull(parentQuoteId),
     p_lines: linesForRpc(lines),
   });
 
@@ -155,6 +274,7 @@ export async function getQuoteWithLines(id: string): Promise<QuoteFormInitialVal
     archivedAt: quote.archived_at ?? null,
     hasInvoice: !!invoiceResult.data,
     lines: (lines ?? []).map((line) => ({
+      product_id: line.product_id ?? null,
       category: line.category ?? "Cuisine",
       product_type: line.product_type,
       description: line.description ?? "",
@@ -170,6 +290,17 @@ export async function getQuoteWithLines(id: string): Promise<QuoteFormInitialVal
 export async function archiveQuote(id: string, reason?: string) {
   const { data, error } = await supabase.rpc("archive_quote", {
     p_quote_id: id,
+    p_reason: reason?.trim() || undefined,
+  });
+
+  if (error) throw error;
+  return data;
+}
+
+export async function setQuoteStatus(id: string, status: QuoteStatus, reason?: string) {
+  const { data, error } = await supabase.rpc("set_quote_status", {
+    p_quote_id: id,
+    p_status: status,
     p_reason: reason?.trim() || null,
   });
 
@@ -177,10 +308,19 @@ export async function archiveQuote(id: string, reason?: string) {
   return data;
 }
 
-export async function setQuoteStatus(id: string, status: QuoteStatus) {
-  const { data, error } = await supabase.rpc("set_quote_status", {
-    p_quote_id: id,
-    p_status: status,
+export async function setQuoteWorkStatus({
+  quoteId,
+  workStatus,
+  plannedInstallationDate,
+}: {
+  quoteId: string;
+  workStatus: string;
+  plannedInstallationDate: string | null;
+}) {
+  const { data, error } = await supabase.rpc("set_quote_work_status", {
+    p_quote_id: quoteId,
+    p_work_status: workStatus,
+    p_planned_installation_date: plannedInstallationDate ?? undefined,
   });
 
   if (error) throw error;
@@ -252,14 +392,14 @@ export async function createAmendmentQuote({
   const { data: newQuote, error } = await supabase.rpc("create_quote_with_lines", {
     p_company_id: companyId,
     p_customer_id: orig.customer_id,
-    p_project_name: orig.project_name,
+    p_project_name: sqlNull(orig.project_name),
     p_notes: amendmentNotes,
-    p_conditions: orig.conditions,
+    p_conditions: sqlNull(orig.conditions),
     p_discount: 0,
     p_transport: 0,
     p_installation: 0,
     p_tax_rate: orig.tax_rate,
-    p_created_by: createdBy ?? null,
+    p_created_by: sqlNull(createdBy),
     p_quote_type: "amendment" as QuoteType,
     p_parent_quote_id: originalQuoteId,
     p_lines: [
@@ -304,16 +444,16 @@ export async function duplicateQuote({
   const { data: newQuote, error } = await supabase.rpc("create_quote_with_lines", {
     p_company_id: companyId,
     p_customer_id: orig.customer_id,
-    p_project_name: orig.project_name,
-    p_notes: orig.notes,
-    p_conditions: orig.conditions,
+    p_project_name: sqlNull(orig.project_name),
+    p_notes: sqlNull(orig.notes),
+    p_conditions: sqlNull(orig.conditions),
     p_discount: orig.discount,
     p_transport: orig.transport,
     p_installation: orig.installation,
     p_tax_rate: orig.tax_rate,
-    p_created_by: createdBy ?? null,
+    p_created_by: sqlNull(createdBy),
     p_quote_type: "duplicate" as QuoteType,
-    p_parent_quote_id: null,
+    p_parent_quote_id: sqlNull<string>(null),
     p_lines: (origLines ?? []).map(
       ({ id: _id, quote_id: _quoteId, total: _total, position: _position, ...line }) => line,
     ),

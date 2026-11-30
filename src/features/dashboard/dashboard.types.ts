@@ -30,8 +30,23 @@ export type QuoteActionItem = {
   customers: { name: string | null } | null;
 };
 
+export type DeliveryInvoiceActionItem = {
+  id: string;
+  invoice_number: string;
+  customers: { name: string | null } | null;
+};
+
+export type DeliveryNoteActionItem = {
+  id: string;
+  delivery_number: string;
+  customers: { name: string | null } | null;
+};
+
 export type DashboardActions = {
   overdueInvoices: OverdueInvoiceItem[];
   acceptedQuotes: QuoteActionItem[];
   pendingQuotes: QuoteActionItem[];
+  undeliveredInvoices: DeliveryInvoiceActionItem[];
+  partiallyDeliveredInvoices: DeliveryInvoiceActionItem[];
+  draftDeliveryNotes: DeliveryNoteActionItem[];
 };

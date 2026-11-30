@@ -12,15 +12,19 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppWorkRouteImport } from './routes/_app/work'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppProductsRouteImport } from './routes/_app/products'
 import { Route as AppFollowUpsRouteImport } from './routes/_app/follow-ups'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppQuotesIndexRouteImport } from './routes/_app/quotes/index'
 import { Route as AppInvoicesIndexRouteImport } from './routes/_app/invoices/index'
+import { Route as AppDeliveryNotesIndexRouteImport } from './routes/_app/delivery-notes/index'
 import { Route as AppCustomersIndexRouteImport } from './routes/_app/customers/index'
 import { Route as AppQuotesNewRouteImport } from './routes/_app/quotes/new'
 import { Route as AppQuotesIdRouteImport } from './routes/_app/quotes/$id'
 import { Route as AppInvoicesIdRouteImport } from './routes/_app/invoices/$id'
+import { Route as AppDeliveryNotesIdRouteImport } from './routes/_app/delivery-notes/$id'
 import { Route as AppCustomersIdRouteImport } from './routes/_app/customers/$id'
 import { Route as AppQuotesIdIndexRouteImport } from './routes/_app/quotes/$id.index'
 import { Route as AppQuotesIdEditRouteImport } from './routes/_app/quotes/$id.edit'
@@ -39,9 +43,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppWorkRoute = AppWorkRouteImport.update({
+  id: '/work',
+  path: '/work',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProductsRoute = AppProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
   getParentRoute: () => AppRoute,
 } as any)
 const AppFollowUpsRoute = AppFollowUpsRouteImport.update({
@@ -64,6 +78,11 @@ const AppInvoicesIndexRoute = AppInvoicesIndexRouteImport.update({
   path: '/invoices/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDeliveryNotesIndexRoute = AppDeliveryNotesIndexRouteImport.update({
+  id: '/delivery-notes/',
+  path: '/delivery-notes/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppCustomersIndexRoute = AppCustomersIndexRouteImport.update({
   id: '/customers/',
   path: '/customers/',
@@ -82,6 +101,11 @@ const AppQuotesIdRoute = AppQuotesIdRouteImport.update({
 const AppInvoicesIdRoute = AppInvoicesIdRouteImport.update({
   id: '/invoices/$id',
   path: '/invoices/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDeliveryNotesIdRoute = AppDeliveryNotesIdRouteImport.update({
+  id: '/delivery-notes/$id',
+  path: '/delivery-notes/$id',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCustomersIdRoute = AppCustomersIdRouteImport.update({
@@ -105,12 +129,16 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/dashboard': typeof AppDashboardRoute
   '/follow-ups': typeof AppFollowUpsRoute
+  '/products': typeof AppProductsRoute
   '/settings': typeof AppSettingsRoute
+  '/work': typeof AppWorkRoute
   '/customers/$id': typeof AppCustomersIdRoute
+  '/delivery-notes/$id': typeof AppDeliveryNotesIdRoute
   '/invoices/$id': typeof AppInvoicesIdRoute
   '/quotes/$id': typeof AppQuotesIdRouteWithChildren
   '/quotes/new': typeof AppQuotesNewRoute
   '/customers/': typeof AppCustomersIndexRoute
+  '/delivery-notes/': typeof AppDeliveryNotesIndexRoute
   '/invoices/': typeof AppInvoicesIndexRoute
   '/quotes/': typeof AppQuotesIndexRoute
   '/quotes/$id/edit': typeof AppQuotesIdEditRoute
@@ -121,11 +149,15 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/dashboard': typeof AppDashboardRoute
   '/follow-ups': typeof AppFollowUpsRoute
+  '/products': typeof AppProductsRoute
   '/settings': typeof AppSettingsRoute
+  '/work': typeof AppWorkRoute
   '/customers/$id': typeof AppCustomersIdRoute
+  '/delivery-notes/$id': typeof AppDeliveryNotesIdRoute
   '/invoices/$id': typeof AppInvoicesIdRoute
   '/quotes/new': typeof AppQuotesNewRoute
   '/customers': typeof AppCustomersIndexRoute
+  '/delivery-notes': typeof AppDeliveryNotesIndexRoute
   '/invoices': typeof AppInvoicesIndexRoute
   '/quotes': typeof AppQuotesIndexRoute
   '/quotes/$id/edit': typeof AppQuotesIdEditRoute
@@ -138,12 +170,16 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/follow-ups': typeof AppFollowUpsRoute
+  '/_app/products': typeof AppProductsRoute
   '/_app/settings': typeof AppSettingsRoute
+  '/_app/work': typeof AppWorkRoute
   '/_app/customers/$id': typeof AppCustomersIdRoute
+  '/_app/delivery-notes/$id': typeof AppDeliveryNotesIdRoute
   '/_app/invoices/$id': typeof AppInvoicesIdRoute
   '/_app/quotes/$id': typeof AppQuotesIdRouteWithChildren
   '/_app/quotes/new': typeof AppQuotesNewRoute
   '/_app/customers/': typeof AppCustomersIndexRoute
+  '/_app/delivery-notes/': typeof AppDeliveryNotesIndexRoute
   '/_app/invoices/': typeof AppInvoicesIndexRoute
   '/_app/quotes/': typeof AppQuotesIndexRoute
   '/_app/quotes/$id/edit': typeof AppQuotesIdEditRoute
@@ -156,12 +192,16 @@ export interface FileRouteTypes {
     | '/login'
     | '/dashboard'
     | '/follow-ups'
+    | '/products'
     | '/settings'
+    | '/work'
     | '/customers/$id'
+    | '/delivery-notes/$id'
     | '/invoices/$id'
     | '/quotes/$id'
     | '/quotes/new'
     | '/customers/'
+    | '/delivery-notes/'
     | '/invoices/'
     | '/quotes/'
     | '/quotes/$id/edit'
@@ -172,11 +212,15 @@ export interface FileRouteTypes {
     | '/login'
     | '/dashboard'
     | '/follow-ups'
+    | '/products'
     | '/settings'
+    | '/work'
     | '/customers/$id'
+    | '/delivery-notes/$id'
     | '/invoices/$id'
     | '/quotes/new'
     | '/customers'
+    | '/delivery-notes'
     | '/invoices'
     | '/quotes'
     | '/quotes/$id/edit'
@@ -188,12 +232,16 @@ export interface FileRouteTypes {
     | '/login'
     | '/_app/dashboard'
     | '/_app/follow-ups'
+    | '/_app/products'
     | '/_app/settings'
+    | '/_app/work'
     | '/_app/customers/$id'
+    | '/_app/delivery-notes/$id'
     | '/_app/invoices/$id'
     | '/_app/quotes/$id'
     | '/_app/quotes/new'
     | '/_app/customers/'
+    | '/_app/delivery-notes/'
     | '/_app/invoices/'
     | '/_app/quotes/'
     | '/_app/quotes/$id/edit'
@@ -229,11 +277,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/work': {
+      id: '/_app/work'
+      path: '/work'
+      fullPath: '/work'
+      preLoaderRoute: typeof AppWorkRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/products': {
+      id: '/_app/products'
+      path: '/products'
+      fullPath: '/products'
+      preLoaderRoute: typeof AppProductsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/follow-ups': {
@@ -264,6 +326,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInvoicesIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/delivery-notes/': {
+      id: '/_app/delivery-notes/'
+      path: '/delivery-notes'
+      fullPath: '/delivery-notes/'
+      preLoaderRoute: typeof AppDeliveryNotesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/customers/': {
       id: '/_app/customers/'
       path: '/customers'
@@ -290,6 +359,13 @@ declare module '@tanstack/react-router' {
       path: '/invoices/$id'
       fullPath: '/invoices/$id'
       preLoaderRoute: typeof AppInvoicesIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/delivery-notes/$id': {
+      id: '/_app/delivery-notes/$id'
+      path: '/delivery-notes/$id'
+      fullPath: '/delivery-notes/$id'
+      preLoaderRoute: typeof AppDeliveryNotesIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/customers/$id': {
@@ -333,12 +409,16 @@ const AppQuotesIdRouteWithChildren = AppQuotesIdRoute._addFileChildren(
 interface AppRouteChildren {
   AppDashboardRoute: typeof AppDashboardRoute
   AppFollowUpsRoute: typeof AppFollowUpsRoute
+  AppProductsRoute: typeof AppProductsRoute
   AppSettingsRoute: typeof AppSettingsRoute
+  AppWorkRoute: typeof AppWorkRoute
   AppCustomersIdRoute: typeof AppCustomersIdRoute
+  AppDeliveryNotesIdRoute: typeof AppDeliveryNotesIdRoute
   AppInvoicesIdRoute: typeof AppInvoicesIdRoute
   AppQuotesIdRoute: typeof AppQuotesIdRouteWithChildren
   AppQuotesNewRoute: typeof AppQuotesNewRoute
   AppCustomersIndexRoute: typeof AppCustomersIndexRoute
+  AppDeliveryNotesIndexRoute: typeof AppDeliveryNotesIndexRoute
   AppInvoicesIndexRoute: typeof AppInvoicesIndexRoute
   AppQuotesIndexRoute: typeof AppQuotesIndexRoute
 }
@@ -346,12 +426,16 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppDashboardRoute: AppDashboardRoute,
   AppFollowUpsRoute: AppFollowUpsRoute,
+  AppProductsRoute: AppProductsRoute,
   AppSettingsRoute: AppSettingsRoute,
+  AppWorkRoute: AppWorkRoute,
   AppCustomersIdRoute: AppCustomersIdRoute,
+  AppDeliveryNotesIdRoute: AppDeliveryNotesIdRoute,
   AppInvoicesIdRoute: AppInvoicesIdRoute,
   AppQuotesIdRoute: AppQuotesIdRouteWithChildren,
   AppQuotesNewRoute: AppQuotesNewRoute,
   AppCustomersIndexRoute: AppCustomersIndexRoute,
+  AppDeliveryNotesIndexRoute: AppDeliveryNotesIndexRoute,
   AppInvoicesIndexRoute: AppInvoicesIndexRoute,
   AppQuotesIndexRoute: AppQuotesIndexRoute,
 }

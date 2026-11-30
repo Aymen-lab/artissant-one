@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchInvoiceDetail, fetchInvoices } from "./invoices.api";
+import { fetchInvoiceDetail, fetchInvoiceKpis, fetchInvoices } from "./invoices.api";
 
 /** Invoices list for a company. Preserves the ["invoices", cid] query key. */
 export function useInvoices(companyId: string | null | undefined) {
@@ -16,5 +16,13 @@ export function useInvoiceDetail(invoiceId: string, companyId: string | null | u
     queryKey: ["invoice", invoiceId],
     enabled: !!companyId,
     queryFn: () => fetchInvoiceDetail(invoiceId, companyId!),
+  });
+}
+
+export function useInvoiceKpis(companyId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["invoice-kpis", companyId],
+    enabled: !!companyId,
+    queryFn: () => fetchInvoiceKpis(companyId!),
   });
 }

@@ -1,6 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import type {
   DashboardActions,
+  DeliveryInvoiceActionItem,
+  DeliveryNoteActionItem,
   DashboardStats,
   OverdueInvoiceItem,
   QuoteActionItem,
@@ -33,11 +35,10 @@ export async function fetchDashboardStats(companyId: string): Promise<DashboardS
       .select("id,status,total,balance,due_date")
       .eq("company_id", companyId)
       .is("cancelled_at", null),
-    supabase
+    (supabase as any)
       .from("payments")
-      .select("amount, paid_at, invoice_id, invoices!inner(company_id)")
-      .eq("invoices.company_id", companyId)
-      .is("invoices.cancelled_at", null)
+      .select("amount, paid_at, company_id")
+      .eq("company_id", companyId)
       .is("voided_at", null)
       .gte("paid_at", toLocalDate(start)),
   ]);
@@ -62,7 +63,7 @@ export async function fetchDashboardStats(companyId: string): Promise<DashboardS
     (i: any) => i.due_date && new Date(i.due_date) < today && i.status !== "paid",
   );
   const overdueAmt = overdueInv.reduce((s, i) => s + Number(i.balance || 0), 0);
-  const cash = payments.reduce((s, p: any) => s + Number(p.amount), 0);
+  const cash = payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
 
   return {
     activeCustomers: customersRes.count ?? 0,
@@ -88,42 +89,86 @@ export async function fetchDashboardActions(companyId: string): Promise<Dashboar
   today.setHours(0, 0, 0, 0);
   const todayDate = toLocalDate(today);
 
-  const [overdueRes, acceptedRes, pendingRes] = await Promise.all([
-    supabase
-      .from("invoices")
-      .select("id,invoice_number,balance,due_date,customers(name,phone,whatsapp)")
-      .eq("company_id", companyId)
-      .is("cancelled_at", null)
-      .neq("status", "paid")
-      .lt("due_date", todayDate)
-      .order("due_date")
-      .limit(5),
-    supabase
-      .from("quotes")
-      .select("id,quote_number,total,project_name,customers(name)")
-      .eq("company_id", companyId)
-      .is("archived_at", null)
-      .eq("status", "accepted")
-      .order("created_at", { ascending: false })
-      .limit(5),
-    supabase
-      .from("quotes")
-      .select("id,quote_number,total,project_name,customers(name)")
-      .eq("company_id", companyId)
-      .is("archived_at", null)
-      .in("status", ["sent", "follow_up"])
-      .order("created_at", { ascending: false })
-      .limit(5),
-  ]);
+  const [overdueRes, acceptedRes, pendingRes, deliveryInvoicesRes, draftDeliveryNotesRes] =
+    await Promise.all([
+      supabase
+        .from("invoices")
+        .select("id,invoice_number,balance,due_date,customers(name,phone,whatsapp)")
+        .eq("company_id", companyId)
+        .is("cancelled_at", null)
+        .neq("status", "paid")
+        .lt("due_date", todayDate)
+        .order("due_date")
+        .limit(5),
+      supabase
+        .from("quotes")
+        .select("id,quote_number,total,project_name,customers(name)")
+        .eq("company_id", companyId)
+        .is("archived_at", null)
+        .eq("status", "accepted")
+        .order("created_at", { ascending: false })
+        .limit(5),
+      supabase
+        .from("quotes")
+        .select("id,quote_number,total,project_name,customers(name)")
+        .eq("company_id", companyId)
+        .is("archived_at", null)
+        .in("status", ["sent", "follow_up"])
+        .order("created_at", { ascending: false })
+        .limit(5),
+      (supabase as any)
+        .from("invoices")
+        .select(
+          "id, invoice_number, customers(name), quotes(quote_lines(id, quantity)), delivery_notes(status, delivery_note_lines(source_quote_line_id, quantity))",
+        )
+        .eq("company_id", companyId)
+        .is("cancelled_at", null)
+        .limit(25),
+      (supabase as any)
+        .from("delivery_notes")
+        .select("id, delivery_number, customers(name)")
+        .eq("company_id", companyId)
+        .eq("status", "draft")
+        .order("created_at", { ascending: false })
+        .limit(5),
+    ]);
 
   if (overdueRes.error) throw overdueRes.error;
   if (acceptedRes.error) throw acceptedRes.error;
   if (pendingRes.error) throw pendingRes.error;
+  if (deliveryInvoicesRes.error) throw deliveryInvoicesRes.error;
+  if (draftDeliveryNotesRes.error) throw draftDeliveryNotesRes.error;
+
+  const undeliveredInvoices: DeliveryInvoiceActionItem[] = [];
+  const partiallyDeliveredInvoices: DeliveryInvoiceActionItem[] = [];
+  for (const invoice of deliveryInvoicesRes.data ?? []) {
+    const quoteLines = invoice.quotes?.quote_lines ?? [];
+    const ordered = quoteLines.reduce(
+      (sum: number, line: any) => sum + Number(line.quantity || 0),
+      0,
+    );
+    const delivered = (invoice.delivery_notes ?? [])
+      .filter((note: any) => note.status !== "cancelled")
+      .flatMap((note: any) => note.delivery_note_lines ?? [])
+      .reduce((sum: number, line: any) => sum + Number(line.quantity || 0), 0);
+
+    if (ordered <= 0) continue;
+    const item = {
+      id: invoice.id,
+      invoice_number: invoice.invoice_number,
+      customers: invoice.customers,
+    };
+    if (delivered <= 0) undeliveredInvoices.push(item);
+    else if (delivered < ordered) partiallyDeliveredInvoices.push(item);
+  }
 
   return {
     overdueInvoices: (overdueRes.data ?? []) as OverdueInvoiceItem[],
     acceptedQuotes: (acceptedRes.data ?? []) as QuoteActionItem[],
     pendingQuotes: (pendingRes.data ?? []) as QuoteActionItem[],
+    undeliveredInvoices: undeliveredInvoices.slice(0, 5),
+    partiallyDeliveredInvoices: partiallyDeliveredInvoices.slice(0, 5),
+    draftDeliveryNotes: (draftDeliveryNotesRes.data ?? []) as DeliveryNoteActionItem[],
   };
 }
 

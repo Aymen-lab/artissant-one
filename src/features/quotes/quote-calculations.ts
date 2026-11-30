@@ -8,6 +8,7 @@ export type QuoteLineFormulaPart = {
 };
 
 export const emptyQuoteLine = (): QuoteLineDraft => ({
+  product_id: null,
   category: "Cuisine",
   product_type: "fenetres",
   description: "",
