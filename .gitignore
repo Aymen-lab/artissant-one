@@ -21,6 +21,11 @@ dist-ssr
 supabase/.temp
 *.local
 
+# Playwright (sessions contain test-project auth tokens)
+e2e/.auth/
+e2e/.results/
+e2e/.report/
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars

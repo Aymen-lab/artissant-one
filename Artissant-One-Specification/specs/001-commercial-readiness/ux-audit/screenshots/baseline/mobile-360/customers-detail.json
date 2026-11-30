@@ -1,0 +1,24 @@
+{
+  "route": "/customers/748a9da1-33a7-4af8-b3df-8e2a35b544a3",
+  "viewport": {
+    "width": 360,
+    "height": 780
+  },
+  "overflow": {
+    "scrollWidth": 360,
+    "clientWidth": 360,
+    "overflows": false
+  },
+  "axe": [
+    {
+      "id": "button-name",
+      "impact": "critical",
+      "nodes": 2
+    },
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "nodes": 8
+    }
+  ]
+}

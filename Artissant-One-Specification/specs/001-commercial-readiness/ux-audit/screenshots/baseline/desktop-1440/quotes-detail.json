@@ -1,0 +1,24 @@
+{
+  "route": "/quotes/c6780502-c2fc-4080-9b8e-b79fff2684e1",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "overflow": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "overflows": false
+  },
+  "axe": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "nodes": 7
+    },
+    {
+      "id": "nested-interactive",
+      "impact": "serious",
+      "nodes": 9
+    }
+  ]
+}

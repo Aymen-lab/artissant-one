@@ -5,13 +5,21 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "dev:qa": "vite dev --mode qa",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "db:test:link": "node scripts/supabase-test.mjs link",
+    "db:test:status": "node scripts/supabase-test.mjs status",
+    "db:test:push": "node scripts/supabase-test.mjs push",
+    "db:test:seed": "node scripts/supabase-test.mjs seed",
+    "db:test:types": "node scripts/supabase-test.mjs types",
+    "e2e": "playwright test",
+    "e2e:baseline": "playwright test e2e/baseline.spec.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -70,8 +78,10 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.32.0",
     "@lovable.dev/vite-tanstack-config": "^2.1.1",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^22.16.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

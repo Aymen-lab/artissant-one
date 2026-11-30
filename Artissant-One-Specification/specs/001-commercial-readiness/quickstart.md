@@ -4,20 +4,21 @@ Use this guide at every phase exit. Run commands from the application root (`art
 
 ## 1. Prerequisites
 - Node and npm (the repository uses `package-lock.json`; `bun.lock` also exists, but npm is used for CI parity).
-- Supabase CLI logged in, and the hosted test project `artissant-one-test` (D12, research R-01 amendment). No Docker is needed. Run `npm run dev:test` so the frontend uses `.env.test.local`. **Every write or test command first checks that the target ref is the test ref. Never run tests or migrations against production `srvsmcmgcbbigvfnsdjd`.**
+- Supabase CLI logged in, and the hosted test project `artissant-one-test` (D12, research R-01 amendment). No Docker is needed. Run `npm run dev:qa` so the frontend uses `.env.qa.local`. The mode is `qa`, not `test`, because Vitest always runs in mode `test`. Setup, commands and safeguards: [test-environment.md](test-environment.md). **Every write or test command first checks that the target ref is the test ref. Never run tests or migrations against production `srvsmcmgcbbigvfnsdjd`.**
 
 ## 2. Standard gate (every phase)
 ```powershell
+$S = 'cortex secret run --map artissant_test_db_password=SUPABASE_TEST_DB_PASSWORD --'
 npm run typecheck
 npm run lint
 npm test                      # Vitest: pure domain + golden calculation fixtures
-node scripts/test-db-reset.mjs   # test project only: re-applies migrations + supabase/seed.sql (ref-guarded)
-node scripts/pgtap.mjs          # pgTAP on the test project: authorization, tenant isolation, RPC preconditions, concurrency
+cmd /c "$S node scripts/supabase-test.mjs push"   # test project only: applies new migrations (ref-guarded)
+node scripts/pgtap.mjs          # TO BUILD (R-01): pgTAP on the test project: authorization, tenant isolation, RPC preconditions, concurrency
 npm run build
 ```
 All six must pass. Regenerate types after any migration:
 ```powershell
-supabase gen types typescript --local > src/integrations/supabase/types.ts
+node scripts/supabase-test.mjs types   # from the test project via the API; writes src/integrations/supabase/types.ts
 ```
 
 ### Experience gate (every phase from 1B, Constitution IX)
@@ -29,7 +30,9 @@ npm run ux:detect                                               # impeccable det
 Each phase passes only when its journey specs meet the budgets in plan.md "Experience exit gates". Screenshots from each run are archived beside the audit baseline (`ux-audit/screenshots/<phase>/`) for before/after review.
 
 ## 3. Test fixtures
-`supabase/tests/fixtures/` seeds:
+Browser and demo data: `supabase/seed.sql` (applied to the test project). It creates Menuiserie Atlas Alu and Alu Carthage Fermetures, each with `owner.`, `admin.` and `sales.<company>@demo.artissant.test` users, plus customers, products and quotes across the lifecycle (see test-environment.md §4).
+
+pgTAP fixtures, still to be built (T004): `supabase/tests/fixtures/` seeds:
 - Companies **A** and **B**, each with users `owner@`, `admin@` and `sales@`.
 - Customers of both types.
 - Quotes in every lifecycle state.

@@ -1,0 +1,19 @@
+{
+  "route": "/dashboard",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "overflow": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "overflows": false
+  },
+  "axe": [
+    {
+      "id": "button-name",
+      "impact": "critical",
+      "nodes": 2
+    }
+  ]
+}

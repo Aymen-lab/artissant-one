@@ -1,0 +1,13 @@
+{
+  "route": "/delivery-notes/9c558617-dde7-4188-ae26-a5f75e138fe1",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "overflow": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "overflows": false
+  },
+  "axe": []
+}

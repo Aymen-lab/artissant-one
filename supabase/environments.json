@@ -1,0 +1,9 @@
+{
+  "$comment": "Single source of truth for Supabase targets. Tooling refuses to write to `production`. Writes (migrations, seeds, browser tests) are allowed only against `test`.",
+  "production": {
+    "projectRef": "srvsmcmgcbbigvfnsdjd"
+  },
+  "test": {
+    "projectRef": "wpdqbbpecwxbhrswdyxw"
+  }
+}

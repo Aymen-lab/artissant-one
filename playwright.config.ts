@@ -1,0 +1,59 @@
+import { defineConfig, devices } from "@playwright/test";
+import { loadEnv } from "vite";
+import { assertTestTarget } from "./scripts/supabase-env-guard.mjs";
+
+// Browser tests run only against the isolated Supabase test project (.env.qa.local).
+const env = loadEnv("qa", process.cwd(), "");
+assertTestTarget(
+  {
+    VITE_SUPABASE_URL: env.VITE_SUPABASE_URL,
+    VITE_SUPABASE_PROJECT_ID: env.VITE_SUPABASE_PROJECT_ID,
+    SUPABASE_URL: env.SUPABASE_URL,
+  },
+  { context: "playwright" },
+);
+
+const port = 5174;
+const chromium = devices["Desktop Chrome"];
+const mobile = { ...chromium, isMobile: true, hasTouch: true, deviceScaleFactor: 3 };
+
+export default defineConfig({
+  testDir: "e2e",
+  outputDir: "e2e/.results",
+  fullyParallel: true,
+  // The Vite dev server compiles routes on demand; more workers mostly add contention.
+  workers: process.env.CI ? 2 : 4,
+  retries: process.env.CI ? 1 : 0,
+  reporter: [["list"], ["html", { outputFolder: "e2e/.report", open: "never" }]],
+  use: {
+    baseURL: `http://localhost:${port}`,
+    locale: "fr-FR",
+    timezoneId: "Africa/Tunis",
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
+  projects: [
+    { name: "setup", testMatch: /auth\.setup\.ts/ },
+    {
+      name: "desktop-1440",
+      use: { ...chromium, viewport: { width: 1440, height: 900 } },
+      dependencies: ["setup"],
+    },
+    {
+      name: "mobile-390",
+      use: { ...mobile, viewport: { width: 390, height: 844 } },
+      dependencies: ["setup"],
+    },
+    {
+      name: "mobile-360",
+      use: { ...mobile, viewport: { width: 360, height: 780 } },
+      dependencies: ["setup"],
+    },
+  ],
+  webServer: {
+    command: `npx vite dev --mode qa --port ${port} --strictPort`,
+    url: `http://localhost:${port}/login`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
+});

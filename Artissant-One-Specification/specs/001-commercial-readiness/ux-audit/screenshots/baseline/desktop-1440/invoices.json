@@ -1,0 +1,29 @@
+{
+  "route": "/invoices",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "overflow": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "overflows": false
+  },
+  "axe": [
+    {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 3
+    },
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "nodes": 11
+    },
+    {
+      "id": "nested-interactive",
+      "impact": "serious",
+      "nodes": 3
+    }
+  ]
+}

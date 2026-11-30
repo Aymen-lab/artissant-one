@@ -1,0 +1,34 @@
+{
+  "route": "/work",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "overflow": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "overflows": false
+  },
+  "axe": [
+    {
+      "id": "aria-progressbar-name",
+      "impact": "serious",
+      "nodes": 10
+    },
+    {
+      "id": "button-name",
+      "impact": "critical",
+      "nodes": 2
+    },
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "nodes": 9
+    },
+    {
+      "id": "nested-interactive",
+      "impact": "serious",
+      "nodes": 5
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "route": "/quotes/new",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "overflow": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "overflows": false
+  },
+  "axe": [
+    {
+      "id": "button-name",
+      "impact": "critical",
+      "nodes": 4
+    },
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "nodes": 2
+    },
+    {
+      "id": "label",
+      "impact": "critical",
+      "nodes": 7
+    }
+  ]
+}
