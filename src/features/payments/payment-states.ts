@@ -14,6 +14,31 @@ export type PaymentLike = {
 
 const PENDING_METHODS: readonly PaymentMethod[] = ["cheque", "traite"];
 
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash: "Espèces",
+  cheque: "Chèque",
+  transfer: "Virement",
+  traite: "Traite",
+  card: "Carte",
+  other: "Autre",
+};
+
+export const PAYMENT_STATE_LABELS: Record<PaymentState, string> = {
+  pending: "En attente",
+  collected: "Encaissé",
+  rejected: "Rejeté",
+  voided: "Annulé",
+  reversed: "Corrigé",
+};
+
+export function methodLabel(method: string | null | undefined) {
+  return PAYMENT_METHOD_LABELS[normalizeMethod(method)];
+}
+
+export function isPendingMethod(method: string | null | undefined) {
+  return PENDING_METHODS.includes(normalizeMethod(method));
+}
+
 /** Maps the current free-text methods (and the planned codes) to the launch method set (FR-036). */
 export function normalizeMethod(method: string | null | undefined): PaymentMethod {
   const text = (method ?? "")

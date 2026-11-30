@@ -18,7 +18,7 @@ export type CompanyProfileUpdate = {
   email?: string;
   tax_id?: string;
   currency?: string;
-  default_tax: number;
+  default_tax?: number;
   payment_terms?: string;
 };
 

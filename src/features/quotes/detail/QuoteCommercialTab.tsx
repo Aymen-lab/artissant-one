@@ -129,11 +129,17 @@ export function QuoteCommercialTab({
           </div>
         </div>
 
-        {(q.notes || q.conditions) && (
+        {(q.customer_notes || q.internal_notes || q.conditions) && (
           <details className="mt-4 rounded-sm border bg-muted/25 p-3 text-sm">
             <summary className="cursor-pointer font-semibold">Notes et conditions</summary>
             <div className="mt-3 grid gap-3 text-muted-foreground">
-              {q.notes && <p className="whitespace-pre-line">{q.notes}</p>}
+              {q.customer_notes && <p className="whitespace-pre-line">{q.customer_notes}</p>}
+              {q.internal_notes && (
+                <p className="whitespace-pre-line">
+                  <b className="text-foreground">Note interne (non imprimée) :</b>{" "}
+                  {q.internal_notes}
+                </p>
+              )}
               {q.conditions && <p className="whitespace-pre-line">{q.conditions}</p>}
             </div>
           </details>

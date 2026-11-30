@@ -8,14 +8,16 @@ type QuoteTotalsCardProps = {
   discount: number;
   transport: number;
   installation: number;
-  taxRate: number;
+  /** null: the company default applies. */
+  taxRate: number | null;
+  defaultTaxRate?: number | null;
   notes: string;
   conditions: string;
   totals: QuoteTotals;
   onDiscountChange: (value: number) => void;
   onTransportChange: (value: number) => void;
   onInstallationChange: (value: number) => void;
-  onTaxRateChange: (value: number) => void;
+  onTaxRateChange: (value: number | null) => void;
   onNotesChange: (value: string) => void;
   onConditionsChange: (value: string) => void;
 };
@@ -25,6 +27,7 @@ export function QuoteTotalsCard({
   transport,
   installation,
   taxRate,
+  defaultTaxRate = null,
   notes,
   conditions,
   totals,
@@ -79,8 +82,10 @@ export function QuoteTotalsCard({
             <Input
               id="quote-totals-card-tva"
               type="number"
-              value={taxRate}
-              onChange={(e) => onTaxRateChange(+e.target.value)}
+              inputMode="decimal"
+              value={taxRate ?? ""}
+              placeholder={defaultTaxRate == null ? "À saisir" : `${defaultTaxRate} (défaut)`}
+              onChange={(e) => onTaxRateChange(e.target.value === "" ? null : +e.target.value)}
             />
           </div>
         </div>
@@ -117,7 +122,7 @@ export function QuoteTotalsCard({
           <span>{formatTND(Number(transport) + Number(installation))}</span>
         </div>
         <div className="flex justify-between text-muted-foreground">
-          <span>TVA ({taxRate}%)</span>
+          <span>TVA ({taxRate ?? defaultTaxRate ?? "?"}%)</span>
           <span>{formatTND(totals.taxAmount)}</span>
         </div>
         <div className="flex justify-between text-lg font-semibold font-display pt-2 border-t mt-2">

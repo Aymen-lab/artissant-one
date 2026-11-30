@@ -72,11 +72,7 @@ import { toast } from "sonner";
 import { CreateDeliveryNoteDialog } from "@/features/delivery-notes/CreateDeliveryNoteDialog";
 import { calculateDeliveryProgress } from "@/features/delivery-notes/delivery-notes.api";
 import { useQuoteDeliveryNotes } from "@/features/delivery-notes/delivery-notes.hooks";
-import {
-  fetchQuoteDeposits,
-  recordQuoteDeposit,
-  voidPayment,
-} from "@/features/payments/payments.api";
+import { fetchQuoteDeposits } from "@/features/payments/payments.api";
 import { ConvertToInvoiceDialog } from "./ConvertToInvoiceDialog";
 import { QuoteDocument } from "./QuoteDocument";
 import { QuoteLifecycleStepper } from "./QuoteLifecycleStepper";
@@ -89,11 +85,16 @@ import {
   fetchParentQuote,
   fetchQuoteDetail,
   fetchQuoteStatusEvents,
-  setQuoteStatus,
   setQuoteWorkStatus,
 } from "./quotes.api";
 import type { QuoteStatus } from "./quote-status";
-import type { QuoteRef, QuoteType } from "./quote.types";
+import type { AcceptanceMethod, CommunicationMethod, QuoteRef, QuoteType } from "./quote.types";
+import {
+  offerQuoteRevision,
+  recordQuoteAcceptance,
+  recordQuoteRejection,
+  startQuoteRevision,
+} from "./quote-revisions.api";
 import {
   canSendQuote,
   getRecommendedQuoteAction,
@@ -111,6 +112,10 @@ import { getQuoteCapabilities } from "./quote-capabilities";
 import { resolveQuoteDetailTab, type QuoteDetailTab } from "./quote-detail-tabs";
 import { QuoteCaseHeader } from "./detail/QuoteCaseHeader";
 import { StateChip } from "@/components/ui/state-chip";
+import { ChoiceChips } from "@/components/ui/choice-chips";
+import { PaymentDialog } from "@/features/payments/PaymentDialog";
+import { PaymentRows } from "@/features/payments/PaymentHistory";
+import { summarizeMoney } from "@/features/payments/payment-states";
 import { usePageHeader } from "@/shared/components";
 import {
   FULFILMENT_STATE,
@@ -142,11 +147,6 @@ export function QuoteDetailPage({ id }: { id: string }) {
   const [archiveReason, setArchiveReason] = useState("");
   const [archiving, setArchiving] = useState(false);
   const [depositOpen, setDepositOpen] = useState(false);
-  const [depositAmount, setDepositAmount] = useState(0);
-  const [depositPaidAt, setDepositPaidAt] = useState(format(new Date(), "yyyy-MM-dd"));
-  const [depositMethod, setDepositMethod] = useState("Espèces");
-  const [depositNotes, setDepositNotes] = useState("");
-  const [savingDeposit, setSavingDeposit] = useState(false);
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [workDialogOpen, setWorkDialogOpen] = useState(false);
   const [workStatusDraft, setWorkStatusDraft] = useState<QuoteWorkStatus>("not_started");
@@ -158,6 +158,12 @@ export function QuoteDetailPage({ id }: { id: string }) {
   const [acceptOpen, setAcceptOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [sentMethod, setSentMethod] = useState<CommunicationMethod>("whatsapp");
+  const [sentOn, setSentOn] = useState("");
+  const [acceptMethod, setAcceptMethod] = useState<AcceptanceMethod>("signed_paper");
+  const [acceptPerson, setAcceptPerson] = useState("");
+  const [acceptDate, setAcceptDate] = useState("");
+  const [needsReconfirm, setNeedsReconfirm] = useState(false);
 
   const { data, error } = useQuery({
     queryKey: ["quote", id],
@@ -230,9 +236,11 @@ export function QuoteDetailPage({ id }: { id: string }) {
     total: q.total,
     quoteLines: lines,
   });
-  const activeDeposits = deposits.filter((payment) => !payment.voided_at);
-  const depositPaid = activeDeposits.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-  const depositRemaining = Math.max(0, Number(q.total || 0) - depositPaid);
+  // Only collected money counts as paid; pending cheques and traites still cap new entries.
+  const money = summarizeMoney({ contract: Number(q.total || 0), payments: deposits });
+  const depositPaid = money.collected;
+  const depositPending = money.pending;
+  const depositRemaining = money.uncovered;
   const deliveryProgress = calculateDeliveryProgress(deliveryNotes);
   const workflow = deriveQuoteWorkflow({
     quoteStatus: status,
@@ -299,17 +307,32 @@ export function QuoteDetailPage({ id }: { id: string }) {
     qc.invalidateQueries({ queryKey: ["dashboard-actions", cid] });
   };
 
-  const setStatus = async (newStatus: QuoteStatus, reason?: string) => {
-    if (isArchived) return;
+  // Commercial status moves only through the revision RPCs (Phase 3): offer, accept, reject.
+  const runStatusChange = async (newStatus: QuoteStatus, call: () => Promise<unknown>) => {
+    if (isArchived) return false;
     setUpdatingStatus(true);
     try {
-      await setQuoteStatus(id, newStatus, reason);
+      await call();
       toast.success(statusToast(newStatus));
       invalidateCase();
+      return true;
     } catch (error: any) {
+      if (error?.code === "quote_expired_requires_reconfirmation") setNeedsReconfirm(true);
       toast.error(error?.message ?? "Impossible de changer le statut");
+      return false;
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const editQuote = async () => {
+    if (status === "draft") return nav({ to: "/quotes/$id/edit", params: { id: q.id } });
+    try {
+      await startQuoteRevision(q.id);
+      invalidateCase();
+      nav({ to: "/quotes/$id/edit", params: { id: q.id } });
+    } catch (error: any) {
+      toast.error(error?.message ?? "Impossible de créer une nouvelle version");
     }
   };
 
@@ -329,7 +352,11 @@ export function QuoteDetailPage({ id }: { id: string }) {
       `*Total : ${formatTND(q.total)}*\n\nMerci pour votre confiance.`;
     const phone = (q.customers?.whatsapp || q.customers?.phone || "").replace(/\D/g, "");
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank");
-    if (markAsSent && capabilities.canSendQuote) setStatus("sent");
+    // Opening WhatsApp is not proof of sending: ask explicitly (FR-026).
+    if (markAsSent && capabilities.canSendQuote) {
+      setSentMethod("whatsapp");
+      setMarkSentOpen(true);
+    }
   };
 
   const sendReminderWhatsApp = () => {
@@ -418,39 +445,9 @@ export function QuoteDetailPage({ id }: { id: string }) {
     }
   };
 
-  const handleRecordDeposit = async () => {
-    if (!cid || depositAmount <= 0) return;
-    setSavingDeposit(true);
-    try {
-      await recordQuoteDeposit({
-        quoteId: id,
-        amount: depositAmount,
-        paid_at: depositPaidAt,
-        method: depositMethod,
-        notes: depositNotes,
-      });
-      toast.success("Acompte enregistré");
-      setDepositOpen(false);
-      setDepositAmount(0);
-      setDepositNotes("");
-      qc.invalidateQueries({ queryKey: ["quote-deposits", id] });
-      invalidateCase();
-    } catch (error: any) {
-      toast.error(error?.message ?? "Impossible d'enregistrer l'acompte");
-    } finally {
-      setSavingDeposit(false);
-    }
-  };
-
-  const handleVoidDeposit = async (paymentId: string) => {
-    try {
-      await voidPayment(paymentId, "Acompte annulé depuis le devis");
-      toast.success("Acompte annulé");
-      qc.invalidateQueries({ queryKey: ["quote-deposits", id] });
-      invalidateCase();
-    } catch (error: any) {
-      toast.error(error?.message ?? "Impossible d'annuler l'acompte");
-    }
+  const refreshDeposits = () => {
+    qc.invalidateQueries({ queryKey: ["quote-deposits", id] });
+    invalidateCase();
   };
 
   const saveWorkStatus = async (statusToSave = workStatusDraft) => {
@@ -491,20 +488,45 @@ export function QuoteDetailPage({ id }: { id: string }) {
     }
   };
 
+  const today = format(new Date(), "yyyy-MM-dd");
+  const revisionId = q.current_revision_id as string | null;
+
   const confirmMarkSent = async () => {
-    await setStatus("sent");
-    setMarkSentOpen(false);
+    const ok = await runStatusChange("sent", () =>
+      offerQuoteRevision({ quoteId: q.id, method: sentMethod, communicatedOn: sentOn || today }),
+    );
+    if (ok) setMarkSentOpen(false);
   };
 
   const confirmAccept = async () => {
-    await setStatus("accepted");
-    setAcceptOpen(false);
+    if (!revisionId) return toast.error("Enregistrez d'abord l'envoi du devis.");
+    if (!acceptPerson.trim()) return toast.error("Indiquez qui a accepté le devis.");
+    const date = acceptDate || today;
+    const ok = await runStatusChange("accepted", () =>
+      recordQuoteAcceptance({
+        revisionId,
+        acceptanceDate: date,
+        method: acceptMethod,
+        acceptingPerson: acceptPerson.trim(),
+        reconfirmedOn: needsReconfirm ? date : null,
+        reconfirmationMethod: needsReconfirm ? acceptMethod : null,
+      }),
+    );
+    if (ok) {
+      setAcceptOpen(false);
+      setNeedsReconfirm(false);
+    }
   };
 
   const confirmReject = async () => {
-    await setStatus("rejected", rejectReason);
-    setRejectOpen(false);
-    setRejectReason("");
+    if (!revisionId) return toast.error("Enregistrez d'abord l'envoi du devis.");
+    const ok = await runStatusChange("rejected", () =>
+      recordQuoteRejection({ revisionId, reason: rejectReason }),
+    );
+    if (ok) {
+      setRejectOpen(false);
+      setRejectReason("");
+    }
   };
 
   const openConvertDialog = () => {
@@ -527,7 +549,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
   const NEXT_ACTION_UI: Record<NextActionId, { icon: LucideIcon; run: () => void }> = {
     continue_draft: {
       icon: Edit,
-      run: () => nav({ to: "/quotes/$id/edit", params: { id: q.id } }),
+      run: editQuote,
     },
     offer: { icon: Send, run: () => setMarkSentOpen(true) },
     accept: { icon: CheckCircle2, run: () => setAcceptOpen(true) },
@@ -553,7 +575,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
   const secondary =
     getSecondaryAction({
       action: recommendedQuoteAction.secondary,
-      onEdit: () => nav({ to: "/quotes/$id/edit", params: { id: q.id } }),
+      onEdit: editQuote,
       onReject: () => setRejectOpen(true),
     }) ??
     (entryPoint === "work" && defaultTab !== "quote"
@@ -574,7 +596,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
           primary={primary}
           secondary={secondary}
           capabilities={capabilities}
-          onEdit={() => nav({ to: "/quotes/$id/edit", params: { id: q.id } })}
+          onEdit={editQuote}
           onDuplicate={handleDuplicate}
           onAmendment={handleCreateAmendment}
           onArchive={() => setArchiveOpen(true)}
@@ -667,7 +689,8 @@ export function QuoteDetailPage({ id }: { id: string }) {
                   existingInvoice={existingInvoice}
                   capabilities={capabilities}
                   onDeposit={() => setDepositOpen(true)}
-                  onVoidDeposit={handleVoidDeposit}
+                  depositPending={depositPending}
+                  onDepositsChanged={refreshDeposits}
                   onInvoice={openConvertDialog}
                   onReminder={sendReminderWhatsApp}
                 />
@@ -690,19 +713,6 @@ export function QuoteDetailPage({ id }: { id: string }) {
           quoteId={id}
           defaultAddress={q.customers?.address}
           onDeliveryOpenChange={setDeliveryOpen}
-          depositOpen={depositOpen}
-          onDepositOpenChange={setDepositOpen}
-          depositAmount={depositAmount}
-          depositRemaining={depositRemaining}
-          depositPaidAt={depositPaidAt}
-          depositMethod={depositMethod}
-          depositNotes={depositNotes}
-          savingDeposit={savingDeposit}
-          onDepositAmountChange={setDepositAmount}
-          onDepositPaidAtChange={setDepositPaidAt}
-          onDepositMethodChange={setDepositMethod}
-          onDepositNotesChange={setDepositNotes}
-          onRecordDeposit={handleRecordDeposit}
           workDialogOpen={workDialogOpen}
           onWorkDialogOpenChange={setWorkDialogOpen}
           workStatusDraft={workStatusDraft}
@@ -736,8 +746,26 @@ export function QuoteDetailPage({ id }: { id: string }) {
           rejectReason={rejectReason}
           onRejectReasonChange={setRejectReason}
           onConfirmReject={confirmReject}
+          sentMethod={sentMethod}
+          onSentMethodChange={setSentMethod}
+          sentOn={sentOn || today}
+          onSentOnChange={setSentOn}
+          acceptMethod={acceptMethod}
+          onAcceptMethodChange={setAcceptMethod}
+          acceptPerson={acceptPerson}
+          onAcceptPersonChange={setAcceptPerson}
+          acceptDate={acceptDate || today}
+          onAcceptDateChange={setAcceptDate}
+          needsReconfirm={needsReconfirm}
+          today={today}
         />
       </div>
+      <PaymentDialog
+        deposit={{ quoteId: id, remaining: depositRemaining }}
+        open={depositOpen}
+        onOpenChange={setDepositOpen}
+        onSuccess={refreshDeposits}
+      />
       <div className="print-only">
         <QuoteDocument quote={q} lines={lines} company={company} status={status} />
       </div>
@@ -1034,10 +1062,11 @@ function QuoteFinanceTab({
   deposits,
   depositPaid,
   depositRemaining,
+  depositPending,
   existingInvoice,
   capabilities,
   onDeposit,
-  onVoidDeposit,
+  onDepositsChanged,
   onInvoice,
   onReminder,
 }: any) {
@@ -1045,7 +1074,15 @@ function QuoteFinanceTab({
     <>
       <div className="grid gap-3 md:grid-cols-3">
         <FinancialSummaryCard label="Total devis" value={formatTND(q.total)} />
-        <FinancialSummaryCard label="Acomptes" value={formatTND(depositPaid)} tone="success" />
+        <FinancialSummaryCard
+          label={
+            depositPending > 0
+              ? `EncaissÃ© (+ ${formatTND(depositPending)} en attente)`
+              : "EncaissÃ©"
+          }
+          value={formatTND(depositPaid)}
+          tone="success"
+        />
         <FinancialSummaryCard
           label={existingInvoice ? "Solde facture" : "Reste devis"}
           value={formatTND(existingInvoice?.balance ?? depositRemaining)}
@@ -1064,31 +1101,12 @@ function QuoteFinanceTab({
             Enregistrer un acompte
           </Button>
         </CardHeader>
-        <CardContent>
-          {deposits.length === 0 ? (
-            <div className="text-sm text-muted-foreground">Aucun acompte enregistré.</div>
-          ) : (
-            <div className="divide-y rounded-md border">
-              {deposits.map((payment: any) => (
-                <div key={payment.id} className="flex items-center gap-3 p-3 text-sm">
-                  <div className="flex-1">
-                    <div className={payment.voided_at ? "text-muted-foreground line-through" : ""}>
-                      {formatTND(payment.amount)} - {payment.method ?? "-"} -{" "}
-                      {new Date(payment.paid_at).toLocaleDateString("fr-FR")}
-                    </div>
-                    {payment.notes && (
-                      <div className="text-xs text-muted-foreground">{payment.notes}</div>
-                    )}
-                  </div>
-                  {!payment.voided_at && (
-                    <Button size="sm" variant="outline" onClick={() => onVoidDeposit(payment.id)}>
-                      Annuler
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+        <CardContent className="p-0">
+          <PaymentRows
+            payments={deposits}
+            onChanged={onDepositsChanged}
+            emptyText="Aucun acompte enregistrÃ©."
+          />
         </CardContent>
       </Card>
       <Card>
@@ -1153,16 +1171,37 @@ function QuoteDialogs(props: any) {
       <AlertDialog open={props.markSentOpen} onOpenChange={props.onMarkSentOpenChange}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Marquer ce devis comme envoyé ?</AlertDialogTitle>
+            <AlertDialogTitle>Avez-vous envoyé ce devis ?</AlertDialogTitle>
             <AlertDialogDescription>
-              Le devis {props.quoteNumber} sera considéré comme envoyé au client. Vous pourrez
-              ensuite enregistrer sa décision.
+              Le devis {props.quoteNumber} sera figé tel quel : c'est cette version que le client
+              pourra accepter. Pour le modifier ensuite, une nouvelle version sera créée.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <FormField label="Envoyé par">
+            <ChoiceChips
+              value={props.sentMethod}
+              options={COMMUNICATION_METHODS}
+              onChange={props.onSentMethodChange}
+            />
+          </FormField>
+          <FormField label="Date d'envoi">
+            <Input
+              type="date"
+              max={props.today}
+              value={props.sentOn}
+              onChange={(event) => props.onSentOnChange(event.target.value)}
+            />
+          </FormField>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={props.updatingStatus}>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={props.onConfirmMarkSent} disabled={props.updatingStatus}>
-              Marquer comme envoyé
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                props.onConfirmMarkSent();
+              }}
+              disabled={props.updatingStatus}
+            >
+              Oui, devis envoyé
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1170,16 +1209,50 @@ function QuoteDialogs(props: any) {
       <AlertDialog open={props.acceptOpen} onOpenChange={props.onAcceptOpenChange}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Marquer ce devis comme accepté ?</AlertDialogTitle>
+            <AlertDialogTitle>Enregistrer l'acceptation du client</AlertDialogTitle>
             <AlertDialogDescription>
-              Le travail pourra ensuite être suivi dans la section Travaux. Le devis accepté sera
-              verrouillé et les modifications commerciales devront passer par un avenant.
+              L'acceptation porte sur la version envoyée. Le devis sera verrouillé ; toute
+              modification passera par un avenant.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <FormField label="Accepté par (nom du client ou représentant) *">
+            <Input
+              value={props.acceptPerson}
+              onChange={(event) => props.onAcceptPersonChange(event.target.value)}
+              placeholder="Ex : M. Ben Salah"
+            />
+          </FormField>
+          <FormField label="Comment ?">
+            <ChoiceChips
+              value={props.acceptMethod}
+              options={ACCEPTANCE_METHODS}
+              onChange={props.onAcceptMethodChange}
+            />
+          </FormField>
+          <FormField label="Date d'acceptation">
+            <Input
+              type="date"
+              max={props.today}
+              value={props.acceptDate}
+              onChange={(event) => props.onAcceptDateChange(event.target.value)}
+            />
+          </FormField>
+          {props.needsReconfirm && (
+            <div className="rounded-md bg-warning/10 p-3 text-sm text-warning">
+              L'offre a expiré. En confirmant, vous attestez que le client a reconfirmé les mêmes
+              conditions à cette date.
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={props.updatingStatus}>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={props.onConfirmAccept} disabled={props.updatingStatus}>
-              Accepter le devis
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                props.onConfirmAccept();
+              }}
+              disabled={props.updatingStatus || !props.acceptPerson?.trim()}
+            >
+              {props.needsReconfirm ? "Confirmer la reconfirmation" : "Enregistrer l'acceptation"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1201,69 +1274,18 @@ function QuoteDialogs(props: any) {
           </FormField>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={props.updatingStatus}>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={props.onConfirmReject} disabled={props.updatingStatus}>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                props.onConfirmReject();
+              }}
+              disabled={props.updatingStatus}
+            >
               Confirmer le refus
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <Dialog open={props.depositOpen} onOpenChange={props.onDepositOpenChange}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Enregistrer acompte</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <FormField label="Montant">
-              <Input
-                type="number"
-                min={0}
-                max={props.depositRemaining}
-                step="0.001"
-                value={props.depositAmount}
-                onChange={(event) => props.onDepositAmountChange(Number(event.target.value))}
-              />
-            </FormField>
-            <FormField label="Date">
-              <Input
-                type="date"
-                value={props.depositPaidAt}
-                onChange={(event) => props.onDepositPaidAtChange(event.target.value)}
-              />
-            </FormField>
-            <FormField label="Méthode">
-              <Input
-                value={props.depositMethod}
-                onChange={(event) => props.onDepositMethodChange(event.target.value)}
-              />
-            </FormField>
-            <FormField label="Notes">
-              <Textarea
-                value={props.depositNotes}
-                onChange={(event) => props.onDepositNotesChange(event.target.value)}
-              />
-            </FormField>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => props.onDepositOpenChange(false)}
-              disabled={props.savingDeposit}
-            >
-              Annuler
-            </Button>
-            <Button
-              onClick={props.onRecordDeposit}
-              disabled={
-                props.savingDeposit ||
-                props.depositAmount <= 0 ||
-                props.depositAmount > props.depositRemaining
-              }
-            >
-              Enregistrer
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
       <Dialog open={props.workDialogOpen} onOpenChange={props.onWorkDialogOpenChange}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
@@ -1573,3 +1595,20 @@ function paymentLabel(status: string) {
   if (status === "unpaid") return "Non payé";
   return "Non facturé";
 }
+
+const COMMUNICATION_METHODS: { value: CommunicationMethod; label: string }[] = [
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "email", label: "E-mail" },
+  { value: "in_person", label: "En main propre" },
+  { value: "printed", label: "Imprimé" },
+  { value: "phone", label: "Téléphone" },
+  { value: "other", label: "Autre" },
+];
+
+const ACCEPTANCE_METHODS: { value: AcceptanceMethod; label: string }[] = [
+  { value: "signed_paper", label: "Devis signé" },
+  { value: "in_person", label: "En personne" },
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "email", label: "E-mail" },
+  { value: "phone", label: "Téléphone" },
+];

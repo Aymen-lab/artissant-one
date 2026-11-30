@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import { PaymentDialog, type PaymentRecord } from "@/features/payments/PaymentDialog";
 import { InvoiceDocument } from "@/features/invoices/InvoiceDocument";
 import { PaymentHistory } from "@/features/payments/PaymentHistory";
+import { MoneyCard } from "@/components/ui/money-card";
 import { useInvoicePayments } from "@/features/payments/useInvoicePayments";
 import { WhatsAppRelanceComposer } from "@/features/follow-ups/WhatsAppRelanceComposer";
 import { CreateDeliveryNoteDialog } from "@/features/delivery-notes/CreateDeliveryNoteDialog";
@@ -64,11 +65,9 @@ export function InvoiceDetailPage({ id }: { id: string }) {
   const nav = useNavigate();
   const location = useLocation();
   const qc = useQueryClient();
-  const { deletePayment: deletePaymentById } = useInvoicePayments(id);
+  const { invalidateInvoicePayments } = useInvoicePayments(id);
   const [payOpen, setPayOpen] = useState(false);
   const [editPayment, setEditPayment] = useState<PaymentRecord | null>(null);
-  const [deletePayment, setDeletePayment] = useState<PaymentRecord | null>(null);
-  const [voidPaymentReason, setVoidPaymentReason] = useState("");
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -120,7 +119,9 @@ export function InvoiceDetailPage({ id }: { id: string }) {
   const displayStatus = getInvoiceDisplayStatus(inv, financial);
 
   const recommended = getInvoiceRecommendedAction(displayStatus);
-  const activePayments = payments.filter((payment) => !payment.voided_at);
+  const activePayments = payments.filter(
+    (payment) => !payment.voided_at && (!payment.status || payment.status === "collected"),
+  );
   const isCancelled = displayStatus === "cancelled";
   const hasPayments = payments.length > 0;
   const canCancel =
@@ -145,15 +146,6 @@ export function InvoiceDetailPage({ id }: { id: string }) {
     ...(fromSearch ? { search: fromSearch } : {}),
     ...(fromStatus ? { status: fromStatus } : {}),
   } as never;
-
-  const confirmDelete = async () => {
-    if (!deletePayment) return;
-    const deleted = await deletePaymentById(deletePayment.id, voidPaymentReason);
-    if (deleted) {
-      setDeletePayment(null);
-      setVoidPaymentReason("");
-    }
-  };
 
   const handleCancelInvoice = async () => {
     setCancelling(true);
@@ -231,28 +223,14 @@ export function InvoiceDetailPage({ id }: { id: string }) {
                 <div className="text-muted-foreground">Émise le {fmtD(inv.created_at)}</div>
               </div>
             </div>
-            <div className="rounded-md bg-muted/40 p-4 text-end">
-              <div className="text-3xl font-semibold">
-                {formatTND(
-                  displayStatus === "draft" ? financial.invoiceTotal : financial.remainingBalance,
-                )}
-              </div>
-              <div className="mt-1 text-sm text-muted-foreground">
-                {displayStatus === "paid"
-                  ? "Facture entièrement payée"
-                  : displayStatus === "draft"
-                    ? "Montant du brouillon"
-                    : `Reste à encaisser sur ${formatTND(financial.invoiceTotal)}`}
-              </div>
-              <Progress
-                value={
-                  financial.invoiceTotal > 0
-                    ? Math.min(100, (financial.paidTotal / financial.invoiceTotal) * 100)
-                    : 0
-                }
-                className="mt-4 h-2"
-              />
-            </div>
+            <MoneyCard
+              title={displayStatus === "draft" ? "Montant du brouillon" : "Facture TTC"}
+              contract={financial.invoiceTotal}
+              collected={financial.paidTotal}
+              pending={financial.pendingTotal}
+              uncovered={Math.max(0, financial.remainingBalance - financial.pendingTotal)}
+              scope={inv.invoice_number}
+            />
           </div>
           <div className="mt-5 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -320,6 +298,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
                 payments={payments}
                 followups={data.followups}
                 invoicePaid={financial.paidTotal}
+                pending={financial.pendingTotal}
                 remaining={financial.remainingBalance}
                 isFullyPaid={financial.isPaid}
                 readOnly={isCancelled}
@@ -331,7 +310,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
                   setEditPayment(payment);
                   setPayOpen(true);
                 }}
-                onDeletePayment={setDeletePayment}
+                onChanged={invalidateInvoicePayments}
               />
             )}
             {tab === "documents" && (
@@ -355,7 +334,12 @@ export function InvoiceDetailPage({ id }: { id: string }) {
 
         {!isCancelled && (
           <PaymentDialog
-            invoice={{ id: inv.id, total: financial.invoiceTotal, paid: financial.paidTotal }}
+            invoice={{
+              id: inv.id,
+              total: financial.invoiceTotal,
+              paid: financial.paidTotal,
+              pending: financial.pendingTotal,
+            }}
             payment={editPayment ?? undefined}
             open={payOpen}
             onOpenChange={(o) => {
@@ -417,39 +401,6 @@ export function InvoiceDetailPage({ id }: { id: string }) {
               <AlertDialogCancel disabled={cancelling}>Fermer</AlertDialogCancel>
               <AlertDialogAction onClick={handleCancelInvoice} disabled={cancelling}>
                 {cancelling ? "Annulation..." : "Annuler la facture"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
-        <AlertDialog
-          open={!!deletePayment}
-          onOpenChange={(o) => {
-            if (!o) {
-              setDeletePayment(null);
-              setVoidPaymentReason("");
-            }
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Annuler ce paiement ?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Le paiement restera dans l'historique, mais il ne comptera plus comme montant paye.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <Textarea
-              value={voidPaymentReason}
-              onChange={(e) => setVoidPaymentReason(e.target.value)}
-              placeholder="Motif optionnel"
-            />
-            <AlertDialogFooter>
-              <AlertDialogCancel>Fermer</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={confirmDelete}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              >
-                Annuler le paiement
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

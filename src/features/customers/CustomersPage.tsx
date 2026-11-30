@@ -57,7 +57,8 @@ import {
 } from "@/shared/lib/state-tokens";
 import { archiveCustomer, saveCustomer } from "./customers.api";
 import { useCustomers } from "./customers.hooks";
-import type { Customer as Cust } from "./customers.types";
+import type { Customer as Cust, CustomerDuplicate } from "./customers.types";
+import { Segmented } from "@/components/ui/segmented";
 import { CUSTOMERS_COPY as C } from "./customers.copy";
 
 const STATUS_LABEL = stateLabels(CUSTOMER_STATE);
@@ -333,6 +334,10 @@ const BLANK = {
   notes: "",
   status: "lead",
   risk_level: "low",
+  customer_type: "particulier",
+  legal_name: "",
+  tax_id: "",
+  email: "",
 };
 
 function CustomerDialog({
@@ -348,6 +353,7 @@ function CustomerDialog({
 }) {
   const [f, setF] = useState<any>(BLANK);
   const [busy, setBusy] = useState(false);
+  const [duplicates, setDuplicates] = useState<CustomerDuplicate[] | null>(null);
 
   useEffect(() => {
     if (open && editing) {
@@ -359,16 +365,32 @@ function CustomerDialog({
         notes: editing.notes ?? "",
         status: editing.status ?? "lead",
         risk_level: editing.risk_level ?? "low",
+        customer_type: editing.customer_type ?? "particulier",
+        legal_name: editing.legal_name ?? "",
+        tax_id: editing.tax_id ?? "",
+        email: editing.email ?? "",
       });
     }
     if (!open) setF(BLANK);
+    setDuplicates(null);
   }, [open, editing]);
 
-  const save = async () => {
+  const save = async (allowDuplicate = false) => {
     if (!f.name.trim()) return toast.error(C.nameRequired);
     setBusy(true);
     try {
-      await saveCustomer({ companyId: cid, values: f, editingId: editing?.id });
+      const result = await saveCustomer({
+        companyId: cid,
+        values: f,
+        editingId: editing?.id,
+        allowDuplicate,
+        onDuplicate: "return",
+      });
+      if (result.status === "duplicates") {
+        setDuplicates(result.duplicates);
+        setBusy(false);
+        return;
+      }
       toast.success(editing ? C.saved : C.added);
       onSaved();
     } catch (error: any) {
@@ -383,8 +405,20 @@ function CustomerDialog({
         <DialogTitle>{editing ? C.dialogEdit : C.dialogNew}</DialogTitle>
       </DialogHeader>
       <div className="grid gap-3">
+        <Segmented
+          label="Type de client"
+          block
+          value={f.customer_type ?? "particulier"}
+          onChange={(v) => setF({ ...f, customer_type: v })}
+          options={[
+            { value: "particulier", label: "Particulier" },
+            { value: "entreprise", label: "Entreprise" },
+          ]}
+        />
         <div className="grid gap-1.5">
-          <Label htmlFor="customer-name">{C.name}</Label>
+          <Label htmlFor="customer-name">
+            {f.customer_type === "entreprise" ? "Nom usuel *" : C.name}
+          </Label>
           <Input
             id="customer-name"
             required
@@ -414,6 +448,26 @@ function CustomerDialog({
             />
           </div>
         </div>
+        {f.customer_type === "entreprise" && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="customer-legal-name">Raison sociale</Label>
+              <Input
+                id="customer-legal-name"
+                value={f.legal_name ?? ""}
+                onChange={(e) => setF({ ...f, legal_name: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="customer-tax-id">Matricule fiscal</Label>
+              <Input
+                id="customer-tax-id"
+                value={f.tax_id ?? ""}
+                onChange={(e) => setF({ ...f, tax_id: e.target.value })}
+              />
+            </div>
+          </div>
+        )}
         <div className="grid gap-1.5">
           <Label htmlFor="customer-address">{C.address}</Label>
           <Input
@@ -465,10 +519,48 @@ function CustomerDialog({
           />
         </div>
       </div>
+      {duplicates && (
+        <div
+          role="alert"
+          className="grid gap-2 rounded-sm border border-amber/50 bg-amber-soft p-3 text-sm"
+        >
+          <p className="font-medium text-amber-ink">Ce client existe peut-être déjà :</p>
+          <ul className="grid gap-1">
+            {duplicates.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {d.name}
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · même{" "}
+                    {d.matched_on
+                      .map((m) => (m === "phone" ? "téléphone" : "matricule"))
+                      .join(" et ")}
+                    {d.archived ? " · archivé" : ""}
+                  </span>
+                </span>
+                <Link
+                  to="/customers/$id"
+                  params={{ id: d.id }}
+                  className="text-sm font-medium text-primary hover:underline"
+                >
+                  Ouvrir
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <DialogFooter>
-        <Button onClick={save} disabled={busy}>
-          {editing ? C.save : C.add}
-        </Button>
+        {duplicates ? (
+          <Button variant="outline" onClick={() => save(true)} disabled={busy}>
+            C'est un autre client, enregistrer
+          </Button>
+        ) : (
+          <Button onClick={() => save()} disabled={busy}>
+            {editing ? C.save : C.add}
+          </Button>
+        )}
       </DialogFooter>
     </DialogContent>
   );

@@ -24,7 +24,8 @@ import { ProductSelectorDialog } from "@/features/products/ProductSelectorDialog
 import type { Product } from "@/features/products/products.types";
 import { CATEGORIES, PRODUCT_TYPES, UNITS, formatTND } from "@/shared/lib/format";
 import { ChevronDown, Copy, Pencil, Plus, Trash2 } from "lucide-react";
-import { getQuoteLineFormulaParts } from "./quote-calculations";
+import { DimensionInput } from "@/components/ui/dimension-input";
+import { getQuoteLineFormulaParts, lineMm, mmPatch } from "./quote-calculations";
 import type { QuoteLineDraft } from "./quote.types";
 
 type QuoteLineEditorProps = {
@@ -315,27 +316,24 @@ function QuoteLineFields({
         />
       </Field>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {!isPiece && (
-          <Field label={isArea ? "Largeur (m)" : "Longueur (m)"}>
-            <NumberInput
-              step="0.01"
-              min={0}
-              value={line.width}
-              placeholder="0.00"
-              onChange={(value) => onSetLine(index, { width: value })}
-            />
-          </Field>
-        )}
+      {isArea && (
+        <DimensionInput
+          id={`line-${index}-dim`}
+          width={mmText(lineMm(line, "width"))}
+          height={mmText(lineMm(line, "height"))}
+          onWidthChange={(value) => onSetLine(index, mmPatch(line, "width", value))}
+          onHeightChange={(value) => onSetLine(index, mmPatch(line, "height", value))}
+        />
+      )}
 
-        {isArea && (
-          <Field label="Hauteur (m)">
-            <NumberInput
-              step="0.01"
-              min={0}
-              value={line.height}
-              placeholder="0.00"
-              onChange={(value) => onSetLine(index, { height: value })}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {!isArea && !isPiece && (
+          <Field label="Longueur (mm)">
+            <Input
+              inputMode="numeric"
+              value={mmText(lineMm(line, "length"))}
+              placeholder="0"
+              onChange={(event) => onSetLine(index, mmPatch(line, "length", event.target.value))}
             />
           </Field>
         )}
@@ -457,4 +455,8 @@ function formatFormulaValue(value: number) {
   return Number(value || 0).toLocaleString("fr-FR", {
     maximumFractionDigits: 3,
   });
+}
+
+function mmText(value: number) {
+  return value > 0 ? String(value) : "";
 }

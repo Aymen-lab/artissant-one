@@ -119,11 +119,16 @@ export function QuoteDocument({ quote: q, lines, company, status }: QuoteDocumen
           </div>
         </div>
 
-        {(q.notes || q.conditions) && (
+        {(q.customer_notes || q.conditions || q.valid_until) && (
           <div className="text-xs text-muted-foreground space-y-2 pt-4 border-t">
-            {q.notes && (
+            {q.customer_notes && (
+              <div className="whitespace-pre-line">
+                <b>Notes :</b> {q.customer_notes}
+              </div>
+            )}
+            {q.valid_until && (
               <div>
-                <b>Notes :</b> {q.notes}
+                <b>Valable jusqu'au :</b> {new Date(q.valid_until).toLocaleDateString("fr-FR")}
               </div>
             )}
             {q.conditions && (

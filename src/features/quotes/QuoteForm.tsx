@@ -1,5 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,6 +23,7 @@ import { QuoteLineEditor } from "./QuoteLineEditor";
 import { QuoteTotalsCard } from "./QuoteTotalsCard";
 import type {
   QuoteCustomerOption,
+  QuoteDetails,
   QuoteFormInitialValues,
   QuoteFormValues,
   QuoteLineDraft,
@@ -52,15 +56,42 @@ export function QuoteForm({
   const [discount, setDiscount] = useState(initialValues?.discount ?? 0);
   const [transport, setTransport] = useState(initialValues?.transport ?? 0);
   const [installation, setInstallation] = useState(initialValues?.installation ?? 0);
-  const [taxRate, setTaxRate] = useState(initialValues?.taxRate ?? 19);
+  // null = use the company default VAT (the RPC applies it and refuses when it is not configured).
+  const [taxRate, setTaxRate] = useState<number | null>(initialValues?.taxRate ?? null);
+  const [details, setDetails] = useState<QuoteDetails>(initialValues?.details ?? {});
+  const setDetail = (key: keyof QuoteDetails, value: string) =>
+    setDetails((d) => ({ ...d, [key]: value }));
+
+  const { data: company } = useQuery({
+    queryKey: ["company-quote-defaults", companyId],
+    enabled: !!companyId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("companies")
+        .select("default_tax")
+        .eq("id", companyId!)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const companyTax = company?.default_tax == null ? null : Number(company.default_tax);
+  const effectiveTax = taxRate ?? companyTax;
   const [lines, setLines] = useState<QuoteLineDraft[]>(
     initialValues?.lines?.length ? initialValues.lines : [emptyQuoteLine()],
   );
   const [busy, setBusy] = useState(false);
 
   const totals = useMemo(
-    () => calculateQuoteTotals({ lines, discount, transport, installation, taxRate }),
-    [lines, discount, transport, installation, taxRate],
+    () =>
+      calculateQuoteTotals({
+        lines,
+        discount,
+        transport,
+        installation,
+        taxRate: effectiveTax ?? 0,
+      }),
+    [lines, discount, transport, installation, effectiveTax],
   );
 
   const setLine = (i: number, patch: Partial<QuoteLineDraft>) =>
@@ -79,6 +110,8 @@ export function QuoteForm({
     if (lines.some((line) => Number(line.unit_price) < 0))
       return "Le prix unitaire doit être supérieur ou égal à 0";
     if (totals.total < 0) return "Le total ne peut pas être négatif";
+    if (effectiveTax == null)
+      return "Saisissez le taux de TVA ou configurez la TVA par défaut dans Paramètres";
     return null;
   };
 
@@ -99,6 +132,7 @@ export function QuoteForm({
         taxRate,
         lines,
         totals,
+        details,
       };
       const quote = onSubmit
         ? await onSubmit(values)
@@ -147,6 +181,33 @@ export function QuoteForm({
               placeholder="Ex: Villa Sidi Bou Saïd"
             />
           </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="quote-form-address">Adresse du chantier</Label>
+            <Input
+              id="quote-form-address"
+              value={details.installation_address ?? ""}
+              onChange={(e) => setDetail("installation_address", e.target.value)}
+              placeholder="Par défaut : adresse du client"
+            />
+          </div>
+          <div>
+            <Label htmlFor="quote-form-site-contact">Contact sur place</Label>
+            <Input
+              id="quote-form-site-contact"
+              value={details.site_contact_name ?? ""}
+              onChange={(e) => setDetail("site_contact_name", e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="quote-form-site-phone">Téléphone sur place</Label>
+            <Input
+              id="quote-form-site-phone"
+              type="tel"
+              inputMode="tel"
+              value={details.site_contact_phone ?? ""}
+              onChange={(e) => setDetail("site_contact_phone", e.target.value)}
+            />
+          </div>
         </CardContent>
       </Card>
 
@@ -175,6 +236,7 @@ export function QuoteForm({
             transport={transport}
             installation={installation}
             taxRate={taxRate}
+            defaultTaxRate={companyTax}
             notes={notes}
             conditions={conditions}
             totals={totals}
@@ -185,6 +247,34 @@ export function QuoteForm({
             onNotesChange={setNotes}
             onConditionsChange={setConditions}
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Pour le client</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-[1fr_200px]">
+          <div>
+            <Label htmlFor="quote-form-customer-notes">Note imprimée sur le devis</Label>
+            <Textarea
+              id="quote-form-customer-notes"
+              rows={2}
+              value={details.customer_notes ?? ""}
+              onChange={(e) => setDetail("customer_notes", e.target.value)}
+              placeholder="Ex : délai de fabrication 3 semaines après acompte"
+            />
+          </div>
+          <div>
+            <Label htmlFor="quote-form-valid-until">Valable jusqu'au</Label>
+            <Input
+              id="quote-form-valid-until"
+              type="date"
+              value={details.valid_until ?? ""}
+              onChange={(e) => setDetail("valid_until", e.target.value)}
+            />
+            <p className="mt-1 text-[13px] text-muted-foreground">Vide : validité par défaut.</p>
+          </div>
         </CardContent>
       </Card>
 

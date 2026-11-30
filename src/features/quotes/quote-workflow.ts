@@ -1,3 +1,4 @@
+import { paymentState } from "@/features/payments/payment-states";
 export const QUOTE_WORK_STATUSES = [
   "not_started",
   "materials_purchase",
@@ -40,7 +41,7 @@ export type QuoteWorkflowInput = {
   workStatus?: string | null;
   plannedInstallationDate?: string | null;
   quoteLines: { id: string; quantity: number | string | null }[];
-  deposits: { amount: number | string | null; voided_at?: string | null }[];
+  deposits: { amount: number | string | null; voided_at?: string | null; status?: string | null }[];
   deliveryNotes: {
     status: string;
     delivery_note_lines?: {
@@ -71,7 +72,7 @@ export type QuoteWorkflow = {
 };
 
 export function deriveQuoteWorkflow(input: QuoteWorkflowInput): QuoteWorkflow {
-  const activeDeposits = input.deposits.filter((payment) => !payment.voided_at);
+  const activeDeposits = input.deposits.filter((payment) => paymentState(payment) === "collected");
   const depositTotal = sum(activeDeposits.map((payment) => Number(payment.amount || 0)));
   const workStatus = normalizeWorkStatus(input.workStatus);
   const activeInvoice = input.invoice && !input.invoice.cancelled_at ? input.invoice : null;

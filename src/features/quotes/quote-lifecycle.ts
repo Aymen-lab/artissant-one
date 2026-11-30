@@ -1,3 +1,4 @@
+import { paymentState } from "@/features/payments/payment-states";
 import { normalizeWorkStatus, summarizeDelivery, type QuoteWorkflowInput } from "./quote-workflow";
 
 export type QuoteLifecycleStageState =
@@ -80,7 +81,7 @@ export function deriveQuoteLifecycle(input: QuoteWorkflowInput): QuoteLifecycleS
 
   const activeInvoice = input.invoice && !input.invoice.cancelled_at ? input.invoice : null;
   const depositTotal = input.deposits
-    .filter((payment) => !payment.voided_at)
+    .filter((payment) => paymentState(payment) === "collected")
     .reduce((total, payment) => total + Number(payment.amount || 0), 0);
   const orderedQuantity = input.quoteLines.reduce(
     (total, line) => total + Number(line.quantity || 0),

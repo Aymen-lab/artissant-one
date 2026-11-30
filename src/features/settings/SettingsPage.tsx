@@ -43,7 +43,9 @@ export function SettingsPage() {
         email: f.email,
         tax_id: f.tax_id,
         currency: f.currency,
-        default_tax: Number(f.default_tax),
+        // Empty keeps the stored value: never save an invented 0 % VAT.
+        default_tax:
+          f.default_tax === "" || f.default_tax == null ? undefined : Number(f.default_tax),
         payment_terms: f.payment_terms,
       });
     } catch (error: any) {
@@ -137,7 +139,8 @@ export function SettingsPage() {
               <Input
                 id="company-tax"
                 {...numericInputProps("percent")}
-                value={f.default_tax ?? 19}
+                value={f.default_tax ?? ""}
+                placeholder="Ex : 19"
                 onChange={(e) => setF({ ...f, default_tax: e.target.value })}
               />
             </div>

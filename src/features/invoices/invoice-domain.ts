@@ -1,10 +1,13 @@
 import type { InvoiceListItem } from "./invoices.types";
+import { paymentState } from "@/features/payments/payment-states";
+import { sumTnd } from "@/shared/lib/money";
 
 export type InvoicePaymentLike = {
   amount: number | string | null;
   paid_at?: string | null;
   payment_type?: string | null;
   voided_at?: string | null;
+  status?: string | null;
 };
 
 export type InvoiceLike = Pick<
@@ -19,6 +22,8 @@ export type InvoiceFinancialSummary = {
   appliedDepositTotal: number;
   paymentTotal: number;
   paidTotal: number;
+  /** Cheques and traites not yet collected: they cover the balance but are not cash. */
+  pendingTotal: number;
   remainingBalance: number;
   isPaid: boolean;
   isPartiallyPaid: boolean;
@@ -99,10 +104,11 @@ export function calculateInvoiceFinancialSummary({
   today?: Date;
 }): InvoiceFinancialSummary {
   const invoiceTotal = Number(invoice.total || 0);
-  const activeAmount = (items: InvoicePaymentLike[]) =>
-    items
-      .filter((payment) => !payment.voided_at)
-      .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+  // Only collected money is paid; pending, rejected, voided and reversed entries are not (FR-037).
+  const amountIn = (items: InvoicePaymentLike[], state = "collected") =>
+    sumTnd(items.filter((payment) => paymentState(payment) === state).map((p) => p.amount ?? 0));
+  const activeAmount = (items: InvoicePaymentLike[]) => amountIn(items);
+  const pendingTotal = amountIn([...deposits, ...payments], "pending");
   const appliedDepositTotal = activeAmount(deposits);
   const paymentTotal = activeAmount(payments);
   const fallbackPaid = Number(invoice.paid || 0);
@@ -123,6 +129,7 @@ export function calculateInvoiceFinancialSummary({
     appliedDepositTotal,
     paymentTotal,
     paidTotal,
+    pendingTotal,
     remainingBalance,
     isPaid,
     isPartiallyPaid,

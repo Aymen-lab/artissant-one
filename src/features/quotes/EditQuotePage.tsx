@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
 import { fetchQuoteCustomers, getQuoteWithLines, updateQuoteWithLines } from "./quotes.api";
+import { toast } from "sonner";
 import { QuoteForm } from "./QuoteForm";
+import { startQuoteRevision } from "./quote-revisions.api";
 import type { QuoteFormValues } from "./quote.types";
 
 export function EditQuotePage({ quoteId }: { quoteId: string }) {
@@ -99,8 +101,28 @@ export function EditQuotePage({ quoteId }: { quoteId: string }) {
     return (
       <BlockedEdit
         title="Ce devis est accepté"
-        description="Pour ne pas casser la création de facture, les devis acceptés ne sont pas modifiables dans cette étape."
+        description="Le devis accepté est verrouillé. Une modification commerciale passe par un avenant depuis la fiche du devis."
         quoteId={quoteId}
+      />
+    );
+  }
+
+  if (quote.status !== "draft") {
+    const reopen = async () => {
+      try {
+        await startQuoteRevision(quoteId);
+        qc.invalidateQueries({ queryKey: ["quote", quoteId] });
+        await qc.invalidateQueries({ queryKey: ["quote-edit", quoteId] });
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Impossible de créer une nouvelle version");
+      }
+    };
+    return (
+      <BlockedEdit
+        title="Ce devis a déjà été envoyé"
+        description="La version envoyée reste figée. Créez une nouvelle version pour la modifier ; vous l'enverrez ensuite au client."
+        quoteId={quoteId}
+        action={{ label: "Créer une nouvelle version", run: reopen }}
       />
     );
   }
@@ -131,10 +153,12 @@ function BlockedEdit({
   title,
   description,
   quoteId,
+  action,
 }: {
   title: string;
   description: string;
   quoteId: string;
+  action?: { label: string; run: () => void };
 }) {
   return (
     <Card className="max-w-xl border-[1.5px] border-dashed border-line-strong bg-ground">
@@ -146,11 +170,14 @@ function BlockedEdit({
             <p className="text-sm text-muted-foreground mt-1">{description}</p>
           </div>
         </div>
-        <Button asChild variant="outline">
-          <Link to="/quotes/$id" params={{ id: quoteId }}>
-            Retour au devis
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {action && <Button onClick={action.run}>{action.label}</Button>}
+          <Button asChild variant="outline">
+            <Link to="/quotes/$id" params={{ id: quoteId }}>
+              Retour au devis
+            </Link>
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );
