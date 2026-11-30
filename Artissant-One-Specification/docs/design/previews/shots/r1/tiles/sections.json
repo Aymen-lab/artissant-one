@@ -1,0 +1,52 @@
+{
+ "url": "http://127.0.0.1:5300/mobile-nav.html",
+ "views": {
+  "mobile": {
+   "width": 360,
+   "height": 780,
+   "navH": 0,
+   "scrollHeight": 780,
+   "screens": 1,
+   "sections": [
+    {
+     "n": 1,
+     "tag": "div",
+     "id": "",
+     "cls": "ph m",
+     "top": 68,
+     "h": 66,
+     "hScreens": 0.08,
+     "offGrid": 66,
+     "tiles": [
+      {
+       "file": "mobile-sec-01-a.jpg",
+       "scrollY": 0,
+       "cutTop": 68,
+       "height": 66
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tag": "section",
+     "id": "",
+     "cls": "sheet em kpis",
+     "top": 148,
+     "h": 137,
+     "hScreens": 0.18,
+     "offGrid": 137,
+     "tiles": [
+      {
+       "file": "mobile-sec-02-a.jpg",
+       "scrollY": 0,
+       "cutTop": 148,
+       "height": 137
+      }
+     ]
+    }
+   ],
+   "consoleErrors": []
+  }
+ },
+ "at": "2026-11-30T12:26:38.285Z"
+}

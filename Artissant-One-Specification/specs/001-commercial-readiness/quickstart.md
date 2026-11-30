@@ -13,7 +13,7 @@ npm run typecheck
 npm run lint
 npm test                      # Vitest: pure domain + golden calculation fixtures
 cmd /c "$S node scripts/supabase-test.mjs push"   # test project only: applies new migrations (ref-guarded)
-node scripts/pgtap.mjs          # TO BUILD (R-01): pgTAP on the test project: authorization, tenant isolation, RPC preconditions, concurrency
+cmd /c "$S node scripts/pgtap.mjs"   # pgTAP on the test project, each file in begin … rollback (R-01)
 npm run build
 ```
 All six must pass. Regenerate types after any migration:
@@ -32,12 +32,12 @@ Each phase passes only when its journey specs meet the budgets in plan.md "Exper
 ## 3. Test fixtures
 Browser and demo data: `supabase/seed.sql` (applied to the test project). It creates Menuiserie Atlas Alu and Alu Carthage Fermetures, each with `owner.`, `admin.` and `sales.<company>@demo.artissant.test` users, plus customers, products and quotes across the lifecycle (see test-environment.md §4).
 
-pgTAP fixtures, still to be built (T004): `supabase/tests/fixtures/` seeds:
+pgTAP fixtures (T004, `supabase/tests/fixtures/00_fixtures.sql`) create, inside each test transaction:
 - Companies **A** and **B**, each with users `owner@`, `admin@` and `sales@`.
 - Customers of both types.
 - Quotes in every lifecycle state.
 
-pgTAP helpers `tests.authenticate_as('<email>')` set `request.jwt.claims` so tests run as a specific user.
+pgTAP helpers: `tests.authenticate_as('<email>')` sets `request.jwt.claims` and switches to the `authenticated` role so RLS applies; `tests.clear_authentication()` returns to the session role; `tests.id('<key>')` returns a fixture id. Users are `owner@a.fixture.artissant.test` and so on. Customer types arrive with T035.
 
 ## 4. Phase-specific manual checks
 

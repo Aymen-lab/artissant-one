@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plus · Artissant-One</title>
+<link rel="preload" href="fonts/barlow-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-semi-condensed-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="previews.css">
+<style>
+  .more { list-style: none; margin: 0; padding: 0; }
+  .more a { display: flex; align-items: center; gap: 14px; min-height: 52px; padding-inline: 4px; color: var(--ink); text-decoration: none; font-weight: 500; font-size: 16px; }
+  .more li + li a { border-top: 1px solid var(--line); }
+  .more .end { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  .more .count { background: var(--ink); color: #fff; font: 600 12px/16px var(--f-cond); padding: 2px 8px; border-radius: 999px; }
+  .more .sub { display: block; font-size: 13px; line-height: 16px; color: var(--muted); font-weight: 400; }
+  .ws { display: flex; align-items: center; gap: 12px; padding: 4px 4px 14px; border-bottom: 1.5px solid var(--ink); margin-bottom: 4px; }
+  .panel { bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .ws b { font: 600 18px/22px var(--f-cond); display: block; }
+</style>
+</head>
+<body>
+<!-- Preview: mobile navigation with the "Plus" sheet open. FR-077/FR-078, D11.8, UXR-001/003. -->
+<div class="app">
+  <header class="topbar">
+    <span class="t">Accueil</span>
+    <span class="tb"><svg class="i"><use href="icons.svg#i-file-plus"/></svg></span>
+  </header>
+  <main class="main" aria-hidden="true">
+    <div class="ph m slim"><div class="muted" style="font-size:14px;line-height:20px">Lundi 30 novembre · <b style="color:var(--ink);font-weight:600">3 urgences</b></div></div>
+    <section class="sheet em kpis">
+      <div class="kpi"><span class="label">Encaissement net</span><span class="fig">24 860,000<span class="cur">TND</span></span><span class="cote">1–30 nov.</span></div>
+      <div class="kpi"><span class="label">Facturé non réglé</span><span class="fig">9 735,500<span class="cur">TND</span></span><span class="cote">au 30 nov.</span></div>
+    </section>
+  </main>
+
+  <div class="scrim"></div>
+  <section class="panel" id="more" role="dialog" aria-modal="true" aria-labelledby="more-h">
+    <div class="handle"></div>
+    <div class="hd"><h2 id="more-h" class="sr">Plus</h2>
+      <div style="flex:1"><b style="font:600 18px/22px var(--f-cond);display:block">Menuiserie Atlas</b><span class="muted" style="font-size:13px">Karim Ben Salah · Propriétaire</span></div>
+      <button class="btn icon" type="button" aria-label="Fermer le menu Plus"><svg class="i" aria-hidden="true"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+    <div class="bd" style="padding-top:4px">
+      <ul class="more">
+        <li><a href="#"><svg class="i" aria-hidden="true"><use href="icons.svg#i-list-checks"/></svg><span>Actions<span class="sub">3 urgentes · 4 à venir · 5 routine</span></span><span class="end"><span class="sr">, 12 à traiter</span><span class="count" aria-hidden="true">12</span><svg class="i sm" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></span></a></li>
+        <li><a href="#"><svg class="i" aria-hidden="true"><use href="icons.svg#i-package"/></svg><span>Catalogue<span class="sub">raccourcis pour les lignes de devis</span></span><span class="end"><svg class="i sm" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></span></a></li>
+        <li><a href="#"><svg class="i" aria-hidden="true"><use href="icons.svg#i-truck"/></svg><span>Documents<span class="sub">bons de livraison</span></span><span class="end"><svg class="i sm" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></span></a></li>
+        <li><a href="#"><svg class="i" aria-hidden="true"><use href="icons.svg#i-settings"/></svg><span>Paramètres<span class="sub">entreprise, fiscalité, membres</span></span><span class="end"><svg class="i sm" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></span></a></li>
+        <li><a href="#" style="color:var(--muted)"><svg class="i" aria-hidden="true"><use href="icons.svg#i-log-out"/></svg><span>Se déconnecter</span></a></li>
+      </ul>
+    </div>
+  </section>
+
+  <nav class="bottomnav" aria-label="Navigation" style="z-index:30">
+    <a href="home.html" aria-current="page"><svg class="i" aria-hidden="true"><use href="icons.svg#i-house"/></svg>Accueil</a>
+    <a href="customer.html"><svg class="i" aria-hidden="true"><use href="icons.svg#i-users"/></svg>Clients</a>
+    <a href="quote-editor.html"><svg class="i" aria-hidden="true"><use href="icons.svg#i-file-text"/></svg>Devis</a>
+    <a href="invoice.html"><svg class="i" aria-hidden="true"><use href="icons.svg#i-receipt"/></svg>Factures</a>
+    <button type="button" class="open" aria-expanded="true" aria-controls="more"><svg class="i" aria-hidden="true"><use href="icons.svg#i-ellipsis"/></svg>Plus<span class="sr">, 12 actions à traiter</span><span class="badge" aria-hidden="true">12</span></button>
+  </nav>
+</div>
+</body>
+</html>

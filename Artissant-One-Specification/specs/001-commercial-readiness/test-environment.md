@@ -112,7 +112,7 @@ Every business row was created through the app's RPCs, impersonating the relevan
 
 ## 7. Open items (not done in T003)
 
-- **pgTAP** (R-01): the `pgtap` extension is not yet installed on the test project, and `supabase test db` needs Docker. The Node runner `scripts/pgtap.mjs` and the reset script `scripts/test-db-reset.mjs` described in R-01 are still to be built, with the T004/T005 fixtures.
+- **pgTAP** (R-01): *done 2026-11-30.* `scripts/pgtap.mjs` (`npm run db:test:pgtap`, password via `cortex secret run`) connects through the session pooler in `supabase/.temp/pooler-url`, ref-guarded. Each `supabase/tests/*.test.sql` runs in `begin … rollback` with `create extension pgtap` and the fixtures inside the transaction, so the extension, fixtures and test writes never persist, and `scripts/test-db-reset.mjs` is not needed. Verified: smoke 12/12; a deliberately failing test is reported as failed; afterwards no `tests` schema, `pgtap` extension or fixture user remains.
 - **T002a journeys:** the route baseline is complete. The J1–J10 journey captures with measured taps and routes still have to be recorded against audit §3.
-- **T006:** `src/integrations/supabase/types.ts` is stale. `node scripts/supabase-test.mjs types` regenerates it from the test project (verified to include `invoice_lines`, `delivery_notes` and `products`), but it was not overwritten because the file has uncommitted local edits.
+- **T006:** *done 2026-11-30.* `types.ts` regenerated from the test project; the app typechecks and the Playwright suite still passes (73 passed, 14 skipped).
 - **Auth settings on the test project:** if sign-up journeys are tested, configure email confirmation and SMTP so that `@demo.artissant.test` mail does not bounce on the default mailer.

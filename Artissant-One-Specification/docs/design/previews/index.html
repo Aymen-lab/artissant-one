@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artissant-One · Aperçus de conception (D09)</title>
+<link rel="stylesheet" href="previews.css">
+<style>
+  body { background-color: var(--ground); }
+  .g { max-width: 1680px; margin: 0 auto; padding: 32px 32px 64px; display: grid; gap: 40px; }
+  .g header h1 { font: 600 30px/34px var(--f-cond); }
+  .g header p { color: var(--muted); max-width: 72ch; margin-top: 8px; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+  .pair h2 { grid-column: 1 / -1; font: 600 17px/22px var(--f-cond); letter-spacing: 0.06em; text-transform: uppercase; }
+  .pair img { width: 100%; height: auto; display: block; border: 1px solid var(--line-strong); background: var(--paper); }
+  .pair figure { margin: 0; display: grid; gap: 6px; }
+  .pair figcaption { font-size: 12px; color: var(--muted); }
+  .pair a { font-size: 13px; }
+  @media (max-width: 900px) { .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="g">
+  <header>
+    <h1>Artissant-One · aperçus de conception</h1>
+    <p>Prototype statique « Workshop Shop Drawing » (D09). Données synthétiques d'un seul atelier fictif ; les montants se recoupent d'un écran à l'autre. Ce ne sont pas des écrans de l'application : aucune logique, aucune donnée réelle.</p>
+  </header>
+  <section class="pair"><h2>Accueil</h2>
+    <figure><img src="shots/final/home-1440.png" alt="Accueil, bureau 1440 px"><figcaption>1440 px · <a href="home.html">ouvrir</a></figcaption></figure>
+    <figure><img src="shots/final/home-390.png" alt="Accueil, mobile 390 px"><figcaption>390 px</figcaption></figure></section>
+  <section class="pair"><h2>Fiche client</h2>
+    <figure><img src="shots/final/customer-1440.png" alt="Fiche client, bureau"><figcaption>1440 px · <a href="customer.html">ouvrir</a></figcaption></figure>
+    <figure><img src="shots/final/customer-390.png" alt="Fiche client, mobile"><figcaption>390 px</figcaption></figure></section>
+  <section class="pair"><h2>Éditeur de devis</h2>
+    <figure><img src="shots/final/quote-editor-1440-full.png" alt="Éditeur de devis, bureau"><figcaption>1440 px, page entière · <a href="quote-editor.html">ouvrir</a></figcaption></figure>
+    <figure><img src="shots/final/quote-editor-390.png" alt="Éditeur de devis, mobile"><figcaption>390 px</figcaption></figure></section>
+  <section class="pair"><h2>Devis accepté</h2>
+    <figure><img src="shots/final/accepted-1440-full.png" alt="Devis accepté, bureau"><figcaption>1440 px, page entière · <a href="accepted.html">ouvrir</a></figcaption></figure>
+    <figure><img src="shots/final/accepted-390.png" alt="Devis accepté, mobile"><figcaption>390 px</figcaption></figure></section>
+  <section class="pair"><h2>Facture</h2>
+    <figure><img src="shots/final/invoice-1440.png" alt="Facture, bureau"><figcaption>1440 px · <a href="invoice.html">ouvrir</a></figcaption></figure>
+    <figure><img src="shots/final/invoice-390.png" alt="Facture, mobile"><figcaption>390 px</figcaption></figure></section>
+  <section class="pair"><h2>Navigation mobile</h2>
+    <figure><img src="shots/final/home-360.png" alt="Accueil à 360 px, barre de navigation"><figcaption>360 px · barre du bas</figcaption></figure>
+    <figure><img src="shots/final/mobile-nav-390.png" alt="Feuille Plus ouverte"><figcaption>390 px · feuille « Plus » · <a href="mobile-nav.html">ouvrir</a></figcaption></figure></section>
+</div>
+</body>
+</html>

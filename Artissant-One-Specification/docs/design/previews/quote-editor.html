@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Devis DEV-26-0455 · Brouillon · Artissant-One</title>
+<link rel="preload" href="fonts/barlow-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-semi-condensed-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="previews.css">
+</head>
+<body class="task">
+<!-- Preview: Quote editor (draft). Static prototype, synthetic data. FR-009–FR-025, UXR-004/006/007/013/015. -->
+<div class="app">
+  <aside class="rail" aria-label="Navigation principale">
+    <div class="wordmark">Artissant-One</div>
+    <div class="workshop">Menuiserie Atlas · Sfax</div>
+    <nav>
+      <a href="home.html"><svg class="i" aria-hidden="true"><use href="icons.svg#i-house"/></svg>Accueil</a>
+      <a href="customer.html"><svg class="i" aria-hidden="true"><use href="icons.svg#i-users"/></svg>Clients</a>
+      <a href="quote-editor.html" aria-current="page"><svg class="i" aria-hidden="true"><use href="icons.svg#i-file-text"/></svg>Devis</a>
+      <a href="invoice.html"><svg class="i" aria-hidden="true"><use href="icons.svg#i-receipt"/></svg>Factures</a>
+      <a href="#"><svg class="i" aria-hidden="true"><use href="icons.svg#i-list-checks"/></svg>Actions<span class="sr">, 12 à traiter</span><span class="count" aria-hidden="true">12</span></a>
+    </nav>
+    <div class="bottom">
+      <a href="#"><svg class="i" aria-hidden="true"><use href="icons.svg#i-settings"/></svg>Paramètres</a>
+      <div class="who">Karim Ben Salah<br><span style="color:#9fb0bd">Propriétaire</span></div>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <a class="tb" href="customer.html" aria-label="Fermer l'éditeur (modifications non enregistrées)"><svg class="i" aria-hidden="true"><use href="icons.svg#i-x"/></svg></a>
+    <span class="t">DEV-26-0455 · brouillon</span>
+  </header>
+
+  <main class="main">
+    <div class="page">
+      <a class="back desk" href="customer.html"><svg class="i sm" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg>Nadia Ferchichi</a>
+      <div class="ph">
+        <div>
+          <h1>DEV-26-0455 · Garde-corps et porte d'entrée</h1>
+          <div class="meta" style="margin-top:6px">Brouillon · modifications non enregistrées · non visible par la cliente</div>
+        </div>
+      </div>
+      <div class="ph m">
+        <h1>Garde-corps et porte d'entrée</h1>
+        <div class="muted" style="font-size:13px">Brouillon · modifications non enregistrées</div>
+      </div>
+
+      <div class="cols">
+        <div class="stack">
+          <button class="sheet sum-row mob" type="button">
+            <svg class="i" aria-hidden="true"><use href="icons.svg#i-user"/></svg>
+            <span class="sum-tx"><span class="sr">Modifier le client et le chantier : </span><b>Nadia Ferchichi</b><span class="muted">Route de Tunis, Sfax · valable jusqu’au 30/12</span></span>
+            <svg class="i sm muted" aria-hidden="true"><use href="icons.svg#i-pencil"/></svg>
+          </button>
+          <section class="sheet pad desk" aria-labelledby="cl-h" style="display:grid;gap:14px">
+            <h2 class="sec" id="cl-h">Client et chantier</h2>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <span class="chip" style="height:36px;padding-inline:10px"><svg class="i" aria-hidden="true"><use href="icons.svg#i-user"/></svg><b style="font-weight:600">Nadia Ferchichi</b><span class="k">98 412 305</span></span>
+              <button class="btn ghost sm" type="button">Changer de client</button>
+            </div>
+            <div class="line-grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+              <div class="field"><label for="f-site">Adresse du chantier</label><span class="input"><input id="f-site" value="Route de Tunis, Sfax" autocomplete="street-address"><svg class="i sm muted" aria-hidden="true"><use href="icons.svg#i-map-pin"/></svg></span></div>
+              <div class="field"><label for="f-valid">Valable jusqu'au</label><span class="input"><input id="f-valid" value="30/12/2026"></span></div>
+            </div>
+          </section>
+
+          <section class="sheet" aria-labelledby="ln-h">
+            <div class="sec-row"><h2 class="sec" id="ln-h">Lignes</h2><span class="end muted">3 lignes · cotes en mm</span></div>
+
+            <div class="line" style="border-top:1px solid var(--line)">
+              <div class="hd"><span class="n">1</span><b>Fenêtre coulissante alu, double vitrage</b><span class="tot">1 612,800</span></div>
+              <div><span class="seg" role="group" aria-label="Unité de facturation"><button type="button" aria-pressed="true">m²</button><button type="button" aria-pressed="false">ml</button><button type="button" aria-pressed="false">pièce</button></span></div>
+              <div class="body" style="display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:20px;align-items:center">
+                <div class="drawing" aria-hidden="true">
+                  <span class="cote w">1 200 mm</span>
+                  <span class="cote h">1 400 mm</span>
+                  <span class="frame"></span>
+                </div>
+                <div style="display:grid;gap:12px">
+                  <div class="dim">
+                    <div class="field"><label for="f-w">Largeur</label><span class="input focus"><input id="f-w" class="num" inputmode="numeric" value="1200"><span class="u">mm</span></span></div>
+                    <span class="times" aria-hidden="true">×</span>
+                    <div class="field"><label for="f-h">Hauteur</label><span class="input"><input id="f-h" class="num" inputmode="numeric" value="1400"><span class="u">mm</span></span></div>
+                    <span class="area" aria-live="polite">= 1,680 m²</span>
+                  </div>
+                  <div class="line-grid qp">
+                    <div class="field"><label for="f-q">Quantité</label><span class="input"><input id="f-q" class="num" inputmode="numeric" value="2"></span></div>
+                    <div class="field" style="grid-column:span 2"><label for="f-p">Prix unitaire HT</label><span class="input"><input id="f-p" class="num" inputmode="decimal" value="480,000"><span class="u">TND/m²</span></span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="formula">1,680 m² × 2 × 480,000 = <b>1 612,800 TND HT</b></div>
+            </div>
+
+            <div class="line">
+              <div class="hd"><span class="n">2</span><b>Garde-corps inox, terrasse</b><span class="chip">ml</span><span class="tot">1 302,000</span></div>
+              <div class="formula">6 200 mm = 6,200 ml × 1 × 210,000 = <b>1 302,000 TND HT</b></div>
+            </div>
+            <div class="line">
+              <div class="hd"><span class="n">3</span><b>Porte d'entrée alu</b><span class="chip">pièce</span><span class="tot">2 450,000</span></div>
+              <div class="formula">900 × 2 150 mm (non facturé) · 1 × 2 450,000 = <b>2 450,000 TND HT</b></div>
+            </div>
+            <div class="pad" style="border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn" type="button"><svg class="i" aria-hidden="true"><use href="icons.svg#i-plus"/></svg>Ajouter une ligne</button>
+              <button class="btn ghost" type="button"><svg class="i" aria-hidden="true"><use href="icons.svg#i-package"/></svg>Depuis le catalogue</button>
+            </div>
+          </section>
+
+          <section class="sheet" aria-labelledby="co-h">
+            <div class="sec-row"><h2 class="sec" id="co-h">Conditions</h2><span class="end muted">TVA 19 % (taux de l'atelier) · sans acompte demandé</span></div>
+          </section>
+          <section class="sheet" aria-labelledby="no-h">
+            <div class="sec-row"><h2 class="sec" id="no-h">Notes</h2><span class="end muted">1 note interne · jamais imprimée</span></div>
+          </section>
+        </div>
+
+        <aside class="stack desk" style="position:sticky;top:28px">
+          <section class="sheet em" aria-labelledby="tt-h">
+            <div class="sec-row"><h2 class="sec" id="tt-h">Total du devis</h2></div>
+            <dl class="totals" style="padding-top:0">
+              <dt>Total HT</dt><dd>5 364,800</dd>
+              <dt>TVA 19 %</dt><dd>1 019,312</dd>
+              <dt class="grand">Total TTC</dt><dd class="grand">6 384,112<span class="cur">TND</span></dd>
+            </dl>
+            <div class="pad" style="display:grid;gap:8px;border-top:1px solid var(--line)">
+              <button class="btn primary" type="button">Enregistrer le brouillon</button>
+              <button class="btn" type="button">Aperçu client</button>
+            </div>
+          </section>
+          <p class="muted" style="font-size:13px;line-height:18px">L'envoi se fait depuis l'aperçu. Rien n'est communiqué à la cliente tant que vous n'avez pas confirmé l'envoi.</p>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <div class="actionbar">
+    <div class="sum"><span class="num">6 384,112</span><small>TTC · 3 lignes</small></div>
+    <button class="btn alt" type="button">Aperçu</button>
+    <button class="btn primary" type="button" style="flex:0 0 auto;padding-inline:18px">Enregistrer</button>
+  </div>
+</div>
+</body>
+</html>
