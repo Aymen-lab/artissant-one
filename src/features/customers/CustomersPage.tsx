@@ -1,9 +1,9 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, numericInputProps } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -11,7 +11,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
@@ -31,48 +30,71 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Plus, Phone, MessageCircle, Pencil, Trash2 } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { StateChip } from "@/components/ui/state-chip";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  MessageCircle,
+  MoreHorizontal,
+  Pencil,
+  Phone,
+  Search,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
 import { toast } from "sonner";
-import { EmptyState } from "@/shared/components";
+import { EmptyState, InlineError, ListSkeleton, usePageHeader } from "@/shared/components";
+import {
+  CUSTOMER_RISK_STATE,
+  CUSTOMER_STATE,
+  stateLabels,
+  stateToken,
+} from "@/shared/lib/state-tokens";
 import { archiveCustomer, saveCustomer } from "./customers.api";
 import { useCustomers } from "./customers.hooks";
 import type { Customer as Cust } from "./customers.types";
+import { CUSTOMERS_COPY as C } from "./customers.copy";
 
-const STATUS_LABEL: Record<string, string> = {
-  lead: "Prospect",
-  active: "Actif",
-  inactive: "Inactif",
-};
-const RISK_LABEL: Record<string, string> = { low: "Faible", medium: "Moyen", high: "Élevé" };
-const RISK_COLOR: Record<string, string> = {
-  low: "bg-success/15 text-success",
-  medium: "bg-warning/15 text-warning",
-  high: "bg-destructive/15 text-destructive",
-};
+const STATUS_LABEL = stateLabels(CUSTOMER_STATE);
+const RISK_LABEL = { low: "Faible", medium: "Moyen", high: "Élevé" } as const;
 
 export function CustomersPage() {
   const { profile } = useAuth();
   const cid = profile?.company_id;
   const qc = useQueryClient();
   const nav = useNavigate();
-  const [q, setQ] = useState("");
+  const { q = "" } = useSearch({ from: "/_app/customers/" });
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Cust | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Cust | null>(null);
   const [archiveReason, setArchiveReason] = useState("");
 
-  const { data: list = [], error: customersError } = useCustomers(cid);
+  const openNew = () => {
+    setEditing(null);
+    setOpen(true);
+  };
+  usePageHeader({
+    title: C.title,
+    action: { label: C.newCustomer, icon: UserPlus, onClick: openNew },
+  });
+
+  const { data: list = [], error, isLoading, refetch, isRefetching } = useCustomers(cid);
 
   useEffect(() => {
-    if (!customersError) return;
-    console.error("[customers] failed to load customers", customersError);
-    toast.error(`Impossible de charger les clients: ${customersError.message}`);
-  }, [customersError]);
+    if (error) console.error("[customers] failed to load customers", error);
+  }, [error]);
 
+  const setQ = (value: string) =>
+    nav({ to: "/customers", search: { q: value || undefined }, replace: true });
+
+  const needle = q.toLowerCase();
   const filtered = list.filter(
-    (c) => c.name.toLowerCase().includes(q.toLowerCase()) || c.phone?.includes(q),
+    (c) => c.name.toLowerCase().includes(needle) || c.phone?.includes(q),
   );
 
   const refresh = () => {
@@ -85,123 +107,186 @@ export function CustomersPage() {
     if (!deleteTarget) return;
     try {
       await archiveCustomer(deleteTarget.id, archiveReason);
-      toast.success("Client archivé");
+      toast.success(C.archived);
       refresh();
     } catch (error: any) {
-      toast.error(error?.message || "Erreur lors de l'archivage du client");
+      toast.error(error?.message || C.archiveFailed);
     }
     setDeleteTarget(null);
     setArchiveReason("");
   };
 
   return (
-    <div className="space-y-5 max-w-6xl">
-      <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+    <div className="grid grid-cols-1 gap-4">
+      <div className="relative sm:max-w-sm">
+        <Search
+          className="pointer-events-none absolute start-3 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
         <Input
-          placeholder="Rechercher par nom ou téléphone…"
+          type="search"
+          aria-label={C.search}
+          placeholder={C.search}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="sm:max-w-sm"
+          className="ps-10"
         />
-        <Dialog
-          open={open}
-          onOpenChange={(o) => {
-            setOpen(o);
-            if (!o) setEditing(null);
-          }}
-        >
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="size-4 me-2" />
-              Nouveau client
-            </Button>
-          </DialogTrigger>
-          <CustomerDialog
-            cid={cid!}
-            editing={editing}
-            open={open}
-            onSaved={() => {
-              setOpen(false);
-              setEditing(null);
-              refresh();
-            }}
-          />
-        </Dialog>
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          {filtered.length === 0 ? (
-            <EmptyState description="Aucun client. Ajoutez votre premier." />
-          ) : (
-            <div className="divide-y">
-              {filtered.map((c) => (
-                <div
-                  key={c.id}
-                  role="button"
-                  onClick={() => nav({ to: "/customers/$id", params: { id: c.id } })}
-                  className="flex items-center gap-3 p-4 cursor-pointer hover:bg-muted/30"
+      {isLoading ? (
+        <ListSkeleton rows={6} />
+      ) : error ? (
+        <InlineError title={C.loadError} onRetry={() => refetch()} retrying={isRefetching} />
+      ) : list.length === 0 ? (
+        <EmptyState
+          title={C.emptyTitle}
+          description={C.emptyText}
+          action={
+            <Button onClick={openNew}>
+              <UserPlus aria-hidden="true" />
+              {C.newCustomer}
+            </Button>
+          }
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          title={C.noMatchTitle}
+          description={C.noMatchText}
+          action={
+            <Button variant="outline" onClick={() => setQ("")}>
+              {C.clearSearch}
+            </Button>
+          }
+        />
+      ) : (
+        <section aria-label={C.listLabel} className="rounded-sm border border-line bg-paper">
+          <ul>
+            {filtered.map((c) => (
+              <li
+                key={c.id}
+                className="relative flex items-center gap-3 border-t border-line px-3.5 py-3 first:border-t-0 hover:bg-row-hover md:px-4"
+              >
+                <span
+                  aria-hidden="true"
+                  className="grid size-9 shrink-0 place-items-center rounded-sm bg-ground font-display font-semibold text-ink"
                 >
-                  <div className="size-10 rounded-full bg-primary/10 grid place-items-center font-semibold text-primary shrink-0">
-                    {c.name.charAt(0).toUpperCase()}
+                  {c.name.charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to="/customers/$id"
+                    params={{ id: c.id }}
+                    className="block truncate font-semibold text-ink after:absolute after:inset-0 hover:underline"
+                  >
+                    {c.name}
+                  </Link>
+                  <div className="truncate text-[13px] leading-[18px] text-muted-foreground">
+                    {c.phone || c.whatsapp || "—"}
+                    {c.address ? ` · ${c.address}` : ""}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium">{c.name}</span>
-                      <Badge variant="secondary" className="text-[10px]">
-                        {STATUS_LABEL[c.status]}
-                      </Badge>
-                      <span
-                        className={`text-[10px] rounded px-1.5 py-0.5 ${RISK_COLOR[c.risk_level]}`}
-                      >
-                        Risque: {RISK_LABEL[c.risk_level]}
-                      </span>
-                    </div>
-                    <div className="text-xs text-muted-foreground truncate">
-                      {c.phone || c.whatsapp || "—"} {c.address ? `• ${c.address}` : ""}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                    {c.phone && (
-                      <a
-                        href={`tel:${c.phone}`}
-                        className="size-8 grid place-items-center rounded hover:bg-muted"
-                      >
-                        <Phone className="size-4" />
-                      </a>
-                    )}
-                    {c.whatsapp && (
-                      <a
-                        href={`https://wa.me/${c.whatsapp.replace(/\D/g, "")}`}
-                        target="_blank"
-                        rel="noopener"
-                        className="size-8 grid place-items-center rounded hover:bg-muted text-success"
-                      >
-                        <MessageCircle className="size-4" />
-                      </a>
-                    )}
-                    <button
-                      onClick={() => {
-                        setEditing(c);
-                        setOpen(true);
-                      }}
-                      className="size-8 grid place-items-center rounded hover:bg-muted"
-                    >
-                      <Pencil className="size-4" />
-                    </button>
-                    <button
-                      onClick={() => setDeleteTarget(c)}
-                      className="size-8 grid place-items-center rounded hover:bg-muted text-destructive"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
+                  <div className="mt-1 hidden flex-wrap gap-1.5 sm:flex">
+                    <StateChip state={stateToken(CUSTOMER_STATE, c.status)} />
+                    <StateChip state={stateToken(CUSTOMER_RISK_STATE, c.risk_level)} />
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                <div className="relative z-10 flex items-center gap-1">
+                  {c.phone && (
+                    <a
+                      href={`tel:${c.phone}`}
+                      aria-label={C.call(c.name)}
+                      className={buttonVariants({
+                        variant: "ghost",
+                        size: "icon",
+                        className: "text-ink",
+                      })}
+                    >
+                      <Phone aria-hidden="true" />
+                    </a>
+                  )}
+                  {c.whatsapp && (
+                    <a
+                      href={`https://wa.me/${c.whatsapp.replace(/\D/g, "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={C.whatsapp(c.name)}
+                      className={buttonVariants({ variant: "ghost", size: "icon" })}
+                    >
+                      <MessageCircle aria-hidden="true" />
+                    </a>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="hidden text-ink sm:inline-flex"
+                    aria-label={C.edit(c.name)}
+                    onClick={() => {
+                      setEditing(c);
+                      setOpen(true);
+                    }}
+                  >
+                    <Pencil aria-hidden="true" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="hidden text-red hover:bg-red-soft hover:text-red sm:inline-flex"
+                    aria-label={C.archive(c.name)}
+                    onClick={() => setDeleteTarget(c)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-ink sm:hidden"
+                        aria-label={C.more(c.name)}
+                      >
+                        <MoreHorizontal aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setEditing(c);
+                          setOpen(true);
+                        }}
+                      >
+                        <Pencil className="size-4" aria-hidden="true" />
+                        {C.editShort}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem className="text-red" onClick={() => setDeleteTarget(c)}>
+                        <Trash2 className="size-4" aria-hidden="true" />
+                        {C.archiveShort}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <Dialog
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) setEditing(null);
+        }}
+      >
+        <CustomerDialog
+          cid={cid!}
+          editing={editing}
+          open={open}
+          onSaved={() => {
+            setOpen(false);
+            setEditing(null);
+            refresh();
+          }}
+        />
+      </Dialog>
 
       <AlertDialog
         open={!!deleteTarget}
@@ -214,24 +299,24 @@ export function CustomersPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Archiver {deleteTarget?.name} ?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Le client restera dans l'historique, mais il sera masque des listes courantes. Les
-              devis, factures et relances associes restent conserves.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{C.archiveTitle(deleteTarget?.name ?? "")}</AlertDialogTitle>
+            <AlertDialogDescription>{C.archiveText}</AlertDialogDescription>
           </AlertDialogHeader>
-          <Textarea
-            value={archiveReason}
-            onChange={(e) => setArchiveReason(e.target.value)}
-            placeholder="Motif optionnel"
-          />
+          <div className="grid gap-1.5">
+            <Label htmlFor="customer-archive-reason">{C.archiveReason}</Label>
+            <Textarea
+              id="customer-archive-reason"
+              value={archiveReason}
+              onChange={(e) => setArchiveReason(e.target.value)}
+            />
+          </div>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{C.cancel}</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className={buttonVariants({ variant: "danger" })}
             >
-              Archiver le client
+              {C.archiveConfirm}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -280,14 +365,14 @@ function CustomerDialog({
   }, [open, editing]);
 
   const save = async () => {
-    if (!f.name.trim()) return toast.error("Nom requis");
+    if (!f.name.trim()) return toast.error(C.nameRequired);
     setBusy(true);
     try {
       await saveCustomer({ companyId: cid, values: f, editingId: editing?.id });
-      toast.success(editing ? "Modifié" : "Client ajouté");
+      toast.success(editing ? C.saved : C.added);
       onSaved();
     } catch (error: any) {
-      toast.error(error?.message || "Erreur lors de la sauvegarde");
+      toast.error(error?.message || C.saveFailed);
     }
     setBusy(false);
   };
@@ -295,39 +380,54 @@ function CustomerDialog({
   return (
     <DialogContent className="max-w-lg">
       <DialogHeader>
-        <DialogTitle>{editing ? "Modifier le client" : "Nouveau client"}</DialogTitle>
+        <DialogTitle>{editing ? C.dialogEdit : C.dialogNew}</DialogTitle>
       </DialogHeader>
       <div className="grid gap-3">
-        <div>
-          <Label>Nom *</Label>
-          <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        <div className="grid gap-1.5">
+          <Label htmlFor="customer-name">{C.name}</Label>
+          <Input
+            id="customer-name"
+            required
+            autoComplete="name"
+            value={f.name}
+            onChange={(e) => setF({ ...f, name: e.target.value })}
+          />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Téléphone</Label>
-            <Input value={f.phone ?? ""} onChange={(e) => setF({ ...f, phone: e.target.value })} />
-          </div>
-          <div>
-            <Label>WhatsApp</Label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="customer-phone">{C.phone}</Label>
             <Input
+              id="customer-phone"
+              {...numericInputProps("phone")}
+              value={f.phone ?? ""}
+              onChange={(e) => setF({ ...f, phone: e.target.value })}
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="customer-whatsapp">{C.whatsappField}</Label>
+            <Input
+              id="customer-whatsapp"
+              {...numericInputProps("phone")}
               value={f.whatsapp ?? ""}
               onChange={(e) => setF({ ...f, whatsapp: e.target.value })}
               placeholder="+216…"
             />
           </div>
         </div>
-        <div>
-          <Label>Adresse</Label>
+        <div className="grid gap-1.5">
+          <Label htmlFor="customer-address">{C.address}</Label>
           <Input
+            id="customer-address"
+            autoComplete="street-address"
             value={f.address ?? ""}
             onChange={(e) => setF({ ...f, address: e.target.value })}
           />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Statut</Label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="customer-status">{C.status}</Label>
             <Select value={f.status} onValueChange={(v) => setF({ ...f, status: v })}>
-              <SelectTrigger>
+              <SelectTrigger id="customer-status">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -339,10 +439,10 @@ function CustomerDialog({
               </SelectContent>
             </Select>
           </div>
-          <div>
-            <Label>Niveau de risque</Label>
+          <div className="grid gap-1.5">
+            <Label htmlFor="customer-risk">{C.risk}</Label>
             <Select value={f.risk_level} onValueChange={(v) => setF({ ...f, risk_level: v })}>
-              <SelectTrigger>
+              <SelectTrigger id="customer-risk">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -355,9 +455,10 @@ function CustomerDialog({
             </Select>
           </div>
         </div>
-        <div>
-          <Label>Notes</Label>
+        <div className="grid gap-1.5">
+          <Label htmlFor="customer-notes">{C.notes}</Label>
           <Textarea
+            id="customer-notes"
             value={f.notes ?? ""}
             onChange={(e) => setF({ ...f, notes: e.target.value })}
             rows={3}
@@ -366,7 +467,7 @@ function CustomerDialog({
       </div>
       <DialogFooter>
         <Button onClick={save} disabled={busy}>
-          {editing ? "Enregistrer" : "Ajouter"}
+          {editing ? C.save : C.add}
         </Button>
       </DialogFooter>
     </DialogContent>

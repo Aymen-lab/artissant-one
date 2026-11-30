@@ -1,0 +1,13 @@
+{
+  "route": "/quotes/c6780502-c2fc-4080-9b8e-b79fff2684e1",
+  "viewport": {
+    "width": 360,
+    "height": 780
+  },
+  "overflow": {
+    "scrollWidth": 360,
+    "clientWidth": 360,
+    "overflows": false
+  },
+  "axe": []
+}

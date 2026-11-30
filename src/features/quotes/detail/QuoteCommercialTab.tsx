@@ -7,19 +7,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { QUOTE_STATE, stateToken } from "@/shared/lib/state-tokens";
 import { formatTND, PRODUCT_TYPES, UNITS } from "@/shared/lib/format";
 import { Archive, Copy, FileText, GitBranch, Info, MoreHorizontal, Printer } from "lucide-react";
 import type { QuoteStatus } from "../quote-status";
 import type { QuoteRef, QuoteType } from "../quote.types";
 import type { QuoteCapabilities } from "../quote-capabilities";
-
-const STATUS_LABEL: Record<string, string> = {
-  draft: "Brouillon",
-  sent: "Envoyé",
-  follow_up: "Relance",
-  accepted: "Devis accepté",
-  rejected: "Refusé",
-};
 
 export function QuoteCommercialTab({
   q,
@@ -55,7 +48,7 @@ export function QuoteCommercialTab({
             <div className="min-w-0">
               <div className="truncate text-base font-semibold">{q.quote_number}</div>
               <div className="text-xs text-muted-foreground">
-                {STATUS_LABEL[status] ?? status} · {versionLabel(quoteType)}
+                {stateToken(QUOTE_STATE, status).label} · {versionLabel(quoteType)}
               </div>
             </div>
           </div>

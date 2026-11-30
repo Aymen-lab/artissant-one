@@ -16,17 +16,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ArrowLeft, Ban, CheckCircle2, Printer } from "lucide-react";
+import { Ban, CheckCircle2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { cancelDeliveryNote, markDeliveryNoteDelivered } from "./delivery-notes.api";
 import { DeliveryNoteDocument } from "./DeliveryNoteDocument";
 import { useDeliveryNote } from "./delivery-notes.hooks";
-
-const STATUS: Record<string, { label: string; cls: string }> = {
-  draft: { label: "Brouillon", cls: "bg-muted text-muted-foreground" },
-  delivered: { label: "Livre", cls: "bg-success/15 text-success" },
-  cancelled: { label: "Annule", cls: "bg-destructive/15 text-destructive" },
-};
+import { StateChip } from "@/components/ui/state-chip";
+import { usePageHeader } from "@/shared/components";
+import { DELIVERY_NOTE_STATE, stateToken } from "@/shared/lib/state-tokens";
 
 export function DeliveryNoteDetailPage({ id }: { id: string }) {
   const qc = useQueryClient();
@@ -36,11 +33,21 @@ export function DeliveryNoteDetailPage({ id }: { id: string }) {
   const [receivedBy, setReceivedBy] = useState("");
   const [cancelReason, setCancelReason] = useState("");
   const [busy, setBusy] = useState(false);
+  usePageHeader({
+    title: note?.delivery_number ?? "Bon de livraison",
+    meta: note?.customers?.name ?? undefined,
+    back: { to: "/delivery-notes", label: "Bons de livraison" },
+  });
 
   if (error) return <div className="text-sm text-destructive">Impossible de charger le bon.</div>;
-  if (!note) return <div className="text-muted-foreground">Chargement...</div>;
+  if (!note)
+    return (
+      <div role="status" className="text-muted-foreground">
+        Chargement…
+      </div>
+    );
 
-  const status = STATUS[note.status] ?? STATUS.draft;
+  const status = stateToken(DELIVERY_NOTE_STATE, note.status);
   const locked = note.status !== "draft";
 
   const refresh = () => {
@@ -57,11 +64,11 @@ export function DeliveryNoteDetailPage({ id }: { id: string }) {
     setBusy(true);
     try {
       await markDeliveryNoteDelivered(id, receivedBy);
-      toast.success("Bon marque comme livre");
+      toast.success("Bon marqué comme livré.");
       setDeliverOpen(false);
       refresh();
     } catch (e: any) {
-      toast.error(e?.message ?? "Impossible de marquer le bon comme livre");
+      toast.error(e?.message ?? "Impossible de marquer le bon comme livré.");
     } finally {
       setBusy(false);
     }
@@ -71,7 +78,7 @@ export function DeliveryNoteDetailPage({ id }: { id: string }) {
     setBusy(true);
     try {
       await cancelDeliveryNote(id, cancelReason);
-      toast.success("Bon annule");
+      toast.success("Bon annulé.");
       setCancelOpen(false);
       refresh();
     } catch (e: any) {
@@ -84,22 +91,13 @@ export function DeliveryNoteDetailPage({ id }: { id: string }) {
   return (
     <div className="space-y-5 max-w-5xl">
       <div className="flex items-center justify-between gap-3 flex-wrap no-print">
-        <div className="flex items-center gap-3">
-          <Link
-            to="/delivery-notes"
-            className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-4 me-1" />
-            Bons de livraison
-          </Link>
-          <Badge className={status.cls}>{status.label}</Badge>
-        </div>
+        <StateChip state={status} />
         <div className="flex gap-2">
           {!locked && (
             <>
               <Button variant="outline" size="sm" onClick={() => setDeliverOpen(true)}>
                 <CheckCircle2 className="size-4 me-2" />
-                Marquer comme livre
+                Marquer comme livré
               </Button>
               <Button variant="outline" size="sm" onClick={() => setCancelOpen(true)}>
                 <Ban className="size-4 me-2" />
@@ -129,7 +127,7 @@ export function DeliveryNoteDetailPage({ id }: { id: string }) {
       <AlertDialog open={deliverOpen} onOpenChange={setDeliverOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Marquer comme livre</AlertDialogTitle>
+            <AlertDialogTitle>Marquer comme livré</AlertDialogTitle>
             <AlertDialogDescription>
               Le bon sera verrouille et restera imprimable dans l'historique.
             </AlertDialogDescription>
@@ -137,7 +135,7 @@ export function DeliveryNoteDetailPage({ id }: { id: string }) {
           <Input
             value={receivedBy}
             onChange={(e) => setReceivedBy(e.target.value)}
-            placeholder="Recu par"
+            placeholder="Reçu par"
           />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Annuler</AlertDialogCancel>

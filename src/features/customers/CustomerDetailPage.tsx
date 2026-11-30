@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatTND } from "@/shared/lib/format";
 import {
-  ArrowLeft,
   Phone,
   MessageCircle,
   FileText,
@@ -14,41 +13,19 @@ import {
   AlertCircle,
   TrendingUp,
   Plus,
-  ExternalLink,
+  ChevronRight,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useCustomerWorkspace } from "./customers.hooks";
-
-const QUOTE_STATUS: Record<string, { label: string; cls: string }> = {
-  draft: { label: "Brouillon", cls: "bg-muted text-muted-foreground" },
-  sent: { label: "Envoyé", cls: "bg-primary/15 text-primary" },
-  follow_up: { label: "Relance", cls: "bg-warning/15 text-warning" },
-  accepted: { label: "Accepté", cls: "bg-success/15 text-success" },
-  rejected: { label: "Refusé", cls: "bg-destructive/15 text-destructive" },
-};
-
-const INVOICE_STATUS: Record<string, { label: string; cls: string }> = {
-  unpaid: { label: "Non payée", cls: "bg-muted text-muted-foreground" },
-  partial: { label: "Partiel", cls: "bg-warning/15 text-warning" },
-  paid: { label: "Payée", cls: "bg-success/15 text-success" },
-  overdue: { label: "En retard", cls: "bg-destructive/15 text-destructive" },
-};
-
-const RISK_LABEL: Record<string, string> = {
-  low: "Risque faible",
-  medium: "Risque moyen",
-  high: "Risque élevé",
-};
-const RISK_CLS: Record<string, string> = {
-  low: "bg-success/15 text-success",
-  medium: "bg-warning/15 text-warning",
-  high: "bg-destructive/15 text-destructive",
-};
-const STATUS_LABEL: Record<string, string> = {
-  lead: "Prospect",
-  active: "Actif",
-  inactive: "Inactif",
-};
+import { StateChip } from "@/components/ui/state-chip";
+import { usePageHeader } from "@/shared/components";
+import {
+  CUSTOMER_RISK_STATE,
+  CUSTOMER_STATE,
+  INVOICE_STATE,
+  QUOTE_STATE,
+  stateToken,
+} from "@/shared/lib/state-tokens";
 
 const fmtD = (d: string | null | undefined) => (d ? format(new Date(d), "dd/MM/yyyy") : "—");
 
@@ -58,8 +35,18 @@ export function CustomerDetailPage({ id }: { id: string }) {
   const nav = useNavigate();
 
   const { data, isLoading } = useCustomerWorkspace(id, !!cid);
+  usePageHeader({
+    title: data?.customer?.name ?? "Client",
+    back: { to: "/customers", label: "Clients" },
+    action: { label: "Nouveau devis", icon: Plus, to: "/quotes/new" },
+  });
 
-  if (isLoading) return <div className="text-muted-foreground">Chargement…</div>;
+  if (isLoading)
+    return (
+      <div role="status" className="text-muted-foreground">
+        Chargement…
+      </div>
+    );
   if (!data?.customer) return <div className="text-muted-foreground">Client introuvable.</div>;
 
   const { customer, quotes, invoices, payments, deliveryNotes } = data;
@@ -81,29 +68,12 @@ export function CustomerDetailPage({ id }: { id: string }) {
   // Recommended next action
   let nextAction: string | null = null;
   if (overdueAmount > 0) nextAction = `Relancer pour ${formatTND(overdueAmount)} en retard`;
-  else if (acceptedNotInvoiced > 0) nextAction = `Suivre ${acceptedNotInvoiced} devis accepte(s)`;
+  else if (acceptedNotInvoiced > 0) nextAction = `Suivre ${acceptedNotInvoiced} devis accepté(s)`;
   else if (pendingQuotes > 0) nextAction = `Faire un suivi sur ${pendingQuotes} devis en attente`;
   else if (totalBalance > 0) nextAction = `Encaisser le solde de ${formatTND(totalBalance)}`;
 
   return (
     <div className="space-y-5 max-w-5xl">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <Link
-            to="/customers"
-            className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-4 me-1" />
-            Clients
-          </Link>
-        </div>
-        <Button onClick={() => nav({ to: "/quotes/new" })}>
-          <Plus className="size-4 me-2" />
-          Nouveau devis
-        </Button>
-      </div>
-
       {/* Customer info card */}
       <Card>
         <CardContent className="p-5">
@@ -113,15 +83,9 @@ export function CustomerDetailPage({ id }: { id: string }) {
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl font-display font-semibold">{customer.name}</h1>
-                <Badge variant="secondary">
-                  {STATUS_LABEL[customer.status] ?? customer.status}
-                </Badge>
-                <span
-                  className={`text-xs rounded px-2 py-0.5 font-medium ${RISK_CLS[customer.risk_level]}`}
-                >
-                  {RISK_LABEL[customer.risk_level]}
-                </span>
+                <p className="sr-only">{customer.name}</p>
+                <StateChip state={stateToken(CUSTOMER_STATE, customer.status)} />
+                <StateChip state={stateToken(CUSTOMER_RISK_STATE, customer.risk_level)} />
               </div>
               {customer.address && (
                 <div className="text-sm text-muted-foreground mt-1">{customer.address}</div>
@@ -135,7 +99,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
               {customer.phone && (
                 <a
                   href={`tel:${customer.phone}`}
-                  className="inline-flex items-center gap-1.5 text-sm border rounded-md px-3 py-1.5 hover:bg-muted"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-sm border-[1.5px] border-ink bg-paper px-3 text-sm font-semibold hover:bg-hover md:h-10"
                 >
                   <Phone className="size-4" />
                   {customer.phone}
@@ -145,8 +109,8 @@ export function CustomerDetailPage({ id }: { id: string }) {
                 <a
                   href={`https://wa.me/${customer.whatsapp.replace(/\D/g, "")}`}
                   target="_blank"
-                  rel="noopener"
-                  className="inline-flex items-center gap-1.5 text-sm border rounded-md px-3 py-1.5 hover:bg-muted text-success"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-sm border-[1.5px] border-ink bg-paper px-3 text-sm font-semibold hover:bg-hover md:h-10"
                 >
                   <MessageCircle className="size-4" />
                   WhatsApp
@@ -240,10 +204,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
           ) : (
             <div className="divide-y">
               {quotes.map((q: any) => {
-                const s = QUOTE_STATUS[q.status] ?? {
-                  label: q.status,
-                  cls: "bg-muted text-muted-foreground",
-                };
+                const s = stateToken(QUOTE_STATE, q.status);
                 return (
                   <Link
                     key={q.id}
@@ -254,7 +215,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-medium text-sm">{q.quote_number}</span>
-                        <Badge className={s.cls}>{s.label}</Badge>
+                        <StateChip state={s} />
                         {q.project_name && (
                           <span className="text-xs text-muted-foreground">{q.project_name}</span>
                         )}
@@ -264,7 +225,10 @@ export function CustomerDetailPage({ id }: { id: string }) {
                     <div className="text-end">
                       <div className="font-semibold text-sm">{formatTND(q.total)}</div>
                     </div>
-                    <ExternalLink className="size-4 text-muted-foreground shrink-0" />
+                    <ChevronRight
+                      className="rtl-flip size-4 text-muted-foreground shrink-0"
+                      aria-hidden="true"
+                    />
                   </Link>
                 );
               })}
@@ -289,10 +253,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
                 const overdue =
                   inv.status !== "paid" && inv.due_date && new Date(inv.due_date) < today;
                 const effectiveStatus = overdue ? "overdue" : inv.status;
-                const s = INVOICE_STATUS[effectiveStatus] ?? {
-                  label: inv.status,
-                  cls: "bg-muted text-muted-foreground",
-                };
+                const s = stateToken(INVOICE_STATE, effectiveStatus);
                 return (
                   <Link
                     key={inv.id}
@@ -303,7 +264,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-medium text-sm">{inv.invoice_number}</span>
-                        <Badge className={s.cls}>{s.label}</Badge>
+                        <StateChip state={s} />
                       </div>
                       <div className="text-xs text-muted-foreground">
                         Émise {fmtD(inv.created_at)} • Échéance{" "}
@@ -318,7 +279,10 @@ export function CustomerDetailPage({ id }: { id: string }) {
                         Reste {formatTND(inv.balance)}
                       </div>
                     </div>
-                    <ExternalLink className="size-4 text-muted-foreground shrink-0" />
+                    <ChevronRight
+                      className="rtl-flip size-4 text-muted-foreground shrink-0"
+                      aria-hidden="true"
+                    />
                   </Link>
                 );
               })}

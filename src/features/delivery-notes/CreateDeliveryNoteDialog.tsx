@@ -86,7 +86,7 @@ export function CreateDeliveryNoteDialog({
   const error = useMemo(() => {
     if (!lines.length) return "Selectionnez au moins une ligne a livrer.";
     const invalid = lines.find((line) => line.quantity <= 0 || line.quantity > line.remaining);
-    if (invalid) return "Chaque quantite doit etre positive et inferieure au disponible.";
+    if (invalid) return "Chaque quantité doit être positive et inférieure au disponible.";
     return null;
   }, [lines]);
 
@@ -109,7 +109,7 @@ export function CreateDeliveryNoteDialog({
         source.type === "invoice"
           ? await createDeliveryNoteFromInvoice({ invoiceId: source.id, ...payload })
           : await createDeliveryNoteFromQuote({ quoteId: source.id, ...payload });
-      toast.success("Bon de livraison cree");
+      toast.success("Bon de livraison créé");
       if (source.type === "invoice") {
         qc.invalidateQueries({ queryKey: ["invoice", source.id] });
         qc.invalidateQueries({ queryKey: ["delivery-notes", "invoice", source.id] });
@@ -125,7 +125,7 @@ export function CreateDeliveryNoteDialog({
       onOpenChange(false);
       nav({ to: "/delivery-notes/$id", params: { id } });
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Impossible de creer le bon de livraison");
+      toast.error(e instanceof Error ? e.message : "Impossible de créer le bon de livraison");
     } finally {
       setBusy(false);
     }
@@ -135,17 +135,28 @@ export function CreateDeliveryNoteDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Creer un bon de livraison / pose</DialogTitle>
+          <DialogTitle>Créer un bon de livraison / pose</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>Adresse de livraison</Label>
-              <Input value={deliveryAddress} onChange={(e) => setDeliveryAddress(e.target.value)} />
+              <Label htmlFor="create-delivery-note-adresse-de-livraison">
+                Adresse de livraison
+              </Label>
+              <Input
+                id="create-delivery-note-adresse-de-livraison"
+                value={deliveryAddress}
+                onChange={(e) => setDeliveryAddress(e.target.value)}
+              />
             </div>
             <div className="space-y-1.5">
-              <Label>Notes</Label>
-              <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={1} />
+              <Label htmlFor="create-delivery-note-notes">Notes</Label>
+              <Textarea
+                id="create-delivery-note-notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={1}
+              />
             </div>
           </div>
 
@@ -155,7 +166,7 @@ export function CreateDeliveryNoteDialog({
                 <span />
                 <span>Ligne</span>
                 <span className="text-end">Commande</span>
-                <span className="text-end">Deja livre</span>
+                <span className="text-end">Déjà livré</span>
                 <span className="text-end">Reserve</span>
                 <span className="text-end">Disponible</span>
                 <span className="text-end">Dans ce bon</span>
@@ -237,7 +248,7 @@ export function CreateDeliveryNoteDialog({
             Annuler
           </Button>
           <Button onClick={save} disabled={busy || !!error}>
-            {busy ? "Creation..." : "Creer un bon de livraison / pose"}
+            {busy ? "Création…" : "Créer un bon de livraison / pose"}
           </Button>
         </DialogFooter>
       </DialogContent>

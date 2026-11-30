@@ -1,7 +1,15 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useId,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -58,6 +66,7 @@ import {
   Send,
   Truck,
   WalletCards,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CreateDeliveryNoteDialog } from "@/features/delivery-notes/CreateDeliveryNoteDialog";
@@ -100,27 +109,22 @@ import {
 } from "./quote-workflow";
 import { getQuoteCapabilities } from "./quote-capabilities";
 import { resolveQuoteDetailTab, type QuoteDetailTab } from "./quote-detail-tabs";
-import { QuoteCaseHeader as MockupQuoteCaseHeader } from "./detail/QuoteCaseHeader";
+import { QuoteCaseHeader } from "./detail/QuoteCaseHeader";
+import { StateChip } from "@/components/ui/state-chip";
+import { usePageHeader } from "@/shared/components";
+import {
+  FULFILMENT_STATE,
+  QUOTE_STATE,
+  QUOTE_TYPE_STATE,
+  stateToken,
+} from "@/shared/lib/state-tokens";
+import { nextStep, type NextActionId } from "@/shared/lib/next-action";
 import { QuoteLifecycleStrip } from "./detail/QuoteLifecycleStrip";
 import { QuoteDetailTabs } from "./detail/QuoteDetailTabs";
 import { QuoteCommercialTab } from "./detail/QuoteCommercialTab";
 
-const STATUS_META: Record<string, { label: string; cls: string }> = {
-  draft: { label: "Brouillon", cls: "border-slate-300 bg-slate-100 text-slate-700" },
-  sent: { label: "Envoyé", cls: "border-primary/20 bg-primary/10 text-primary" },
-  follow_up: { label: "Relance", cls: "border-warning/30 bg-warning/15 text-warning" },
-  accepted: { label: "Accepté", cls: "border-success/30 bg-success/15 text-success" },
-  rejected: { label: "Refusé", cls: "border-destructive/30 bg-destructive/10 text-destructive" },
-};
-
-const QUOTE_TYPE_META: Record<QuoteType, { label: string; cls: string } | undefined> = {
-  initial: undefined,
-  amendment: { label: "Avenant", cls: "border-warning/30 bg-warning/15 text-warning" },
-  duplicate: { label: "Copie", cls: "border-border bg-muted text-muted-foreground" },
-};
-
 export function QuoteDetailPage({ id }: { id: string }) {
-  const { profile } = useAuth();
+  const { profile, role } = useAuth();
   const cid = profile?.company_id;
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -200,6 +204,16 @@ export function QuoteDetailPage({ id }: { id: string }) {
     setPlannedInstallationDraft(quoteData.planned_installation_date ?? "");
   }, [quoteData]);
 
+  const headerQuote = data?.q;
+  const fromWork = new URLSearchParams(location.searchStr).get("from") === "work";
+  usePageHeader({
+    title: headerQuote ? headerQuote.project_name || headerQuote.quote_number : "Devis",
+    meta: headerQuote
+      ? [headerQuote.quote_number, headerQuote.customers?.name].filter(Boolean).join(" · ")
+      : undefined,
+    back: { to: "/quotes", label: "Devis", search: fromWork ? { filter: "accepted" } : undefined },
+  });
+
   if (error)
     return <div className="p-4 text-sm text-destructive">Impossible de charger le devis.</div>;
   if (!data?.q) return <div className="p-4 text-muted-foreground">Chargement...</div>;
@@ -253,7 +267,8 @@ export function QuoteDetailPage({ id }: { id: string }) {
     capabilities,
     operationalDescription: workflow.recommendedAction,
   });
-  const typeMeta = QUOTE_TYPE_META[quoteType];
+  const typeState =
+    quoteType === "amendment" || quoteType === "duplicate" ? QUOTE_TYPE_STATE[quoteType] : null;
 
   const searchParams = new URLSearchParams(location.searchStr);
   const requestedTab = searchParams.get("tab");
@@ -499,25 +514,42 @@ export function QuoteDetailPage({ id }: { id: string }) {
     setConvertOpen(true);
   };
 
-  const primary = getPrimaryAction({
-    status,
+  // T135: one call feeds both the primary button and the "Prochaine étape" text.
+  const step = nextStep({
+    quoteStatus: status,
     workStatus,
+    hasInvoice: Boolean(existingInvoice),
     capabilities,
-    existingInvoice,
-    recommendedAction: recommendedQuoteAction.primary,
-    onEdit: () => nav({ to: "/quotes/$id/edit", params: { id: q.id } }),
-    onMarkSent: () => setMarkSentOpen(true),
-    onAccept: () => setAcceptOpen(true),
-    onReject: () => setRejectOpen(true),
-    onDuplicate: handleDuplicate,
-    onStartWork: () => saveWorkStatus("materials_purchase"),
-    onReady: () => saveWorkStatus("ready"),
-    onPlan: () => setWorkDialogOpen(true),
-    onComplete: () => setCompleteOpen(true),
-    onInvoice: openConvertDialog,
-    onPayment: () =>
-      existingInvoice && nav({ to: "/invoices/$id", params: { id: existingInvoice.id } }),
+    role,
+    archived: isArchived,
+    fallback: recommendedQuoteAction.description,
   });
+  const NEXT_ACTION_UI: Record<NextActionId, { icon: LucideIcon; run: () => void }> = {
+    continue_draft: {
+      icon: Edit,
+      run: () => nav({ to: "/quotes/$id/edit", params: { id: q.id } }),
+    },
+    offer: { icon: Send, run: () => setMarkSentOpen(true) },
+    accept: { icon: CheckCircle2, run: () => setAcceptOpen(true) },
+    duplicate: { icon: Copy, run: handleDuplicate },
+    start_work: { icon: Hammer, run: () => saveWorkStatus("materials_purchase") },
+    mark_ready: { icon: CheckCircle2, run: () => saveWorkStatus("ready") },
+    plan_installation: { icon: CalendarDays, run: () => setWorkDialogOpen(true) },
+    complete_work: { icon: CheckCircle2, run: () => setCompleteOpen(true) },
+    create_invoice: { icon: FileCheck, run: openConvertDialog },
+    collect_payment: {
+      icon: WalletCards,
+      run: () =>
+        existingInvoice && nav({ to: "/invoices/$id", params: { id: existingInvoice.id } }),
+    },
+  };
+  const primary = step.action
+    ? {
+        label: step.action.label,
+        icon: NEXT_ACTION_UI[step.action.id].icon,
+        action: NEXT_ACTION_UI[step.action.id].run,
+      }
+    : null;
   const secondary =
     getSecondaryAction({
       action: recommendedQuoteAction.secondary,
@@ -531,17 +563,14 @@ export function QuoteDetailPage({ id }: { id: string }) {
   return (
     <>
       <div className="screen-only mx-auto max-w-6xl space-y-4">
-        <MockupQuoteCaseHeader
-          backTo={entryPoint === "work" ? "/work" : "/quotes"}
-          backLabel={entryPoint === "work" ? "Travaux" : "Devis"}
-          title={q.project_name || q.quote_number}
+        <QuoteCaseHeader
           customerName={q.customers?.name ?? "Client non renseigné"}
           quoteNumber={q.quote_number}
           dateLabel={quoteDateLabel(status, q, statusEvents)}
           total={Number(q.total || 0)}
           status={status}
           workStatus={status === "accepted" ? workStatus : null}
-          nextAction={recommendedQuoteAction.description}
+          nextAction={step.text}
           primary={primary}
           secondary={secondary}
           capabilities={capabilities}
@@ -553,9 +582,9 @@ export function QuoteDetailPage({ id }: { id: string }) {
           busy={duplicating || creatingAmendment || archiving || updatingStatus}
         />
 
-        {(typeMeta || parentQuote || isArchived) && (
+        {(typeState || parentQuote || isArchived) && (
           <div className="no-print flex flex-wrap items-center gap-3 text-sm">
-            {typeMeta && <Badge className={typeMeta.cls}>{typeMeta.label}</Badge>}
+            {typeState && <StateChip state={typeState} />}
             {parentQuote && (
               <span className="text-muted-foreground">
                 {quoteType === "amendment" ? "Avenant du devis " : "Copie du devis "}
@@ -569,7 +598,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
                 </Link>
               </span>
             )}
-            {isArchived && <Badge variant="secondary">Archivé</Badge>}
+            {isArchived && <StateChip state={QUOTE_STATE.archived} />}
           </div>
         )}
 
@@ -594,7 +623,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
                   depositRemaining={depositRemaining}
                   existingInvoice={existingInvoice}
                   recentDelivery={deliveryNotes[0]}
-                  nextAction={recommendedQuoteAction.description}
+                  nextAction={step.text}
                   onTab={setTab}
                 />
               </TabsContent>
@@ -716,128 +745,6 @@ export function QuoteDetailPage({ id }: { id: string }) {
   );
 }
 
-function QuoteCaseHeader({
-  backTo,
-  backLabel,
-  title,
-  customerName,
-  quoteNumber,
-  total,
-  status,
-  workStatus,
-  primary,
-  capabilities,
-  onEdit,
-  onDuplicate,
-  onAmendment,
-  onArchive,
-  onPrint,
-  busy,
-}: {
-  backTo: "/quotes" | "/work";
-  backLabel: string;
-  title: string;
-  customerName: string;
-  quoteNumber: string;
-  total: number;
-  status: QuoteStatus;
-  workStatus: QuoteWorkStatus | null;
-  primary: {
-    label: string;
-    icon: ComponentType<{ className?: string }>;
-    action?: () => void;
-    disabled?: boolean;
-  } | null;
-  capabilities: ReturnType<typeof getQuoteCapabilities>;
-  onEdit: () => void;
-  onDuplicate: () => void;
-  onAmendment: () => void;
-  onArchive: () => void;
-  onPrint: () => void;
-  busy: boolean;
-}) {
-  const PrimaryIcon = primary?.icon;
-  return (
-    <Card className="no-print overflow-hidden">
-      <CardContent className="space-y-4 p-5">
-        <Link
-          to={backTo}
-          className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="me-1 size-4" />
-          {backLabel}
-        </Link>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-2xl font-semibold">{title}</h1>
-              <Badge className={STATUS_META[status]?.cls}>
-                {STATUS_META[status]?.label ?? status}
-              </Badge>
-              {workStatus && (
-                <Badge variant="secondary">{QUOTE_WORK_STATUS_LABELS[workStatus]}</Badge>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
-              <span>{customerName}</span>
-              <span>-</span>
-              <span>{quoteNumber}</span>
-              <span>-</span>
-              <strong className="text-foreground">{formatTND(total)}</strong>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-            {primary && PrimaryIcon && (
-              <Button onClick={primary.action} disabled={primary.disabled || busy}>
-                <PrimaryIcon className="me-2 size-4" />
-                {primary.label}
-              </Button>
-            )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="Plus d'actions">
-                  <MoreHorizontal className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem disabled={!capabilities.canEditQuote} onClick={onEdit}>
-                  <Edit className="me-2 size-4" />
-                  Modifier
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={!capabilities.canDuplicateQuote || busy}
-                  onClick={onDuplicate}
-                >
-                  <Copy className="me-2 size-4" />
-                  Dupliquer
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={!capabilities.canCreateAmendment || busy}
-                  onClick={onAmendment}
-                >
-                  <GitBranch className="me-2 size-4" />
-                  Avenant
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={onPrint}>
-                  <Printer className="me-2 size-4" />
-                  Imprimer / PDF
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={!capabilities.canArchiveQuote || busy}
-                  onClick={onArchive}
-                >
-                  <Archive className="me-2 size-4" />
-                  Archiver
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 function QuoteOverviewTab({
   q,
   status,
@@ -856,7 +763,7 @@ function QuoteOverviewTab({
         <SummaryCard label="Client" value={q.customers?.name ?? "-"} tab="quote" onTab={onTab} />
         <SummaryCard
           label="Statut commercial"
-          value={STATUS_META[status]?.label ?? status}
+          value={stateToken(QUOTE_STATE, status).label}
           tab="quote"
           onTab={onTab}
         />
@@ -864,7 +771,7 @@ function QuoteOverviewTab({
           label="Statut travaux"
           value={
             status === "accepted"
-              ? QUOTE_WORK_STATUS_LABELS[normalizeWorkStatus(workStatus)]
+              ? FULFILMENT_STATE[normalizeWorkStatus(workStatus)].label
               : status === "rejected"
                 ? "Non applicable"
                 : "Non démarré - devis non accepté"
@@ -1371,7 +1278,7 @@ function QuoteDialogs(props: any) {
                 <SelectContent>
                   {QUOTE_WORK_STATUSES.map((value) => (
                     <SelectItem key={value} value={value}>
-                      {QUOTE_WORK_STATUS_LABELS[value]}
+                      {FULFILMENT_STATE[value].label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -1510,7 +1417,9 @@ function WorkStatusCard({
     <Card>
       <CardContent className="p-4">
         <div className="text-xs font-semibold uppercase text-muted-foreground">Statut travaux</div>
-        <div className="mt-1 font-semibold">{QUOTE_WORK_STATUS_LABELS[status]}</div>
+        <div className="mt-1 font-semibold">
+          {FULFILMENT_STATE[status as keyof typeof FULFILMENT_STATE].label}
+        </div>
         <div className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
           <CalendarDays className="size-3.5" />
           {plannedInstallationDate ? `Pose ${plannedInstallationDate}` : "Aucune pose planifiée"}
@@ -1579,10 +1488,15 @@ function TimelineItem({ title, detail }: { title: string; detail: string }) {
 }
 
 function FormField({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  const child = isValidElement<{ id?: string }>(children)
+    ? cloneElement(children, { id: children.props.id ?? id })
+    : children;
+  const htmlFor = isValidElement<{ id?: string }>(children) ? (children.props.id ?? id) : undefined;
   return (
     <div className="space-y-1.5">
-      <Label>{label}</Label>
-      {children}
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {child}
     </div>
   );
 }
@@ -1594,79 +1508,6 @@ function InfoRow({ label, value }: { label: string; value: string }) {
       <strong>{value}</strong>
     </div>
   );
-}
-
-function getPrimaryAction({
-  status,
-  workStatus,
-  capabilities,
-  existingInvoice,
-  recommendedAction,
-  onEdit,
-  onMarkSent,
-  onAccept,
-  onReject,
-  onDuplicate,
-  onStartWork,
-  onReady,
-  onPlan,
-  onComplete,
-  onInvoice,
-  onPayment,
-}: {
-  status: QuoteStatus;
-  workStatus: QuoteWorkStatus;
-  capabilities: ReturnType<typeof getQuoteCapabilities>;
-  existingInvoice: any;
-  recommendedAction: QuoteCommercialAction;
-  onEdit: () => void;
-  onMarkSent: () => void;
-  onAccept: () => void;
-  onReject: () => void;
-  onDuplicate: () => void;
-  onStartWork: () => void;
-  onReady: () => void;
-  onPlan: () => void;
-  onComplete: () => void;
-  onInvoice: () => void;
-  onPayment: () => void;
-}) {
-  if (recommendedAction === "mark_sent" && capabilities.canSendQuote) {
-    return { label: "Marquer comme envoyé", icon: Send, action: onMarkSent };
-  }
-  if (recommendedAction === "accept" && capabilities.canAcceptQuote) {
-    return { label: "Accepter", icon: CheckCircle2, action: onAccept };
-  }
-  if (recommendedAction === "reject" && capabilities.canRejectQuote) {
-    return { label: "Refuser", icon: FileText, action: onReject };
-  }
-  if (recommendedAction === "duplicate" && capabilities.canDuplicateQuote) {
-    return { label: "Dupliquer le devis", icon: Copy, action: onDuplicate };
-  }
-  if (status === "draft" && capabilities.canEditQuote) {
-    return { label: "Continuer le devis", icon: Edit, action: onEdit };
-  }
-  if (status === "accepted") {
-    if (workStatus === "not_started" && capabilities.canStartWork) {
-      return { label: "Démarrer le travail", icon: Hammer, action: onStartWork };
-    }
-    if (workStatus === "in_production" && capabilities.canChangeWorkStatus) {
-      return { label: "Marquer comme prêt", icon: CheckCircle2, action: onReady };
-    }
-    if (workStatus === "ready" && capabilities.canChangeWorkStatus) {
-      return { label: "Planifier la pose", icon: CalendarDays, action: onPlan };
-    }
-    if (workStatus === "installation_scheduled" && capabilities.canCompleteWork) {
-      return { label: "Terminer le travail", icon: CheckCircle2, action: onComplete };
-    }
-    if (workStatus === "completed" && capabilities.canRecordPayment) {
-      return { label: "Encaisser", icon: WalletCards, action: onPayment };
-    }
-    if (!existingInvoice && capabilities.canCreateInvoice) {
-      return { label: "Créer la facture", icon: FileCheck, action: onInvoice };
-    }
-  }
-  return null;
 }
 
 function getSecondaryAction({

@@ -3,6 +3,10 @@ import { CustomersPage } from "@/features/customers/CustomersPage";
 import { pageTitle } from "@/shared/lib/copy";
 
 export const Route = createFileRoute("/_app/customers/")({
+  // The search text stays in the URL so returning from a customer keeps it (FR-079).
+  validateSearch: (search: Record<string, unknown>): { q?: string } => ({
+    q: typeof search.q === "string" && search.q ? search.q : undefined,
+  }),
   head: () => ({ meta: [{ title: pageTitle("Clients") }] }),
   component: CustomersPage,
 });

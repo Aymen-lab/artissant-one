@@ -21,9 +21,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Segmented } from "@/components/ui/segmented";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { formatTND, UNITS } from "@/shared/lib/format";
+import { usePageHeader } from "@/shared/components/PageHeader";
+import { StateChip } from "@/components/ui/state-chip";
+import { CUSTOMER_STATE } from "@/shared/lib/state-tokens";
 import { Edit, MoreHorizontal, Package, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { createProduct, fetchProducts, setProductActive, updateProduct } from "./products.api";
@@ -90,26 +94,24 @@ export function ProductsPage() {
     onError: (err: any) => toast.error(err?.message ?? "Impossible de modifier le statut"),
   });
 
+  usePageHeader({
+    title: "Catalogue",
+    back: { to: "/settings", label: "Paramètres" },
+    action: {
+      label: "Nouveau produit",
+      icon: Plus,
+      onClick: () => {
+        setEditing(null);
+        setFormOpen(true);
+      },
+    },
+  });
+
   return (
-    <div className="mx-auto max-w-7xl space-y-4">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold">Produits</h1>
-          <p className="mt-1 text-muted-foreground">
-            Créez un catalogue simple pour réutiliser vos prestations dans les devis.
-          </p>
-        </div>
-        <Button
-          className="bg-accent text-accent-foreground hover:bg-accent/90"
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
-          <Plus className="size-4" />
-          Nouveau produit
-        </Button>
-      </div>
+    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4">
+      <p className="text-muted-foreground">
+        Raccourcis facultatifs pour les lignes de devis : chaque ligne reste modifiable.
+      </p>
 
       <div className="grid gap-3 md:grid-cols-4">
         <SummaryCard label="Produits actifs" value={summary.active} detail="Prêts à être ajoutés" />
@@ -129,34 +131,30 @@ export function ProductsPage() {
       </div>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative min-w-[260px] flex-1">
-          <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="relative flex-1 lg:max-w-md">
+          <Search
+            className="pointer-events-none absolute start-3 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
+            type="search"
+            aria-label="Rechercher un produit"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Rechercher un produit..."
-            className="h-11 rounded-sm bg-card ps-9"
+            placeholder="Rechercher un produit"
+            className="ps-10"
           />
         </div>
-        <div className="inline-flex rounded-sm bg-muted p-1">
-          {[
-            ["all", "Tous"],
-            ["active", "Actifs"],
-            ["inactive", "Inactifs"],
-          ].map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setFilter(value as ProductFilter)}
-              className={cn(
-                "rounded-md px-3 py-2 text-xs font-semibold text-muted-foreground",
-                filter === value && "bg-card text-foreground ",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Filtrer les produits"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: "Tous" },
+            { value: "active", label: "Actifs" },
+            { value: "inactive", label: "Inactifs" },
+          ]}
+        />
       </div>
 
       <Card className="overflow-hidden">
@@ -282,15 +280,7 @@ function ProductRow({
         <span className="font-semibold tabular-nums">{formatTND(product.base_price)}</span>
       </Cell>
       <Cell label="Statut">
-        <Badge
-          className={
-            product.is_active
-              ? "border-success/30 bg-success/10 text-success"
-              : "border-border bg-muted text-muted-foreground"
-          }
-        >
-          {product.is_active ? "Actif" : "Inactif"}
-        </Badge>
+        <StateChip state={product.is_active ? CUSTOMER_STATE.active : CUSTOMER_STATE.inactive} />
       </Cell>
       <div className="flex justify-start gap-2 lg:justify-end">
         <Button size="sm" variant="outline" onClick={onEdit}>

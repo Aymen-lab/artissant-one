@@ -1,23 +1,20 @@
-import { useNavigate } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
-import { Plus, UserPlus, Users } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { buttonVariants } from "@/components/ui/button";
+import { ListChecks, UserPlus } from "lucide-react";
+import { DASHBOARD_COPY as C } from "../dashboard.copy";
 
+/** Secondary shortcuts; "Nouveau devis" is the page's one primary, in the header. */
 export function QuickActions() {
-  const nav = useNavigate();
   return (
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" variant="outline" onClick={() => nav({ to: "/customers" })}>
-        <UserPlus className="size-4 me-2" />
-        Nouveau client
-      </Button>
-      <Button size="sm" onClick={() => nav({ to: "/quotes/new" })}>
-        <Plus className="size-4 me-2" />
-        Nouveau devis
-      </Button>
-      <Button size="sm" variant="outline" onClick={() => nav({ to: "/follow-ups" })}>
-        <Users className="size-4 me-2" />
-        Voir les relances
-      </Button>
+      <Link to="/customers" className={buttonVariants({ variant: "outline" })}>
+        <UserPlus aria-hidden="true" />
+        {C.newCustomer}
+      </Link>
+      <Link to="/follow-ups" className={buttonVariants({ variant: "outline" })}>
+        <ListChecks aria-hidden="true" />
+        {C.seeActions}
+      </Link>
     </div>
   );
 }

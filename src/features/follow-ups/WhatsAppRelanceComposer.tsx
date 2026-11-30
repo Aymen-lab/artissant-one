@@ -17,21 +17,8 @@ import {
 import { toast } from "sonner";
 import { createFollowUp } from "./follow-ups.api";
 import type { FollowUpRow, Target } from "./follow-ups.types";
-
-const STATUS_META: Record<string, { label: string; cls: string }> = {
-  new: { label: "Nouveau", cls: "bg-muted text-muted-foreground" },
-  waiting: { label: "En attente", cls: "bg-secondary text-secondary-foreground" },
-  promise: { label: "Promesse", cls: "bg-warning/15 text-warning" },
-  partial: { label: "Partiel", cls: "bg-accent/15 text-accent" },
-  escalated: { label: "Escalade", cls: "bg-destructive/15 text-destructive" },
-  closed: { label: "Cloture", cls: "bg-success/15 text-success" },
-};
-
-const PRIORITY_META: Record<string, { label: string; cls: string }> = {
-  high: { label: "Haute", cls: "bg-destructive/15 text-destructive" },
-  medium: { label: "Moyenne", cls: "bg-warning/15 text-warning" },
-  low: { label: "Basse", cls: "bg-muted text-muted-foreground" },
-};
+import { StateChip } from "@/components/ui/state-chip";
+import { FOLLOW_UP_STATE, PRIORITY_STATE, stateToken } from "@/shared/lib/state-tokens";
 
 type Props = {
   target: Target;
@@ -113,7 +100,7 @@ export function WhatsAppRelanceComposer({ target, history, onClose, onSaved, com
   const sendAndLog = async () => {
     if (!msg.trim()) return toast.error("Aucun message a envoyer");
     const phone = (target.customer?.whatsapp || target.customer?.phone || "").replace(/\D/g, "");
-    if (!phone) return toast.error("Numero WhatsApp manquant");
+    if (!phone) return toast.error("Numéro WhatsApp manquant");
 
     const ok = await persist({
       sent_at: new Date().toISOString(),
@@ -159,16 +146,15 @@ export function WhatsAppRelanceComposer({ target, history, onClose, onSaved, com
         </div>
         <div>
           <div className="text-xs text-muted-foreground">Priorite</div>
-          <Badge className={PRIORITY_META[target.priority].cls}>
-            {PRIORITY_META[target.priority].label}
-          </Badge>
+          <StateChip kind="Priorité" state={stateToken(PRIORITY_STATE, target.priority)} />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <Label>Ton</Label>
+          <Label htmlFor="whats-app-relance-composer-ton">Ton</Label>
           <select
+            id="whats-app-relance-composer-ton"
             value={tone}
             onChange={(e) => setTone(e.target.value as any)}
             className="h-10 w-full rounded-md border bg-background px-3 text-sm"
@@ -179,8 +165,9 @@ export function WhatsAppRelanceComposer({ target, history, onClose, onSaved, com
           </select>
         </div>
         <div>
-          <Label>Langue</Label>
+          <Label htmlFor="whats-app-relance-composer-langue">Langue</Label>
           <select
+            id="whats-app-relance-composer-langue"
             value={lang}
             onChange={(e) => setLang(e.target.value as any)}
             className="h-10 w-full rounded-md border bg-background px-3 text-sm"
@@ -206,13 +193,14 @@ export function WhatsAppRelanceComposer({ target, history, onClose, onSaved, com
 
       <div className="grid gap-2 sm:grid-cols-3">
         <div>
-          <Label>Statut</Label>
+          <Label htmlFor="whats-app-relance-composer-statut">Statut</Label>
           <select
+            id="whats-app-relance-composer-statut"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
             className="h-10 w-full rounded-md border bg-background px-3 text-sm"
           >
-            {Object.entries(STATUS_META).map(([k, v]) => (
+            {Object.entries(FOLLOW_UP_STATE).map(([k, v]) => (
               <option key={k} value={k}>
                 {v.label}
               </option>
@@ -220,21 +208,30 @@ export function WhatsAppRelanceComposer({ target, history, onClose, onSaved, com
           </select>
         </div>
         <div>
-          <Label>Promesse de paiement</Label>
+          <Label htmlFor="whats-app-relance-composer-promesse-de-paiement">
+            Promesse de paiement
+          </Label>
           <Input
+            id="whats-app-relance-composer-promesse-de-paiement"
             type="date"
             value={promisedDate}
             onChange={(e) => setPromisedDate(e.target.value)}
           />
         </div>
         <div>
-          <Label>Prochaine relance</Label>
-          <Input type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} />
+          <Label htmlFor="whats-app-relance-composer-prochaine-relance">Prochaine relance</Label>
+          <Input
+            id="whats-app-relance-composer-prochaine-relance"
+            type="date"
+            value={nextDate}
+            onChange={(e) => setNextDate(e.target.value)}
+          />
         </div>
       </div>
       <div>
-        <Label>Note interne</Label>
+        <Label htmlFor="whats-app-relance-composer-note-interne">Note interne</Label>
         <Input
+          id="whats-app-relance-composer-note-interne"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Ex: client demande facture en PDF"
@@ -252,9 +249,7 @@ export function WhatsAppRelanceComposer({ target, history, onClose, onSaved, com
               <div key={h.id} className="space-y-1 p-3 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-muted-foreground">{formatDate(h.created_at)}</span>
-                  <Badge className={STATUS_META[h.status]?.cls}>
-                    {STATUS_META[h.status]?.label}
-                  </Badge>
+                  <StateChip state={stateToken(FOLLOW_UP_STATE, h.status)} />
                   {h.sent_at && (
                     <span className="inline-flex items-center gap-1 text-success">
                       <CheckCircle2 className="size-3" />

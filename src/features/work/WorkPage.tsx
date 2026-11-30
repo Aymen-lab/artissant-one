@@ -22,9 +22,9 @@ import { CalendarDays, FileText, Hammer, Search, WalletCards } from "lucide-reac
 
 const FILTERS: { value: WorkFilter; label: string }[] = [
   { value: "all", label: "Tous" },
-  { value: "start", label: "A demarrer" },
+  { value: "start", label: "À démarrer" },
   { value: "production", label: "En production" },
-  { value: "install", label: "Pose prevue" },
+  { value: "install", label: "Pose prévue" },
   { value: "completed", label: "Termines" },
 ];
 
@@ -163,7 +163,7 @@ export function WorkPage() {
         <EmptyState
           className="rounded-sm border bg-card p-10 text-center text-sm text-muted-foreground"
           title="Aucun travail en cours"
-          description="Les devis acceptes apparaitront ici sans creer de dossier separe."
+          description="Les devis acceptés apparaîtront ici sans créer de dossier séparé."
           action={
             <Link to="/quotes">
               <Button size="sm" variant="outline">
@@ -177,7 +177,7 @@ export function WorkPage() {
           className="rounded-sm border bg-card p-10 text-center text-sm text-muted-foreground"
           description={
             filter === "completed"
-              ? "Aucun travail termine ne correspond a ce filtre."
+              ? "Aucun travail terminé ne correspond à ce filtre."
               : "Aucun travail ne correspond a votre recherche."
           }
         />
@@ -193,37 +193,25 @@ export function WorkPage() {
             return (
               <article
                 key={quote.id}
-                role="button"
-                tabIndex={0}
-                onClick={() =>
-                  nav({
-                    to: "/quotes/$id",
-                    params: { id: quote.id },
-                    search: { from: "work", tab: "work" } as never,
-                  })
-                }
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    nav({
-                      to: "/quotes/$id",
-                      params: { id: quote.id },
-                      search: { from: "work", tab: "work" } as never,
-                    });
-                  }
-                }}
-                className="grid min-h-[270px] cursor-pointer gap-4 rounded-sm border bg-card p-[18px] transition-all hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+                className="relative grid min-h-[270px] gap-4 rounded-sm border border-line bg-paper p-[18px] hover:bg-row-hover"
               >
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="truncate text-lg font-semibold leading-tight">
-                      {quote.customers?.name ?? "Client non renseigne"}
+                      <Link
+                        to="/quotes/$id"
+                        params={{ id: quote.id }}
+                        search={{ from: "work", tab: "work" } as never}
+                        className="after:absolute after:inset-0 hover:underline"
+                      >
+                        {quote.customers?.name ?? "Client non renseigné"}
+                      </Link>
                     </h2>
                     <p className="truncate text-sm font-semibold text-muted-foreground">
                       {quote.project_name || "Projet sans titre"}
                     </p>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {quote.quote_number} - Accepte le {fmtDate(quote.updated_at)}
+                      {quote.quote_number} · Accepté le {fmtDate(quote.updated_at)}
                     </p>
                   </div>
                   <Badge className={cn("shrink-0 border text-[11px]", STATUS_CLASS[workStatus])}>
@@ -240,8 +228,8 @@ export function WorkPage() {
                       <div className="text-sm font-semibold">{workflow.recommendedAction}</div>
                       <div className="text-xs text-muted-foreground">
                         {quote.planned_installation_date
-                          ? `Pose prevue le ${fmtDate(quote.planned_installation_date)}`
-                          : "Aucune date de pose prevue"}
+                          ? `Pose prévue le ${fmtDate(quote.planned_installation_date)}`
+                          : "Aucune date de pose prévue"}
                       </div>
                     </div>
                   </div>
@@ -255,7 +243,7 @@ export function WorkPage() {
                   />
                   <Metric
                     label="Facture"
-                    value={invoice ? invoice.invoice_number : "Non creee"}
+                    value={invoice ? invoice.invoice_number : "Non créée"}
                     tone={invoice ? "success" : "warning"}
                   />
                 </div>
@@ -273,13 +261,15 @@ export function WorkPage() {
                   <div className="flex items-center justify-between gap-3 text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
                       <CalendarDays className="size-3.5" />
-                      Livraison confirmee
+                      Livraison confirmée
                     </span>
                     <span>{Math.round(deliveryPercent)}%</span>
                   </div>
                 </div>
 
-                <Button className="h-10 rounded-sm text-xs font-semibold">Ouvrir le suivi</Button>
+                <span aria-hidden="true" className="text-sm font-semibold text-teal">
+                  Ouvrir le suivi
+                </span>
               </article>
             );
           })}

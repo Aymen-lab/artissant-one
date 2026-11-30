@@ -3,6 +3,7 @@ import {
   useContext,
   useLayoutEffect,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -32,6 +33,8 @@ export type HeaderAction = {
 
 export type PageHeaderConfig = {
   title: string;
+  /** Shorter title for the 48 px mobile top bar (e.g. "Accueil"). */
+  shortTitle?: string;
   /** One short line above the title on desktop (date, workshop, document number). */
   meta?: string;
   back?: HeaderBack;
@@ -59,15 +62,26 @@ export function usePageHeader(config: PageHeaderConfig | null) {
   const key = config
     ? JSON.stringify({
         ...config,
-        action: config.action && { ...config.action, icon: config.action.icon.displayName },
+        action: config.action && {
+          ...config.action,
+          icon: config.action.icon.displayName,
+          onClick: !!config.action.onClick,
+        },
       })
     : "";
-  const onClick = config?.action?.onClick;
+  // The click handler changes identity every render; the shell calls it through a ref.
+  const onClickRef = useRef(config?.action?.onClick);
+  onClickRef.current = config?.action?.onClick;
   useIsoLayoutEffect(() => {
     if (!ctx) return;
-    ctx.setHeader(config ? { ...config, path: pathname } : null);
-    // `key` captures the serialisable config; the click handler is refreshed with it.
-  }, [key, pathname, onClick]);
+    if (!config) return ctx.setHeader(null);
+    const action = config.action && {
+      ...config.action,
+      onClick: config.action.onClick ? () => onClickRef.current?.() : undefined,
+    };
+    ctx.setHeader({ ...config, action, path: pathname });
+    // `key` captures the serialisable config.
+  }, [key, pathname]);
   useIsoLayoutEffect(
     () => () => {
       ctx?.setHeader(null);

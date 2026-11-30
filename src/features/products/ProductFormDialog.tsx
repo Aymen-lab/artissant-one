@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -108,12 +109,13 @@ export function ProductFormDialog({
           </Field>
           <div className="flex items-center justify-between rounded-md border p-3 sm:col-span-2">
             <div>
-              <Label>Produit actif</Label>
+              <Label htmlFor="product-form-produit-actif">Produit actif</Label>
               <div className="text-xs text-muted-foreground">
                 Visible dans le sélecteur de devis
               </div>
             </div>
             <Switch
+              id="product-form-produit-actif"
               checked={draft.is_active}
               onCheckedChange={(is_active) => setDraft({ ...draft, is_active })}
             />
@@ -141,10 +143,15 @@ function Field({
   children: ReactNode;
   className?: string;
 }) {
+  const id = useId();
+  const child = isValidElement<{ id?: string }>(children)
+    ? cloneElement(children, { id: children.props.id ?? id })
+    : children;
+  const htmlFor = isValidElement<{ id?: string }>(children) ? (children.props.id ?? id) : undefined;
   return (
-    <div className={className}>
-      <Label className="mb-1.5 block text-xs font-semibold text-muted-foreground">{label}</Label>
-      {children}
+    <div className={cn("grid gap-1.5", className)}>
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {child}
     </div>
   );
 }

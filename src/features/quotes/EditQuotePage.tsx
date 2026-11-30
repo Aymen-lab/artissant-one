@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ArrowLeft } from "lucide-react";
+import { Lock } from "lucide-react";
+import { usePageHeader } from "@/shared/components";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
@@ -30,8 +31,17 @@ export function EditQuotePage({ quoteId }: { quoteId: string }) {
     queryFn: async () => getQuoteWithLines(quoteId),
   });
 
+  usePageHeader({
+    title: "Modifier le devis",
+    back: { to: "/quotes/$id", params: { id: quoteId }, label: "Retour au devis" },
+  });
+
   if (authLoading || quoteLoading) {
-    return <div className="text-muted-foreground p-4">Chargement du devis...</div>;
+    return (
+      <div className="text-muted-foreground p-4" role="status">
+        Chargement du devis…
+      </div>
+    );
   }
 
   if (!cid) {
@@ -68,8 +78,8 @@ export function EditQuotePage({ quoteId }: { quoteId: string }) {
   if (quote.archivedAt) {
     return (
       <BlockedEdit
-        title="Ce devis est archive"
-        description="Les devis archives restent consultables, mais ne peuvent plus etre modifies."
+        title="Ce devis est archivé"
+        description="Les devis archivés restent consultables, mais ne peuvent plus être modifiés."
         quoteId={quoteId}
       />
     );
@@ -106,14 +116,6 @@ export function EditQuotePage({ quoteId }: { quoteId: string }) {
 
   return (
     <div className="space-y-5">
-      <Link
-        to="/quotes/$id"
-        params={{ id: quoteId }}
-        className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4 me-1" />
-        Retour au devis
-      </Link>
       <QuoteForm
         mode="edit"
         companyId={cid}
@@ -135,12 +137,12 @@ function BlockedEdit({
   quoteId: string;
 }) {
   return (
-    <Card className="max-w-xl">
-      <CardContent className="p-6 space-y-4">
+    <Card className="max-w-xl border-[1.5px] border-dashed border-line-strong bg-ground">
+      <CardContent className="space-y-4 p-5">
         <div className="flex gap-3">
-          <AlertCircle className="size-5 text-warning shrink-0 mt-0.5" />
+          <Lock className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div>
-            <h1 className="font-semibold">{title}</h1>
+            <h2 className="font-sans text-base font-semibold">{title}</h2>
             <p className="text-sm text-muted-foreground mt-1">{description}</p>
           </div>
         </div>

@@ -18,7 +18,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ArrowLeft, Ban, FileText, MessageCircle, Plus, Printer, Receipt } from "lucide-react";
+import { StateChip } from "@/components/ui/state-chip";
+import { InlineError, usePageHeader } from "@/shared/components";
+import { INVOICE_STATE } from "@/shared/lib/state-tokens";
+import { Ban, FileText, MessageCircle, Plus, Printer, Receipt } from "lucide-react";
 import { formatTND } from "@/shared/lib/format";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -35,7 +38,6 @@ import {
   getInvoiceDisplayStatus,
   getInvoiceRecommendedAction,
   getOverdueDays,
-  INVOICE_STATUS_META,
   type InvoiceDisplayStatus,
 } from "./invoice-domain";
 import { useInvoiceDetail } from "./invoices.hooks";
@@ -44,13 +46,13 @@ import type { InvoiceLineSnapshot } from "./invoices.types";
 type TabKey = "overview" | "invoice" | "payments" | "documents";
 
 const TABS: { value: TabKey; label: string }[] = [
-  { value: "overview", label: "Apercu" },
+  { value: "overview", label: "Aperçu" },
   { value: "invoice", label: "Facture" },
   { value: "payments", label: "Paiements" },
-  { value: "documents", label: "Documents lies" },
+  { value: "documents", label: "Documents liés" },
 ];
 
-const LIFECYCLE = ["Brouillon", "Emise", "Envoyee", "Paiement", "Payee"];
+const LIFECYCLE = ["Brouillon", "Émise", "Envoyée", "Paiement", "Payée"];
 
 function fmtD(d: string | null | undefined) {
   return d ? format(new Date(d), "dd/MM/yyyy") : "-";
@@ -77,15 +79,29 @@ export function InvoiceDetailPage({ id }: { id: string }) {
   const fromSearch = params.get("fromSearch") ?? "";
   const fromStatus = params.get("fromStatus") ?? "";
 
-  const { data, isLoading, error } = useInvoiceDetail(id, cid);
+  const { data, isLoading, error, refetch, isRefetching } = useInvoiceDetail(id, cid);
+  usePageHeader({
+    title: (data?.inv as { invoice_number?: string } | undefined)?.invoice_number ?? "Facture",
+    meta: (data?.inv as { customers?: { name?: string } } | undefined)?.customers?.name,
+    back: {
+      to: "/invoices",
+      label: "Factures",
+      search: {
+        ...(fromSearch ? { search: fromSearch } : {}),
+        ...(fromStatus ? { status: fromStatus } : {}),
+      },
+    },
+  });
 
   if (isLoading || !data?.inv) {
     return (
       <div className="mx-auto max-w-6xl space-y-4 p-4">
         {error ? (
-          <div className="rounded-lg border bg-card p-8 text-sm text-destructive">
-            Impossible de charger cette facture. Veuillez reessayer.
-          </div>
+          <InlineError
+            title="La facture n'a pas pu être chargée."
+            onRetry={() => refetch()}
+            retrying={isRefetching}
+          />
         ) : (
           <>
             <Skeleton className="h-44 rounded-lg" />
@@ -102,7 +118,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
   const deposits = (data.deposits ?? []) as PaymentRecord[];
   const financial = calculateInvoiceFinancialSummary({ invoice: inv, payments, deposits });
   const displayStatus = getInvoiceDisplayStatus(inv, financial);
-  const meta = INVOICE_STATUS_META[displayStatus];
+
   const recommended = getInvoiceRecommendedAction(displayStatus);
   const activePayments = payments.filter((payment) => !payment.voided_at);
   const isCancelled = displayStatus === "cancelled";
@@ -143,7 +159,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
     setCancelling(true);
     try {
       await cancelInvoice(id, cancelReason);
-      toast.success("Facture annulee");
+      toast.success("Facture annulée.");
       setCancelOpen(false);
       setCancelReason("");
       qc.invalidateQueries({ queryKey: ["invoice", id] });
@@ -165,7 +181,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
     }
     if (recommended.action === "relance") {
       if (!inv.customers?.whatsapp && !inv.customers?.phone) {
-        toast.error("Numero WhatsApp manquant");
+        toast.error("Numéro WhatsApp manquant pour ce client.");
         return;
       }
       setRelanceOpen(true);
@@ -175,15 +191,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
   return (
     <div>
       <div className="no-print mx-auto max-w-6xl space-y-5 bg-muted/30 p-3 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            to="/invoices"
-            search={backSearch}
-            className="inline-flex items-center text-sm font-semibold text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="me-1 size-4" />
-            Factures / {inv.invoice_number}
-          </Link>
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -213,20 +221,14 @@ export function InvoiceDetailPage({ id }: { id: string }) {
           <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-3xl font-semibold">{inv.invoice_number}</h1>
-                <Badge className={`border ${meta.badgeClass}`}>{meta.label}</Badge>
-                {displayStatus !== "cancelled" && displayStatus !== "draft" && (
-                  <Badge className="border border-primary/20 bg-primary/10 text-primary">
-                    Envoyee
-                  </Badge>
-                )}
+                <StateChip state={INVOICE_STATE[displayStatus]} />
               </div>
               <div className="mt-3 space-y-1 text-sm">
-                <div className="font-semibold">{inv.customers?.name ?? "Client non renseigne"}</div>
+                <div className="font-semibold">{inv.customers?.name ?? "Client non renseigné"}</div>
                 <div className="text-muted-foreground">
                   {inv.quotes?.project_name || inv.quotes?.quote_number || "Facture directe"}
                 </div>
-                <div className="text-muted-foreground">Emise le {fmtD(inv.created_at)}</div>
+                <div className="text-muted-foreground">Émise le {fmtD(inv.created_at)}</div>
               </div>
             </div>
             <div className="rounded-md bg-muted/40 p-4 text-end">
@@ -237,10 +239,10 @@ export function InvoiceDetailPage({ id }: { id: string }) {
               </div>
               <div className="mt-1 text-sm text-muted-foreground">
                 {displayStatus === "paid"
-                  ? "Facture entierement payee"
+                  ? "Facture entièrement payée"
                   : displayStatus === "draft"
                     ? "Montant du brouillon"
-                    : `Reste a encaisser sur ${formatTND(financial.invoiceTotal)}`}
+                    : `Reste à encaisser sur ${formatTND(financial.invoiceTotal)}`}
               </div>
               <Progress
                 value={
@@ -259,7 +261,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
               </div>
               <div className="mt-1 font-semibold">{recommended.label}</div>
               {!canRelance && recommended.action === "relance" && (
-                <div className="mt-1 text-sm text-destructive">Numero WhatsApp manquant</div>
+                <div className="mt-1 text-sm text-destructive">Numéro WhatsApp manquant</div>
               )}
             </div>
             {recommended.buttonLabel && recommended.action !== "none" && (
@@ -528,11 +530,11 @@ function OverviewTab({ inv, financial, payments, deposits, followups, onPay, rea
   return (
     <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
       <div className="space-y-4">
-        <Panel title="Resume de la facture">
+        <Panel title="Résumé de la facture">
           <Info label="Client" value={inv.customers?.name ?? "-"} />
-          <Info label="Devis lie" value={inv.quotes?.quote_number ?? "-"} />
+          <Info label="Devis lié" value={inv.quotes?.quote_number ?? "-"} />
           <Info label="Total facture" value={formatTND(financial.invoiceTotal)} />
-          <Info label="Deja encaisse" value={formatTND(financial.paidTotal)} success />
+          <Info label="Déjà encaissé" value={formatTND(financial.paidTotal)} success />
           <Info label="Reste" value={formatTND(financial.remainingBalance)} danger />
           <Progress
             value={
@@ -544,7 +546,7 @@ function OverviewTab({ inv, financial, payments, deposits, followups, onPay, rea
           />
         </Panel>
         <Panel title="Activite recente">
-          <Activity label="Facture creee" date={inv.created_at} />
+          <Activity label="Facture créée" date={inv.created_at} />
           {deposits
             .filter((p: PaymentRecord) => !p.voided_at)
             .map((payment: PaymentRecord) => (
@@ -553,7 +555,7 @@ function OverviewTab({ inv, financial, payments, deposits, followups, onPay, rea
           {payments.map((payment: PaymentRecord) => (
             <Activity
               key={payment.id}
-              label={payment.voided_at ? "Paiement annule" : "Paiement enregistre"}
+              label={payment.voided_at ? "Paiement annulé" : "Paiement enregistré"}
               date={payment.voided_at || payment.paid_at}
             />
           ))}
@@ -569,7 +571,7 @@ function OverviewTab({ inv, financial, payments, deposits, followups, onPay, rea
       <Panel title="Encaissement">
         <Info label="Acompte repris du devis" value={formatTND(financial.appliedDepositTotal)} />
         <Info label="Paiements facture" value={formatTND(financial.paymentTotal)} />
-        <Info label="Date d'echeance" value={fmtD(inv.due_date)} />
+        <Info label="Date d'échéance" value={fmtD(inv.due_date)} />
         {!readOnly && financial.remainingBalance > 0 && (
           <Button className="mt-4 w-full" onClick={onPay}>
             <Plus className="me-2 size-4" />
@@ -604,7 +606,7 @@ function InvoiceScreenDocument({ invoice, lines, financial }: any) {
             <tr>
               <th className="p-3 text-start">Designation</th>
               <th className="p-3 text-start">Dimensions</th>
-              <th className="p-3 text-end">Quantite</th>
+              <th className="p-3 text-end">Quantité</th>
               <th className="p-3 text-end">Total</th>
             </tr>
           </thead>
@@ -637,7 +639,7 @@ function InvoiceScreenDocument({ invoice, lines, financial }: any) {
       </div>
       <div className="ms-auto mt-4 max-w-sm space-y-2 rounded-md bg-muted/40 p-4 text-sm">
         <Info label="Total TTC" value={formatTND(financial.invoiceTotal)} />
-        <Info label="Deja paye" value={formatTND(financial.paidTotal)} success />
+        <Info label="Déjà payé" value={formatTND(financial.paidTotal)} success />
         <Info label="Reste" value={formatTND(financial.remainingBalance)} danger />
       </div>
     </Panel>
@@ -705,7 +707,7 @@ function LinkedDocumentsTab({ inv, lines, deliveryNotes, financial }: any) {
             </a>
           ))
         ) : (
-          <div className="p-8 text-center text-sm text-muted-foreground">Aucun document lie.</div>
+          <div className="p-8 text-center text-sm text-muted-foreground">Aucun document lié.</div>
         )}
       </div>
       <div className="mt-4 rounded-md border border-warning/30 bg-warning/10 p-4 text-sm">

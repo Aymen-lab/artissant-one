@@ -6,15 +6,8 @@ import { formatTND } from "@/shared/lib/format";
 import { format } from "date-fns";
 import { Ban, Pencil, Plus } from "lucide-react";
 import type { PaymentRecord } from "./PaymentDialog";
-
-const FOLLOWUP_STATUS: Record<string, string> = {
-  new: "Nouveau",
-  waiting: "En attente",
-  promise: "Promesse",
-  partial: "Partiel",
-  escalated: "Escalade",
-  closed: "Cloture",
-};
+import { StateChip } from "@/components/ui/state-chip";
+import { FOLLOW_UP_STATE, stateToken } from "@/shared/lib/state-tokens";
 
 const fmtD = (d: string | null | undefined) => (d ? format(new Date(d), "dd/MM/yyyy") : "-");
 
@@ -92,11 +85,11 @@ export function PaymentHistory({
                         >
                           {formatTND(p.amount)}
                           {isVoided && (
-                            <div className="text-[11px] text-muted-foreground">Annule</div>
+                            <div className="text-[11px] text-muted-foreground">Annulé</div>
                           )}
                         </td>
                         <td className="p-3 text-muted-foreground">
-                          {isVoided ? p.void_reason || "Paiement annule" : p.notes || "-"}
+                          {isVoided ? p.void_reason || "Paiement annulé" : p.notes || "-"}
                         </td>
                         <td className="p-3 text-end">
                           {!readOnly && !isVoided && (
@@ -127,7 +120,7 @@ export function PaymentHistory({
                       Total actif paye
                     </td>
                     <td className="p-3 text-end text-success">{formatTND(invoicePaid)}</td>
-                    <td className="p-3 text-muted-foreground text-xs">Reste a payer</td>
+                    <td className="p-3 text-muted-foreground text-xs">Reste à payer</td>
                     <td className="p-3 text-end font-semibold">
                       <span className={remaining === 0 ? "text-success" : "text-destructive"}>
                         {formatTND(remaining)}
@@ -154,7 +147,7 @@ export function PaymentHistory({
                 <div key={f.id} className="p-3 text-sm flex gap-3">
                   <div className="text-muted-foreground w-24 shrink-0">{fmtD(f.created_at)}</div>
                   <div className="w-28 shrink-0">
-                    <Badge variant="secondary">{FOLLOWUP_STATUS[f.status] ?? f.status}</Badge>
+                    <StateChip state={stateToken(FOLLOW_UP_STATE, f.status)} />
                   </div>
                   <div className="flex-1 text-muted-foreground truncate">
                     {(f.message ?? "").slice(0, 80)}

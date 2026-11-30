@@ -124,9 +124,9 @@ export function QuoteForm({
         </CardHeader>
         <CardContent className="grid sm:grid-cols-2 gap-3">
           <div>
-            <Label>Client *</Label>
+            <Label htmlFor="quote-form-client">Client *</Label>
             <Select value={customerId} onValueChange={setCustomerId}>
-              <SelectTrigger>
+              <SelectTrigger id="quote-form-client">
                 <SelectValue placeholder="Choisir un client" />
               </SelectTrigger>
               <SelectContent>
@@ -139,8 +139,9 @@ export function QuoteForm({
             </Select>
           </div>
           <div>
-            <Label>Nom du projet</Label>
+            <Label htmlFor="quote-form-nom-du-projet">Nom du projet</Label>
             <Input
+              id="quote-form-nom-du-projet"
               value={project}
               onChange={(e) => setProject(e.target.value)}
               placeholder="Ex: Villa Sidi Bou Saïd"

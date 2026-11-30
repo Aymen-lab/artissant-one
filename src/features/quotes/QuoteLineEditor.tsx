@@ -1,4 +1,12 @@
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useId,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -413,10 +421,15 @@ function QuoteLineActions({
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  const child = isValidElement<{ id?: string }>(children)
+    ? cloneElement(children, { id: children.props.id ?? id })
+    : children;
+  const htmlFor = isValidElement<{ id?: string }>(children) ? (children.props.id ?? id) : undefined;
   return (
-    <div className="space-y-1.5">
-      <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
-      {children}
+    <div className="grid gap-1.5">
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {child}
     </div>
   );
 }
@@ -431,6 +444,7 @@ function NumberInput({
 }) {
   return (
     <Input
+      id="quote-line-editor-field"
       {...props}
       type="number"
       value={value || ""}

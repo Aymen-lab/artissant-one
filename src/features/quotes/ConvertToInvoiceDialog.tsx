@@ -49,10 +49,11 @@ export function ConvertToInvoiceDialog({
             <span className="font-semibold text-foreground">{customerName}</span>.
           </p>
           <div>
-            <Label>Date d'échéance</Label>
+            <Label htmlFor="invoice-due-date">Date d'échéance</Label>
             <Popover>
               <PopoverTrigger asChild>
                 <Button
+                  id="invoice-due-date"
                   variant="outline"
                   className={cn(
                     "w-full justify-start text-start font-normal mt-1",

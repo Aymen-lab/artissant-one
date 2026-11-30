@@ -29,21 +29,8 @@ import { toast } from "sonner";
 import { createFollowUp } from "./follow-ups.api";
 import { useFollowUpsData } from "./follow-ups.hooks";
 import type { FollowUpRow, Target } from "./follow-ups.types";
-
-const STATUS_META: Record<string, { label: string; cls: string }> = {
-  new: { label: "Nouveau", cls: "bg-muted text-muted-foreground" },
-  waiting: { label: "En attente", cls: "bg-secondary text-secondary-foreground" },
-  promise: { label: "Promesse", cls: "bg-warning/15 text-warning" },
-  partial: { label: "Partiel", cls: "bg-accent/15 text-accent" },
-  escalated: { label: "Escaladé", cls: "bg-destructive/15 text-destructive" },
-  closed: { label: "Clôturé", cls: "bg-success/15 text-success" },
-};
-
-const PRIORITY_META: Record<string, { label: string; cls: string }> = {
-  high: { label: "Haute", cls: "bg-destructive/15 text-destructive" },
-  medium: { label: "Moyenne", cls: "bg-warning/15 text-warning" },
-  low: { label: "Basse", cls: "bg-muted text-muted-foreground" },
-};
+import { StateChip } from "@/components/ui/state-chip";
+import { FOLLOW_UP_STATE, PRIORITY_STATE, stateToken } from "@/shared/lib/state-tokens";
 
 function daysBetween(from: string | null, to = new Date()) {
   if (!from) return 0;
@@ -243,14 +230,8 @@ function List({ items, onPick }: { items: Target[]; onPick: (t: Target) => void 
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-medium truncate">{t.customer?.name ?? "Client"}</span>
-                <Badge className={PRIORITY_META[t.priority].cls}>
-                  {PRIORITY_META[t.priority].label}
-                </Badge>
-                {t.latest && (
-                  <Badge className={STATUS_META[t.latest.status]?.cls}>
-                    {STATUS_META[t.latest.status]?.label}
-                  </Badge>
-                )}
+                <StateChip kind="Priorité" state={stateToken(PRIORITY_STATE, t.priority)} />
+                {t.latest && <StateChip state={stateToken(FOLLOW_UP_STATE, t.latest.status)} />}
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
                 {t.ref} •{" "}
@@ -404,19 +385,18 @@ function FollowUpDialog({
         </div>
         <div>
           <div className="text-xs text-muted-foreground">Priorité</div>
-          <Badge className={PRIORITY_META[target.priority].cls}>
-            {PRIORITY_META[target.priority].label}
-          </Badge>
+          <StateChip kind="Priorité" state={stateToken(PRIORITY_STATE, target.priority)} />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <Label>Ton</Label>
+          <Label htmlFor="follow-ups-ton">Ton</Label>
           <select
+            id="follow-ups-ton"
             value={tone}
             onChange={(e) => setTone(e.target.value as any)}
-            className="w-full h-10 rounded-md border bg-background px-3 text-sm"
+            className="h-11 w-full rounded-sm border border-input bg-paper px-3 text-base text-ink focus-visible:border-[1.5px] focus-visible:border-ink focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--paper),0_0_0_4px_var(--teal)]"
           >
             <option value="friendly">Amical</option>
             <option value="firm">Ferme</option>
@@ -424,11 +404,12 @@ function FollowUpDialog({
           </select>
         </div>
         <div>
-          <Label>Langue</Label>
+          <Label htmlFor="follow-ups-langue">Langue</Label>
           <select
+            id="follow-ups-langue"
             value={lang}
             onChange={(e) => setLang(e.target.value as any)}
-            className="w-full h-10 rounded-md border bg-background px-3 text-sm"
+            className="h-11 w-full rounded-sm border border-input bg-paper px-3 text-base text-ink focus-visible:border-[1.5px] focus-visible:border-ink focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--paper),0_0_0_4px_var(--teal)]"
           >
             <option value="fr">Français</option>
             <option value="ar_tn">Derja</option>
@@ -443,7 +424,8 @@ function FollowUpDialog({
         {busy ? "Génération…" : "Générer le message IA"}
       </Button>
       <textarea
-        className="w-full min-h-32 rounded-md border bg-background p-3 text-sm"
+        aria-label="Message WhatsApp"
+        className="min-h-32 w-full rounded-sm border border-input bg-paper p-3 text-base text-ink focus-visible:border-[1.5px] focus-visible:border-ink focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--paper),0_0_0_4px_var(--teal)]"
         value={msg}
         onChange={(e) => setMsg(e.target.value)}
         placeholder="Le message apparaîtra ici. Vérifiez avant d'envoyer."
@@ -451,13 +433,14 @@ function FollowUpDialog({
 
       <div className="grid sm:grid-cols-3 gap-2">
         <div>
-          <Label>Statut</Label>
+          <Label htmlFor="follow-ups-statut">Statut</Label>
           <select
+            id="follow-ups-statut"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
-            className="w-full h-10 rounded-md border bg-background px-3 text-sm"
+            className="h-11 w-full rounded-sm border border-input bg-paper px-3 text-base text-ink focus-visible:border-[1.5px] focus-visible:border-ink focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--paper),0_0_0_4px_var(--teal)]"
           >
-            {Object.entries(STATUS_META).map(([k, v]) => (
+            {Object.entries(FOLLOW_UP_STATE).map(([k, v]) => (
               <option key={k} value={k}>
                 {v.label}
               </option>
@@ -465,21 +448,28 @@ function FollowUpDialog({
           </select>
         </div>
         <div>
-          <Label>Promesse de paiement</Label>
+          <Label htmlFor="follow-ups-promesse-de-paiement">Promesse de paiement</Label>
           <Input
+            id="follow-ups-promesse-de-paiement"
             type="date"
             value={promisedDate}
             onChange={(e) => setPromisedDate(e.target.value)}
           />
         </div>
         <div>
-          <Label>Prochaine relance</Label>
-          <Input type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} />
+          <Label htmlFor="follow-ups-prochaine-relance">Prochaine relance</Label>
+          <Input
+            id="follow-ups-prochaine-relance"
+            type="date"
+            value={nextDate}
+            onChange={(e) => setNextDate(e.target.value)}
+          />
         </div>
       </div>
       <div>
-        <Label>Note interne</Label>
+        <Label htmlFor="follow-ups-note-interne">Note interne</Label>
         <Input
+          id="follow-ups-note-interne"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Ex: client demande facture en PDF"
@@ -497,9 +487,7 @@ function FollowUpDialog({
               <div key={h.id} className="p-3 text-xs space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-muted-foreground">{formatDate(h.created_at)}</span>
-                  <Badge className={STATUS_META[h.status]?.cls}>
-                    {STATUS_META[h.status]?.label}
-                  </Badge>
+                  <StateChip state={stateToken(FOLLOW_UP_STATE, h.status)} />
                   {h.sent_at && (
                     <span className="inline-flex items-center gap-1 text-success">
                       <CheckCircle2 className="size-3" />

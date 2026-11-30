@@ -2,23 +2,26 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StateChip } from "@/components/ui/state-chip";
+import { Cote } from "@/components/ui/cote";
+import { Amount, SettlementLine } from "@/components/ui/money-card";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EmptyState } from "@/shared/components";
-import { formatTND } from "@/shared/lib/format";
+import { EmptyState, InlineError, ListSkeleton, usePageHeader } from "@/shared/components";
+import { INVOICE_STATE, TONE_TILE_CLASSES } from "@/shared/lib/state-tokens";
+import { cn } from "@/lib/utils";
 import { WhatsAppRelanceComposer } from "@/features/follow-ups/WhatsAppRelanceComposer";
 import { format } from "date-fns";
-import { Download, MessageCircle, MoreHorizontal, Receipt, Search } from "lucide-react";
+import { fr } from "date-fns/locale";
+import { Download, FileText, MessageCircle, MoreHorizontal, Search } from "lucide-react";
 import { toast } from "sonner";
 import { PaymentDialog } from "@/features/payments/PaymentDialog";
 import {
@@ -26,11 +29,11 @@ import {
   canRelanceInvoice,
   getInvoiceDisplayStatus,
   getOverdueDays,
-  INVOICE_STATUS_META,
   type InvoiceDisplayStatus,
 } from "./invoice-domain";
 import { useInvoiceKpis, useInvoices } from "./invoices.hooks";
 import type { InvoiceListItem } from "./invoices.types";
+import { INVOICES_COPY as C } from "./invoices.copy";
 
 type FilterStatus = "all" | InvoiceDisplayStatus;
 type InvoiceListRow = InvoiceListItem & {
@@ -41,14 +44,15 @@ type InvoiceListRow = InvoiceListItem & {
 const FILTERS: { value: FilterStatus; label: string }[] = [
   { value: "all", label: "Toutes" },
   { value: "draft", label: "Brouillons" },
-  { value: "sent", label: "Envoyees" },
-  { value: "partially_paid", label: "Partiellement payees" },
-  { value: "paid", label: "Payees" },
+  { value: "sent", label: "Envoyées" },
+  { value: "partially_paid", label: "Paiement partiel" },
+  { value: "paid", label: "Payées" },
   { value: "overdue", label: "En retard" },
-  { value: "cancelled", label: "Annulees" },
+  { value: "cancelled", label: "Annulées" },
 ];
 
-const INVOICE_GRID = "md:grid-cols-[minmax(240px,1.25fr)_120px_130px_130px_130px_150px_82px]";
+const ROW_GRID =
+  "lg:grid-cols-[28px_minmax(0,1fr)_96px_130px_130px_minmax(150px,170px)_minmax(130px,160px)_44px]";
 
 function fmtD(d: string | null | undefined) {
   return d ? format(new Date(d), "dd/MM/yyyy") : "-";
@@ -68,8 +72,18 @@ export function InvoicesPage() {
     (params.get("status") as FilterStatus) || "all",
   );
 
-  const { data: allInvoices = [], isLoading, error } = useInvoices(cid);
-  const { data: kpis } = useInvoiceKpis(cid);
+  usePageHeader({
+    title: C.title,
+    action: {
+      label: C.acceptedQuotes,
+      icon: FileText,
+      to: "/quotes",
+      search: { filter: "accepted" },
+    },
+  });
+
+  const { data: allInvoices = [], isLoading, error, refetch, isRefetching } = useInvoices(cid);
+  const { data: kpis, isLoading: kpisLoading } = useInvoiceKpis(cid);
 
   const updateSearchParams = (next: { search?: string; status?: FilterStatus }) => {
     const nextSearch = next.search ?? search;
@@ -112,132 +126,165 @@ export function InvoicesPage() {
   const receivableTotal = rows
     .filter((row) => !["paid", "cancelled", "draft"].includes(row.displayStatus))
     .reduce((sum, row) => sum + row.financial.remainingBalance, 0);
-  const overdueTotal = rows
-    .filter((row) => row.displayStatus === "overdue")
-    .reduce((sum, row) => sum + row.financial.remainingBalance, 0);
+  const overdueRows = rows.filter((row) => row.displayStatus === "overdue");
+  const overdueTotal = overdueRows.reduce((sum, row) => sum + row.financial.remainingBalance, 0);
   const paidInvoices = rows.filter((row) => row.displayStatus === "paid").length;
+  const today = new Date();
+  const monthRange = `1–${format(today, "d MMM", { locale: fr })}`;
 
   const startPayment = (row: InvoiceListRow) => setPayFor(row);
   const startRelance = (row: InvoiceListRow) => {
     if (!row.customers?.whatsapp && !row.customers?.phone) {
-      toast.error("Numero WhatsApp manquant");
+      toast.error(C.missingPhone);
       return;
     }
     setRelanceFor(row);
   };
 
-  const openInvoice = (invoiceId: string) => {
-    nav({
-      to: "/invoices/$id",
-      params: { id: invoiceId },
-      search: {
-        tab: "overview",
-        ...(search.trim() ? { fromSearch: search.trim() } : {}),
-        ...(filterStatus !== "all" ? { fromStatus: filterStatus } : {}),
-      } as never,
-    });
+  const invoiceSearch = (row: InvoiceListRow) =>
+    ({
+      tab: "overview",
+      ...(search.trim() ? { fromSearch: search.trim() } : {}),
+      ...(filterStatus !== "all" ? { fromStatus: filterStatus } : {}),
+    }) as never;
+
+  const openInvoice = (row: InvoiceListRow) => {
+    nav({ to: "/invoices/$id", params: { id: row.id }, search: invoiceSearch(row) });
   };
 
-  return (
-    <div className="mx-auto w-full max-w-[1540px] space-y-5 bg-muted/30 p-3 sm:p-6 lg:p-8">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold">Factures</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Suivez les factures emises, les paiements et les montants restant a encaisser.
-          </p>
-        </div>
-        <Link to="/quotes">
-          <Button variant="outline">Voir les devis acceptes</Button>
-        </Link>
-      </header>
+  const kpiReady = !isLoading && !kpisLoading;
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label="A encaisser" value={formatTND(receivableTotal)} />
-        <Kpi label="En retard" value={formatTND(overdueTotal)} danger />
-        <Kpi label="Encaisse ce mois" value={formatTND(kpis?.collectedThisMonth ?? 0)} success />
-        <Kpi label="Factures payees" value={`${paidInvoices}`} success />
+  return (
+    <div className="grid grid-cols-1 gap-4">
+      <section
+        aria-label={C.kpis}
+        className="grid grid-cols-2 rounded-sm border-[1.5px] border-ink bg-paper lg:grid-cols-4"
+      >
+        <Kpi
+          label={C.receivable}
+          value={receivableTotal}
+          ready={kpiReady}
+          scope={C.scopeToday(format(today, "d MMM", { locale: fr }))}
+        />
+        <Kpi
+          label={C.overdue}
+          value={overdueTotal}
+          ready={kpiReady}
+          scope={C.scopeCount(overdueRows.length)}
+        />
+        <Kpi
+          label={C.collectedMonth}
+          value={kpis?.collectedThisMonth ?? 0}
+          ready={kpiReady}
+          scope={monthRange}
+        />
+        <Kpi
+          label={C.paidCount}
+          count={paidInvoices}
+          ready={kpiReady}
+          scope={C.scopeCount(rows.length)}
+        />
       </section>
 
-      <section className="space-y-3 rounded-lg border bg-card p-3">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative w-full lg:max-w-md">
-            <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Rechercher une facture, un client..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                updateSearchParams({ search: e.target.value });
-              }}
-              className="ps-9"
-            />
-          </div>
-          <div className="flex gap-1 overflow-x-auto rounded-md border bg-background p-1">
-            {FILTERS.map((filter) => (
+      <div className="grid gap-2 lg:grid-cols-[minmax(280px,420px)_1fr] lg:items-center">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute start-3 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            aria-label={C.search}
+            placeholder={C.search}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              updateSearchParams({ search: e.target.value });
+            }}
+            className="ps-10"
+          />
+        </div>
+        <div
+          role="group"
+          aria-label={C.filters}
+          className="flex gap-1.5 overflow-x-auto pb-0.5 lg:justify-end"
+        >
+          {FILTERS.map((filter) => {
+            const pressed = filterStatus === filter.value;
+            return (
               <button
                 key={filter.value}
                 type="button"
+                aria-pressed={pressed}
                 onClick={() => {
                   setFilterStatus(filter.value);
                   updateSearchParams({ status: filter.value });
                 }}
-                className={`whitespace-nowrap rounded px-3 py-1.5 text-sm font-semibold ${
-                  filterStatus === filter.value
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted"
-                }`}
+                className={cn(
+                  "inline-flex h-11 shrink-0 items-center rounded-sm border px-3 text-sm font-medium md:h-9",
+                  pressed
+                    ? "border-ink bg-ink text-paper"
+                    : "border-line-strong bg-paper text-ink hover:bg-hover",
+                )}
               >
                 {filter.label}
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
+      </div>
 
-        <div
-          className={`hidden min-h-11 items-center gap-4 rounded-md bg-muted/50 px-4 text-xs font-semibold uppercase text-muted-foreground md:grid ${INVOICE_GRID}`}
-        >
-          <div>Facture</div>
-          <div>Date</div>
-          <div className="text-end">Total</div>
-          <div className="text-end">Paye</div>
-          <div className="text-end">Reste</div>
-          <div>Statut</div>
-          <div className="text-end">Actions</div>
-        </div>
-
-        {isLoading ? (
-          <div className="space-y-2">
-            {[0, 1, 2].map((item) => (
-              <Skeleton key={item} className="h-24 rounded-md" />
-            ))}
+      {isLoading ? (
+        <ListSkeleton rows={5} />
+      ) : error ? (
+        <InlineError title={C.loadError} onRetry={() => refetch()} retrying={isRefetching} />
+      ) : allInvoices.length === 0 ? (
+        <EmptyState
+          title={C.emptyTitle}
+          description={C.emptyText}
+          action={
+            <Button asChild>
+              <Link to="/quotes" search={{ filter: "accepted" }}>
+                {C.emptyAction}
+              </Link>
+            </Button>
+          }
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          title={C.noMatchTitle}
+          description={C.noMatchText}
+          action={
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSearch("");
+                setFilterStatus("all");
+                updateSearchParams({ search: "", status: "all" });
+              }}
+            >
+              {C.clearFilters}
+            </Button>
+          }
+        />
+      ) : (
+        <section aria-label={C.listLabel} className="rounded-sm border border-line bg-paper">
+          <div
+            className={`hidden items-center gap-4 border-b border-line-strong px-4 py-2.5 text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground lg:grid ${ROW_GRID}`}
+          >
+            <span />
+            <span>{C.colInvoice}</span>
+            <span>{C.colDate}</span>
+            <span className="text-end">{C.colTotal}</span>
+            <span className="text-end">{C.colPaid}</span>
+            <span className="text-end">{C.colLeft}</span>
+            <span>{C.colState}</span>
+            <span />
           </div>
-        ) : error ? (
-          <EmptyState
-            className="rounded-md border bg-background p-10 text-center text-sm text-destructive"
-            title="Impossible de charger les factures"
-            description="Veuillez reessayer."
-          />
-        ) : allInvoices.length === 0 ? (
-          <EmptyState
-            className="rounded-md border bg-background p-10 text-center"
-            title="Aucune facture."
-            description="Les factures creees a partir de devis acceptes apparaitront ici."
-          />
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            className="rounded-md border bg-background p-10 text-center"
-            title="Aucun resultat"
-            description="Aucune facture ne correspond a cette recherche."
-          />
-        ) : (
-          <div className="space-y-2">
+          <ul>
             {filtered.map((row) => {
-              const meta = INVOICE_STATUS_META[row.displayStatus];
-              const progress =
-                row.financial.invoiceTotal > 0
-                  ? Math.min(100, (row.financial.paidTotal / row.financial.invoiceTotal) * 100)
-                  : 0;
+              const state = INVOICE_STATE[row.displayStatus];
+              const Icon = state.icon;
               const relanceAllowed = canRelanceInvoice({
                 invoice: row,
                 financialSummary: row.financial,
@@ -245,91 +292,107 @@ export function InvoicesPage() {
               });
 
               return (
-                <article
+                <li
                   key={row.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openInvoice(row.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      openInvoice(row.id);
-                    }
-                  }}
-                  className={`grid cursor-pointer grid-cols-1 gap-3 rounded-md border bg-background p-4 transition hover:bg-muted/30 md:min-h-[86px] md:items-center md:gap-4 md:px-4 ${INVOICE_GRID}`}
+                  className={`relative grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 border-t border-line px-3.5 py-3 first:border-t-0 hover:bg-row-hover lg:items-center lg:gap-4 lg:px-4 ${ROW_GRID}`}
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Receipt className="size-4 text-primary" />
-                      <h2 className="truncate text-lg font-semibold">{row.invoice_number}</h2>
-                    </div>
-                    <div className="mt-1 truncate text-sm font-semibold">
-                      {row.customers?.name ?? "Client non renseigne"}
-                    </div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {row.quotes?.project_name || row.quotes?.quote_number || "Facture directe"}
-                    </div>
-                  </div>
-                  <div className="text-sm text-muted-foreground">
-                    <span className="md:hidden">Date: </span>
-                    {fmtD(row.created_at)}
-                  </div>
-                  <Money value={row.financial.invoiceTotal} />
-                  <Money value={row.financial.paidTotal} success />
-                  <div>
-                    <Money
-                      value={row.financial.remainingBalance}
-                      danger={row.displayStatus === "overdue"}
-                    />
-                    <Progress value={progress} className="mt-2 h-1.5" />
-                  </div>
-                  <div>
-                    <Badge className={`border ${meta.badgeClass}`}>{meta.label}</Badge>
-                    {row.displayStatus === "overdue" && (
-                      <div className="mt-1 text-xs text-destructive">
-                        {getOverdueDays(row.due_date)} j de retard
-                      </div>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "grid size-7 place-items-center rounded-sm",
+                      TONE_TILE_CLASSES[state.tone],
                     )}
-                  </div>
-                  <div
-                    className="flex items-center justify-end gap-1"
-                    onClick={(e) => e.stopPropagation()}
                   >
+                    <Icon className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <Link
+                      to="/invoices/$id"
+                      params={{ id: row.id }}
+                      search={invoiceSearch(row)}
+                      className="money block truncate text-[17px] leading-5 text-ink after:absolute after:inset-0 hover:underline"
+                    >
+                      {row.invoice_number}
+                    </Link>
+                    <div className="truncate text-[13px] leading-[18px] text-muted-foreground">
+                      {row.customers?.name ?? C.noCustomer} ·{" "}
+                      {row.quotes?.project_name || row.quotes?.quote_number || C.direct}
+                    </div>
+                  </div>
+                  <div className="col-start-3 row-start-1 text-end lg:hidden">
+                    <Amount
+                      value={row.financial.remainingBalance}
+                      className="text-base leading-5"
+                    />
+                    <div className="text-xs text-muted-foreground">{C.colLeft.toLowerCase()}</div>
+                  </div>
+                  <div className="hidden text-sm lg:block">{fmtD(row.created_at)}</div>
+                  <div className="hidden text-end lg:block">
+                    <Amount value={row.financial.invoiceTotal} className="text-[15px]" />
+                  </div>
+                  <div className="hidden text-end lg:block">
+                    <Amount value={row.financial.paidTotal} className="text-[15px]" />
+                  </div>
+                  <div className="col-span-2 col-start-2 grid gap-1.5 lg:col-span-1 lg:col-start-auto">
+                    <div className="hidden text-end lg:block">
+                      <Amount value={row.financial.remainingBalance} className="text-[15px]" />
+                    </div>
+                    <SettlementLine
+                      contract={row.financial.invoiceTotal}
+                      collected={row.financial.paidTotal}
+                      pending={0}
+                    />
+                  </div>
+                  <div className="col-span-2 col-start-2 flex flex-wrap items-center gap-1.5 lg:col-span-1 lg:col-start-auto">
+                    <StateChip state={state} />
+                    {row.displayStatus === "overdue" && (
+                      <span className="text-xs font-medium text-red">
+                        {C.daysLate(getOverdueDays(row.due_date))}
+                      </span>
+                    )}
+                    <span className="text-[13px] text-muted-foreground lg:hidden">
+                      {fmtD(row.created_at)}
+                    </span>
+                  </div>
+                  <div className="relative z-10 col-start-3 row-start-2 flex justify-end lg:col-start-auto lg:row-start-auto">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button size="sm" variant="outline" className="h-9 px-2.5">
-                          <MoreHorizontal className="size-4" />
-                          <span className="sr-only">Actions</span>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          aria-label={C.more(row.invoice_number)}
+                        >
+                          <MoreHorizontal aria-hidden="true" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => openInvoice(row.id)}>
-                          Ouvrir
+                        <DropdownMenuItem onClick={() => openInvoice(row)}>
+                          {C.open}
                         </DropdownMenuItem>
                         {!["paid", "cancelled"].includes(row.displayStatus) && (
                           <DropdownMenuItem onClick={() => startPayment(row)}>
-                            Encaisser
+                            {C.collect}
                           </DropdownMenuItem>
                         )}
                         {relanceAllowed && (
                           <DropdownMenuItem onClick={() => startRelance(row)}>
-                            <MessageCircle className="me-2 size-4" />
-                            Relancer sur WhatsApp
+                            <MessageCircle className="size-4" aria-hidden="true" />
+                            {C.relance}
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuItem onClick={() => window.print()}>
-                          <Download className="me-2 size-4" />
-                          PDF
+                          <Download className="size-4" aria-hidden="true" />
+                          {C.pdf}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                </article>
+                </li>
               );
             })}
-          </div>
-        )}
-      </section>
+          </ul>
+        </section>
+      )}
 
       {payFor && (
         <PaymentDialog
@@ -381,39 +444,42 @@ export function InvoicesPage() {
   );
 }
 
+/** One measured KPI cell: label, figure (skeleton until loaded, never a fake zero) and its cote. */
 function Kpi({
   label,
   value,
-  success,
-  danger,
+  count,
+  scope,
+  ready,
 }: {
   label: string;
-  value: string;
-  success?: boolean;
-  danger?: boolean;
+  value?: number;
+  count?: number;
+  scope: string;
+  ready: boolean;
 }) {
   return (
-    <div className="rounded-md border bg-card p-4">
-      <div className="text-xs font-semibold uppercase text-muted-foreground">{label}</div>
-      <div
-        className={`mt-2 text-2xl font-semibold ${
-          success ? "text-success" : danger ? "text-destructive" : ""
-        }`}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function Money({ value, success, danger }: { value: number; success?: boolean; danger?: boolean }) {
-  return (
-    <div
-      className={`text-sm font-semibold md:text-end ${
-        success ? "text-success" : danger ? "text-destructive" : ""
-      }`}
-    >
-      {formatTND(value)}
+    <div className="grid content-start gap-0.5 border-line px-3 py-2.5 [&:nth-child(n+2)]:border-s max-lg:[&:nth-child(3)]:border-s-0 max-lg:[&:nth-child(n+3)]:border-t md:gap-1.5 md:px-[18px] md:py-3.5">
+      <span className="text-xs font-medium leading-4 text-muted-foreground md:text-[13px] md:leading-[18px]">
+        {label}
+      </span>
+      {ready ? (
+        count != null ? (
+          <span className="money text-[clamp(20px,6.2vw,26px)] leading-[1.2] md:text-[32px] md:leading-9">
+            {count}
+          </span>
+        ) : (
+          <Amount
+            value={value ?? 0}
+            className="text-[clamp(20px,6.2vw,26px)] leading-[1.2] md:text-[32px] md:leading-9"
+          />
+        )
+      ) : (
+        <Skeleton className="h-7 w-28 md:h-9" />
+      )}
+      <Cote align="start" className="truncate">
+        {scope}
+      </Cote>
     </div>
   );
 }

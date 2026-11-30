@@ -1,39 +1,38 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { StateChip } from "@/components/ui/state-chip";
+import { Amount } from "@/components/ui/money-card";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EmptyState } from "@/shared/components";
-import { formatTND, formatDate } from "@/shared/lib/format";
+import { EmptyState, InlineError, ListSkeleton, usePageHeader } from "@/shared/components";
+import { formatDate } from "@/shared/lib/format";
+import {
+  FULFILMENT_STATE,
+  QUOTE_STATE,
+  TONE_TILE_CLASSES,
+  stateToken,
+} from "@/shared/lib/state-tokens";
 import { cn } from "@/lib/utils";
-import { Archive, Copy, FileText, Hammer, MoreHorizontal, Plus, Search } from "lucide-react";
+import { Copy, FileText, Hammer, MoreHorizontal, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { duplicateQuote, fetchQuotes } from "./quotes.api";
-import { QUOTE_WORK_STATUS_LABELS, normalizeWorkStatus } from "./quote-workflow";
+import { normalizeWorkStatus } from "./quote-workflow";
 import {
   getPrimaryQuoteListAction,
   matchesQuoteListFilter,
   type QuoteListFilter,
 } from "./quote-list-helpers";
+import { QUOTES_COPY } from "./quotes.copy";
 
 type QuoteListItem = Awaited<ReturnType<typeof fetchQuotes>>[number];
-
-const STATUS_META: Record<string, { label: string; cls: string }> = {
-  draft: { label: "Brouillon", cls: "border-slate-300 bg-slate-100 text-slate-700" },
-  sent: { label: "Envoyé", cls: "border-primary/20 bg-primary/10 text-primary" },
-  follow_up: { label: "Relance", cls: "border-warning/30 bg-warning/15 text-warning" },
-  accepted: { label: "Accepté", cls: "border-success/30 bg-success/15 text-success" },
-  rejected: { label: "Refusé", cls: "border-destructive/30 bg-destructive/10 text-destructive" },
-};
 
 const FILTERS: { value: QuoteListFilter; label: string }[] = [
   { value: "all", label: "Tous" },
@@ -44,9 +43,6 @@ const FILTERS: { value: QuoteListFilter; label: string }[] = [
   { value: "archived", label: "Archivés" },
 ];
 
-const QUOTE_GRID =
-  "md:grid-cols-[minmax(240px,1.25fr)_minmax(135px,.62fr)_minmax(128px,.6fr)_minmax(190px,.9fr)_minmax(132px,.68fr)_132px_42px]";
-
 function activeInvoice(quote: QuoteListItem) {
   return (quote as any).invoices?.find((invoice: any) => !invoice.cancelled_at) ?? null;
 }
@@ -56,14 +52,35 @@ export function QuotesPage() {
   const cid = profile?.company_id;
   const nav = useNavigate();
   const qc = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState<QuoteListFilter>("all");
+  const search = useSearch({ from: "/_app/quotes/" });
+  const filterStatus = search.filter ?? "all";
+  const text = search.q ?? "";
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+
+  usePageHeader({
+    title: QUOTES_COPY.title,
+    action: { label: QUOTES_COPY.newQuote, icon: Plus, to: "/quotes/new" },
+  });
+
+  // Filters live in the URL: returning from a quote restores them (FR-079).
+  const setSearch = (next: { filter?: QuoteListFilter; q?: string }) =>
+    nav({
+      to: "/quotes",
+      search: (prev: Record<string, unknown>) => ({
+        ...prev,
+        ...next,
+        filter: (next.filter ?? prev.filter) === "all" ? undefined : (next.filter ?? prev.filter),
+        q: (next.q ?? prev.q) || undefined,
+      }),
+      replace: true,
+    } as never);
 
   const {
     data: allQuotes = [],
     isLoading,
     error,
+    refetch,
+    isRefetching,
   } = useQuery({
     queryKey: ["quotes", cid],
     enabled: !!cid,
@@ -71,7 +88,7 @@ export function QuotesPage() {
   });
 
   const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase();
+    const needle = text.trim().toLowerCase();
     return allQuotes.filter((quote) => {
       const textMatches =
         !needle ||
@@ -82,7 +99,7 @@ export function QuotesPage() {
 
       return textMatches && matchesQuoteListFilter(quote, filterStatus);
     });
-  }, [allQuotes, filterStatus, search]);
+  }, [allQuotes, filterStatus, text]);
 
   const counts = useMemo(
     () =>
@@ -114,186 +131,176 @@ export function QuotesPage() {
         companyId: cid,
         createdBy: profile?.id,
       });
-      toast.success("Devis dupliqué");
+      toast.success(QUOTES_COPY.duplicated);
       qc.invalidateQueries({ queryKey: ["quotes"] });
       nav({ to: "/quotes/$id/edit", params: { id } });
     } catch (error: any) {
-      toast.error(error?.message ?? "Impossible de dupliquer le devis");
+      toast.error(error?.message ?? QUOTES_COPY.duplicateFailed);
     } finally {
       setDuplicatingId(null);
     }
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1540px] space-y-4 bg-muted/30 p-3 sm:p-6 lg:p-8">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-semibold">Devis</h1>
-          <p className="text-sm text-muted-foreground">
-            Préparez, envoyez et suivez les propositions acceptées.
-          </p>
-        </div>
-        <Link to="/quotes/new">
-          <Button className="h-11 w-full rounded-sm px-4 text-xs font-semibold lg:w-auto">
-            <Plus className="me-2 size-4" />
-            Nouveau devis
-          </Button>
-        </Link>
-      </div>
-
-      <div className="grid gap-2 lg:grid-cols-[minmax(280px,420px)_1fr]">
+    <div className="grid grid-cols-1 gap-4">
+      <div className="grid gap-2 lg:grid-cols-[minmax(280px,420px)_1fr] lg:items-center">
         <div className="relative">
-          <Search className="absolute start-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
+          <Search
+            className="pointer-events-none absolute start-3 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
-            placeholder="Rechercher un client, un devis ou un projet..."
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="h-11 rounded-sm bg-card ps-11"
+            type="search"
+            aria-label={QUOTES_COPY.search}
+            placeholder={QUOTES_COPY.search}
+            value={text}
+            onChange={(event) => setSearch({ q: event.target.value })}
+            className="ps-10"
           />
         </div>
-        <div className="flex gap-1 overflow-x-auto rounded-sm bg-muted p-1">
-          {FILTERS.map((item) => (
-            <Button
-              key={item.value}
-              type="button"
-              variant={filterStatus === item.value ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setFilterStatus(item.value)}
-              className="h-9 shrink-0 rounded-sm px-3 text-xs font-semibold"
-            >
-              {item.label}
-              {counts[item.value] > 0 && (
-                <span className="ms-2 rounded-full bg-background px-1.5 py-0.5 text-[10px]">
-                  {counts[item.value]}
-                </span>
-              )}
-            </Button>
-          ))}
+        <div
+          role="group"
+          aria-label={QUOTES_COPY.filters}
+          className="flex gap-1.5 overflow-x-auto pb-0.5 lg:justify-end"
+        >
+          {FILTERS.map((item) => {
+            const pressed = filterStatus === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={pressed}
+                onClick={() => setSearch({ filter: item.value })}
+                className={cn(
+                  "inline-flex h-11 shrink-0 items-center gap-2 rounded-sm border px-3 text-sm font-medium md:h-9",
+                  pressed
+                    ? "border-ink bg-ink text-paper"
+                    : "border-line-strong bg-paper text-ink hover:bg-hover",
+                )}
+              >
+                {item.label}
+                {counts[item.value] > 0 && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 font-display text-xs font-semibold tabular-nums",
+                      pressed ? "bg-paper text-ink" : "bg-ground text-ink",
+                    )}
+                  >
+                    {counts[item.value]}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <section className="space-y-2">
-        <div
-          className={`hidden min-h-11 items-center gap-4 rounded-sm border bg-muted/40 px-5 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted-foreground md:grid ${QUOTE_GRID}`}
-        >
-          <div>Devis / Client</div>
-          <div>Date</div>
-          <div>Montant</div>
-          <div>Suivi</div>
-          <div>Statut</div>
-          <div>Action</div>
-          <div />
-        </div>
-
-        {isLoading ? (
-          <div className="space-y-2">
-            {[0, 1, 2].map((item) => (
-              <Skeleton key={item} className="h-[98px] rounded-sm" />
-            ))}
-          </div>
-        ) : error ? (
-          <EmptyState
-            className="rounded-sm border bg-card p-10 text-center text-sm text-destructive"
-            description="Impossible de charger les devis. Veuillez réessayer."
-          />
-        ) : allQuotes.length === 0 ? (
-          <EmptyState
-            className="rounded-sm border bg-card p-10 text-center text-sm text-muted-foreground"
-            title="Aucun devis pour le moment"
-            description="Commencez par créer un devis pour un client."
-            action={
+      {isLoading ? (
+        <ListSkeleton rows={5} />
+      ) : error ? (
+        <InlineError
+          title={QUOTES_COPY.loadError}
+          onRetry={() => refetch()}
+          retrying={isRefetching}
+        />
+      ) : allQuotes.length === 0 ? (
+        <EmptyState
+          title={QUOTES_COPY.emptyTitle}
+          description={QUOTES_COPY.emptyText}
+          action={
+            <Button asChild>
               <Link to="/quotes/new">
-                <Button size="sm">
-                  <Plus className="me-1 size-4" />
-                  Créer un devis
-                </Button>
+                <Plus aria-hidden="true" />
+                {QUOTES_COPY.newQuote}
               </Link>
-            }
-          />
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            className="rounded-sm border bg-card p-10 text-center text-sm text-muted-foreground"
-            description="Aucun devis ne correspond à votre recherche."
-          />
-        ) : (
-          <div className="space-y-2">
+            </Button>
+          }
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          title={QUOTES_COPY.noMatchTitle}
+          description={QUOTES_COPY.noMatchText}
+          action={
+            <Button variant="outline" onClick={() => setSearch({ filter: "all", q: "" })}>
+              {QUOTES_COPY.clearFilters}
+            </Button>
+          }
+        />
+      ) : (
+        <section
+          aria-label={QUOTES_COPY.listLabel}
+          className="rounded-sm border border-line bg-paper"
+        >
+          <div className="hidden grid-cols-[28px_minmax(0,1fr)_120px_minmax(150px,200px)_140px_150px_44px] items-center gap-4 border-b border-line-strong px-4 py-2.5 text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground lg:grid">
+            <span />
+            <span>{QUOTES_COPY.colQuote}</span>
+            <span>{QUOTES_COPY.colDate}</span>
+            <span>{QUOTES_COPY.colState}</span>
+            <span className="text-end">{QUOTES_COPY.colAmount}</span>
+            <span className="sr-only">{QUOTES_COPY.colAction}</span>
+            <span className="sr-only">{QUOTES_COPY.colMore}</span>
+          </div>
+          <ul>
             {filtered.map((quote) => {
               const invoice = activeInvoice(quote);
               const action = getPrimaryQuoteListAction(quote);
-              const status = quote.archived_at ? "archived" : (quote.status ?? "draft");
-              const meta = STATUS_META[quote.status ?? "draft"] ?? STATUS_META.draft;
+              const state = quote.archived_at
+                ? QUOTE_STATE.archived
+                : stateToken(QUOTE_STATE, quote.status ?? "draft");
               const workStatus = normalizeWorkStatus(quote.work_status);
+              const Icon = state.icon;
 
               return (
-                <article
+                <li
                   key={quote.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openQuote(quote.id, "quote")}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      openQuote(quote.id, "quote");
-                    }
-                  }}
-                  className={`grid min-h-[98px] cursor-pointer grid-cols-1 gap-4 rounded-sm border bg-card p-[18px] transition-all hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 md:items-center md:rounded-sm md:px-5 md:py-[15px] ${QUOTE_GRID}`}
+                  className="relative grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 border-t border-line px-3.5 py-3 first:border-t-0 hover:bg-row-hover lg:grid-cols-[28px_minmax(0,1fr)_120px_minmax(150px,200px)_140px_150px_44px] lg:items-center lg:gap-4 lg:px-4"
                 >
-                  <div className="min-w-0">
-                    <div className="mb-1.5 flex items-center gap-2">
-                      <FileText className="size-4 shrink-0 text-primary" />
-                      <h2 className="truncate text-lg font-semibold leading-tight">
-                        {quote.project_name || quote.quote_number}
-                      </h2>
-                    </div>
-                    <div className="truncate text-sm font-semibold">
-                      {quote.customers?.name ?? "Client non renseigné"}
-                    </div>
-                    <div className="mt-1 truncate text-xs text-muted-foreground">
-                      {quote.quote_number}
-                    </div>
-                  </div>
-
-                  <div className="text-sm">
-                    <div className="font-semibold">{formatDate(quote.created_at)}</div>
-                    <div className="text-xs text-muted-foreground">Créé</div>
-                  </div>
-
-                  <div className="whitespace-nowrap text-lg font-semibold">
-                    {formatTND(quote.total)}
-                  </div>
-
-                  <div className="min-w-0 text-sm">
-                    {quote.status === "accepted" ? (
-                      <div className="space-y-1">
-                        <Badge variant="secondary" className="max-w-full truncate">
-                          <Hammer className="me-1 size-3.5" />
-                          {QUOTE_WORK_STATUS_LABELS[workStatus]}
-                        </Badge>
-                        <div className="truncate text-xs text-muted-foreground">
-                          {invoice ? `Facture ${invoice.invoice_number}` : "Facture non créée"}
-                        </div>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">Commercial</span>
-                    )}
-                  </div>
-
-                  <Badge
+                  <span
+                    aria-hidden="true"
                     className={cn(
-                      "inline-flex h-7 w-fit self-center rounded-full border px-2.5 text-[11px] font-semibold",
-                      status === "archived"
-                        ? "border-border bg-muted text-muted-foreground"
-                        : meta.cls,
+                      "grid size-7 place-items-center rounded-sm",
+                      TONE_TILE_CLASSES[state.tone],
                     )}
                   >
-                    {status === "archived" ? "Archivé" : meta.label}
-                  </Badge>
-
-                  <div
-                    className="flex items-center md:justify-end"
-                    onClick={(e) => e.stopPropagation()}
-                  >
+                    <Icon className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <Link
+                      to="/quotes/$id"
+                      params={{ id: quote.id }}
+                      search={{ tab: "quote", from: "quotes" } as never}
+                      className="block truncate font-semibold leading-5 text-ink after:absolute after:inset-0 hover:underline"
+                    >
+                      {quote.project_name || quote.quote_number}
+                    </Link>
+                    <div className="truncate text-[13px] leading-[18px] text-muted-foreground">
+                      {quote.customers?.name ?? QUOTES_COPY.noCustomer} · {quote.quote_number}
+                    </div>
+                  </div>
+                  <div className="col-start-3 row-start-1 text-end lg:hidden">
+                    <Amount value={Number(quote.total || 0)} className="text-base leading-5" />
+                  </div>
+                  <div className="hidden text-sm lg:block">{formatDate(quote.created_at)}</div>
+                  <div className="col-span-2 col-start-2 flex min-w-0 flex-wrap items-center gap-1.5 lg:col-span-1 lg:col-start-auto">
+                    <StateChip state={state} />
+                    {quote.status === "accepted" && !quote.archived_at && (
+                      <StateChip
+                        state={FULFILMENT_STATE[workStatus]}
+                        className="hidden sm:inline-flex"
+                      />
+                    )}
+                    <span className="text-[13px] text-muted-foreground lg:hidden">
+                      {formatDate(quote.created_at)}
+                      {quote.status === "accepted" &&
+                        ` · ${invoice ? `Facture ${invoice.invoice_number}` : QUOTES_COPY.noInvoice}`}
+                    </span>
+                  </div>
+                  <div className="hidden text-end lg:block">
+                    <Amount value={Number(quote.total || 0)} className="text-[17px]" />
+                  </div>
+                  <div className="relative z-10 col-span-2 col-start-2 flex items-center gap-2 lg:col-span-1 lg:col-start-auto">
                     <Button
+                      variant="outline"
                       size="sm"
                       disabled={duplicatingId === quote.id}
                       onClick={() => {
@@ -307,57 +314,80 @@ export function QuotesPage() {
                         }
                         openQuote(quote.id, action.tab);
                       }}
-                      className="h-10 w-full rounded-sm text-xs font-semibold md:w-32"
+                      className="flex-1 lg:w-full"
                     >
                       {action.label}
                     </Button>
+                    <div className="lg:hidden">
+                      <QuoteMenu
+                        quote={quote}
+                        invoice={invoice}
+                        onOpen={openQuote}
+                        onDuplicate={handleDuplicate}
+                      />
+                    </div>
                   </div>
-
-                  <div
-                    className="flex items-center justify-end"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="icon" aria-label="Actions du devis">
-                          <MoreHorizontal className="size-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => openQuote(quote.id, "quote")}>
-                          <FileText className="me-2 size-4" />
-                          Voir le devis
-                        </DropdownMenuItem>
-                        {quote.status === "accepted" && (
-                          <DropdownMenuItem onClick={() => openQuote(quote.id, "work")}>
-                            <Hammer className="me-2 size-4" />
-                            Suivre le travail
-                          </DropdownMenuItem>
-                        )}
-                        {invoice && (
-                          <DropdownMenuItem onClick={() => openQuote(quote.id, "finance")}>
-                            Voir finance
-                          </DropdownMenuItem>
-                        )}
-                        <DropdownMenuItem onClick={() => handleDuplicate(quote)}>
-                          <Copy className="me-2 size-4" />
-                          Dupliquer
-                        </DropdownMenuItem>
-                        {quote.archived_at && (
-                          <DropdownMenuItem disabled>
-                            <Archive className="me-2 size-4" />
-                            Archivé
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                  <div className="relative z-10 hidden justify-end lg:flex">
+                    <QuoteMenu
+                      quote={quote}
+                      invoice={invoice}
+                      onOpen={openQuote}
+                      onDuplicate={handleDuplicate}
+                    />
                   </div>
-                </article>
+                </li>
               );
             })}
-          </div>
-        )}
-      </section>
+          </ul>
+        </section>
+      )}
     </div>
+  );
+}
+
+function QuoteMenu({
+  quote,
+  invoice,
+  onOpen,
+  onDuplicate,
+}: {
+  quote: QuoteListItem;
+  invoice: { id: string } | null;
+  onOpen: (id: string, tab?: "quote" | "work" | "finance") => void;
+  onDuplicate: (quote: QuoteListItem) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={`${QUOTES_COPY.colMore} : ${quote.project_name || quote.quote_number}`}
+        >
+          <MoreHorizontal aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => onOpen(quote.id, "quote")}>
+          <FileText className="size-4" aria-hidden="true" />
+          {QUOTES_COPY.viewQuote}
+        </DropdownMenuItem>
+        {quote.status === "accepted" && (
+          <DropdownMenuItem onClick={() => onOpen(quote.id, "work")}>
+            <Hammer className="size-4" aria-hidden="true" />
+            {QUOTES_COPY.followWork}
+          </DropdownMenuItem>
+        )}
+        {invoice && (
+          <DropdownMenuItem onClick={() => onOpen(quote.id, "finance")}>
+            {QUOTES_COPY.viewFinance}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onClick={() => onDuplicate(quote)}>
+          <Copy className="size-4" aria-hidden="true" />
+          {QUOTES_COPY.duplicate}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

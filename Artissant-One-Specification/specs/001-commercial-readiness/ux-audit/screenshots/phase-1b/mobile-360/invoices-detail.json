@@ -1,0 +1,13 @@
+{
+  "route": "/invoices/2536b0d2-3614-4dee-a692-f956b9afde26",
+  "viewport": {
+    "width": 360,
+    "height": 780
+  },
+  "overflow": {
+    "scrollWidth": 360,
+    "clientWidth": 360,
+    "overflows": false
+  },
+  "axe": []
+}

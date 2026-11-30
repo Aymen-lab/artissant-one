@@ -1,0 +1,13 @@
+{
+  "route": "/settings/catalogue",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "overflow": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "overflows": false
+  },
+  "axe": []
+}

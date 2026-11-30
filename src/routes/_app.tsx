@@ -219,9 +219,10 @@ function Shell() {
       <div className="min-w-0 flex-1">
         <ShellHeader
           title={header.title}
-          meta={"meta" in header ? header.meta : undefined}
-          back={"back" in header ? header.back : undefined}
-          action={"action" in header ? header.action : undefined}
+          shortTitle={declared?.shortTitle}
+          meta={declared?.meta}
+          back={declared?.back}
+          action={declared?.action}
         />
         <main
           id="main"
@@ -385,11 +386,13 @@ function RailLink({
 /** The one page header: the mobile top bar below 768 px, the page title block above. */
 function ShellHeader({
   title,
+  shortTitle,
   meta,
   back,
   action,
 }: {
   title: string;
+  shortTitle?: string;
   meta?: string;
   back?: HeaderBack;
   action?: HeaderAction;
@@ -426,7 +429,14 @@ function ShellHeader({
           </div>
         )}
         <h1 className="truncate font-display text-lg font-semibold leading-[22px] tracking-[0.01em] md:mt-1 md:text-[30px] md:leading-[34px] md:tracking-[0.005em]">
-          {title}
+          {shortTitle ? (
+            <>
+              <span className="md:hidden">{shortTitle}</span>
+              <span className="hidden md:inline">{title}</span>
+            </>
+          ) : (
+            title
+          )}
         </h1>
       </div>
       {action && <HeaderActionButton action={action} />}

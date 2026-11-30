@@ -1,0 +1,13 @@
+{
+  "route": "/invoices",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "overflow": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "overflows": false
+  },
+  "axe": []
+}

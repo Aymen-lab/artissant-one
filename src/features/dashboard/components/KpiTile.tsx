@@ -1,39 +1,47 @@
 import { Link } from "@tanstack/react-router";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { LucideIcon } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Cote } from "@/components/ui/cote";
+import { Amount } from "@/components/ui/money-card";
+import { cn } from "@/lib/utils";
 
 export type KpiTileProps = {
   label: string;
-  value: string | number;
-  hint: string;
-  icon: LucideIcon;
-  to: "/quotes" | "/invoices";
-  urgent?: boolean;
+  /** A count, or an amount in TND when `money` is set. */
+  value: number;
+  money?: boolean;
+  /** What the figure measures (design-system §7, cote use 2). */
+  scope: string;
+  to: "/quotes" | "/invoices" | "/follow-ups";
+  loading?: boolean;
 };
 
-export function KpiTile({ label, value, hint, icon: Icon, to, urgent }: KpiTileProps) {
+/** One measured cell of the KPI strip: label, figure and its scope cote. */
+export function KpiTile({ label, value, money, scope, to, loading }: KpiTileProps) {
   return (
-    <Link to={to} className="block group">
-      <Card
-        className={`border-border/60 transition-shadow cursor-pointer ${urgent ? "border-destructive/40" : ""}`}
-      >
-        <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-          <div
-            className={`size-9 rounded-md grid place-items-center ${urgent ? "bg-destructive/10 text-destructive" : "bg-secondary text-primary"}`}
-          >
-            <Icon className="size-4" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div
-            className={`text-2xl font-display font-semibold ${urgent ? "text-destructive" : ""}`}
-          >
-            {value}
-          </div>
-          <p className="text-xs text-muted-foreground mt-1">{hint}</p>
-        </CardContent>
-      </Card>
+    <Link
+      to={to}
+      className={cn(
+        "grid content-start gap-0.5 px-3 py-2.5 text-ink hover:bg-row-hover md:gap-1.5 md:px-[18px] md:py-3.5",
+      )}
+    >
+      <span className="text-xs font-medium leading-4 text-muted-foreground md:text-[13px] md:leading-[18px]">
+        {label}
+      </span>
+      {loading ? (
+        <Skeleton className="h-7 w-24 md:h-9" />
+      ) : money ? (
+        <Amount
+          value={value}
+          className="text-[clamp(20px,6.2vw,26px)] leading-[1.2] md:text-[32px] md:leading-9"
+        />
+      ) : (
+        <span className="money text-[clamp(20px,6.2vw,26px)] leading-[1.2] md:text-[32px] md:leading-9">
+          {value}
+        </span>
+      )}
+      <Cote align="start" className="truncate">
+        {scope}
+      </Cote>
     </Link>
   );
 }

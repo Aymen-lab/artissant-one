@@ -1,0 +1,19 @@
+{
+  "route": "/quotes/c6780502-c2fc-4080-9b8e-b79fff2684e1",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "overflow": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "overflows": false
+  },
+  "axe": [
+    {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "nodes": 1
+    }
+  ]
+}

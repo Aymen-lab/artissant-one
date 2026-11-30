@@ -36,8 +36,8 @@ export function DeliveryNoteDocument({ note }: { note: DeliveryNote }) {
           <tr className="border-y bg-gray-50">
             <th className="text-start p-2">Description</th>
             <th className="text-start p-2">Dimensions</th>
-            <th className="text-end p-2">Quantite livree</th>
-            <th className="text-start p-2">Unite</th>
+            <th className="text-end p-2">Quantité livrée</th>
+            <th className="text-start p-2">Unité</th>
           </tr>
         </thead>
         <tbody>

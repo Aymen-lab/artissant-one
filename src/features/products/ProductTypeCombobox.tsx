@@ -39,7 +39,13 @@ export function ProductTypeCombobox({
           placeholder="Ex: Fenêtre, Pergola aluminium..."
         />
         <PopoverTrigger asChild>
-          <Button type="button" variant="outline" size="icon" disabled={disabled}>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            disabled={disabled}
+            aria-label="Choisir un type de produit"
+          >
             <ChevronDown className="size-4" />
           </Button>
         </PopoverTrigger>

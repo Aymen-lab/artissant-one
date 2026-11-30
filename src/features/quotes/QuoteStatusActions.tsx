@@ -86,7 +86,7 @@ export function QuoteStatusActions({
         )}
         <div>
           <div className={`font-semibold ${isInvPaid ? "text-success" : "text-primary"}`}>
-            {isInvPaid ? "Facture payee" : "Facture creee - paiement en attente"}
+            {isInvPaid ? "Facture payée" : "Facture créée - paiement en attente"}
           </div>
           <div className="text-muted-foreground text-xs mt-0.5">
             {existingInvoice.invoice_number}
@@ -116,7 +116,7 @@ export function QuoteStatusActions({
       <div className="flex items-center gap-3 bg-success/5 border border-success/20 rounded-sm px-4 py-3 text-sm flex-wrap">
         <CheckCircle2 className="size-5 text-success shrink-0" />
         <div className="flex-1 min-w-64">
-          <div className="font-semibold text-success">Devis accepte</div>
+          <div className="font-semibold text-success">Devis accepté</div>
           <div className="text-muted-foreground text-xs mt-0.5">
             Enregistrez les acomptes recus, suivez l'avancement du travail, creez vos bons de
             livraison / pose ou facturez selon votre besoin.
@@ -216,7 +216,7 @@ export function QuoteStatusActions({
             </TooltipTrigger>
             {!hasPhone && (
               <TooltipContent>
-                <p>Ajoutez un numero WhatsApp ou telephone au client d'abord</p>
+                <p>Ajoutez un numéro WhatsApp ou téléphone au client d'abord</p>
               </TooltipContent>
             )}
           </Tooltip>

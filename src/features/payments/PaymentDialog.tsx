@@ -124,7 +124,7 @@ export function PaymentDialog({ invoice, payment, open, onOpenChange, onSuccess 
         </DialogHeader>
         <div className="grid gap-3">
           <div>
-            <Label>Montant (TND)</Label>
+            <Label htmlFor="payment-amount">Montant (TND)</Label>
             {/* Quick amount buttons */}
             {!isEdit && ceiling > 0 && (
               <div className="flex gap-2 mt-1.5 mb-2">
@@ -165,28 +165,37 @@ export function PaymentDialog({ invoice, payment, open, onOpenChange, onSuccess 
               </div>
             )}
             <Input
+              id="payment-amount"
               type="number"
+              inputMode="decimal"
               step="0.001"
               min={0}
               max={ceiling}
               value={amount}
+              aria-invalid={error ? true : undefined}
+              aria-describedby="payment-amount-help"
               onChange={(e) => {
                 setAmount(+e.target.value);
                 setError(null);
               }}
             />
-            {error && <p className="text-xs text-destructive mt-1">{error}</p>}
+            {error && (
+              <p id="payment-amount-help" role="alert" className="mt-1 text-[13px] text-red">
+                {error}
+              </p>
+            )}
             {!error && (
-              <p className="text-xs text-muted-foreground mt-1">
+              <p id="payment-amount-help" className="mt-1 text-[13px] text-muted-foreground">
                 Reste à payer : <span className="font-medium">{formatTND(ceiling)}</span>
               </p>
             )}
           </div>
           <div>
-            <Label>Date du paiement</Label>
+            <Label htmlFor="payment-date">Date du paiement</Label>
             <Popover>
               <PopoverTrigger asChild>
                 <Button
+                  id="payment-date"
                   variant="outline"
                   className={cn(
                     "w-full justify-start text-start font-normal",
@@ -209,9 +218,9 @@ export function PaymentDialog({ invoice, payment, open, onOpenChange, onSuccess 
             </Popover>
           </div>
           <div>
-            <Label>Méthode</Label>
+            <Label htmlFor="payment-methode">Méthode</Label>
             <Select value={method} onValueChange={setMethod}>
-              <SelectTrigger>
+              <SelectTrigger id="payment-methode">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -224,8 +233,13 @@ export function PaymentDialog({ invoice, payment, open, onOpenChange, onSuccess 
             </Select>
           </div>
           <div>
-            <Label>Note (optionnel)</Label>
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+            <Label htmlFor="payment-note-optionnel">Note (optionnel)</Label>
+            <Textarea
+              id="payment-note-optionnel"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={2}
+            />
           </div>
         </div>
         <DialogFooter>

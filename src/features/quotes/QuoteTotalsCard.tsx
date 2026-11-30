@@ -40,32 +40,44 @@ export function QuoteTotalsCard({
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <Label className="text-xs">Remise (TND)</Label>
+            <Label htmlFor="quote-totals-card-remise-tnd" className="text-xs">
+              Remise (TND)
+            </Label>
             <Input
+              id="quote-totals-card-remise-tnd"
               type="number"
               value={discount}
               onChange={(e) => onDiscountChange(+e.target.value)}
             />
           </div>
           <div>
-            <Label className="text-xs">Transport (TND)</Label>
+            <Label htmlFor="quote-totals-card-transport-tnd" className="text-xs">
+              Transport (TND)
+            </Label>
             <Input
+              id="quote-totals-card-transport-tnd"
               type="number"
               value={transport}
               onChange={(e) => onTransportChange(+e.target.value)}
             />
           </div>
           <div>
-            <Label className="text-xs">Pose (TND)</Label>
+            <Label htmlFor="quote-totals-card-pose-tnd" className="text-xs">
+              Pose (TND)
+            </Label>
             <Input
+              id="quote-totals-card-pose-tnd"
               type="number"
               value={installation}
               onChange={(e) => onInstallationChange(+e.target.value)}
             />
           </div>
           <div>
-            <Label className="text-xs">TVA %</Label>
+            <Label htmlFor="quote-totals-card-tva" className="text-xs">
+              TVA %
+            </Label>
             <Input
+              id="quote-totals-card-tva"
               type="number"
               value={taxRate}
               onChange={(e) => onTaxRateChange(+e.target.value)}
@@ -73,12 +85,18 @@ export function QuoteTotalsCard({
           </div>
         </div>
         <div>
-          <Label>Notes internes</Label>
-          <Textarea rows={2} value={notes} onChange={(e) => onNotesChange(e.target.value)} />
+          <Label htmlFor="quote-totals-card-notes-internes">Notes internes</Label>
+          <Textarea
+            id="quote-totals-card-notes-internes"
+            rows={2}
+            value={notes}
+            onChange={(e) => onNotesChange(e.target.value)}
+          />
         </div>
         <div>
-          <Label>Conditions générales</Label>
+          <Label htmlFor="quote-totals-card-conditions-generales">Conditions générales</Label>
           <Textarea
+            id="quote-totals-card-conditions-generales"
             rows={2}
             value={conditions}
             onChange={(e) => onConditionsChange(e.target.value)}

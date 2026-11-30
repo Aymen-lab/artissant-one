@@ -309,6 +309,7 @@
 }
 
 /* 24 px construction grid, on the ground only (design-system §5); absent in print. */
+/* impeccable-disable-next-line codex-grid-background -- approved D09 world: the drafting ground, never on sheets */
 @utility bg-construction {
   background-color: var(--ground);
   background-image:
