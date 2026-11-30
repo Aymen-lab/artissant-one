@@ -9,26 +9,5 @@
     "clientWidth": 390,
     "overflows": false
   },
-  "axe": [
-    {
-      "id": "aria-progressbar-name",
-      "impact": "serious",
-      "nodes": 3
-    },
-    {
-      "id": "button-name",
-      "impact": "critical",
-      "nodes": 2
-    },
-    {
-      "id": "color-contrast",
-      "impact": "serious",
-      "nodes": 11
-    },
-    {
-      "id": "nested-interactive",
-      "impact": "serious",
-      "nodes": 3
-    }
-  ]
+  "axe": []
 }

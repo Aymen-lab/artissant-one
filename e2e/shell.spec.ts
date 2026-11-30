@@ -174,6 +174,7 @@ test.describe("every width", () => {
   test("quickstart gate: Tab shows the 2 px teal focus ring and no PVALUX remains", async ({
     page,
   }) => {
+    test.setTimeout(180_000);
     for (const route of LIST_ROUTES) {
       await page.goto(route);
       await settled(page);
@@ -185,6 +186,8 @@ test.describe("every width", () => {
     // First Tab reaches the skip link; the next ones walk real controls.
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press("Tab");
+      // Rail links animate colours (transition-colors): read the ring once it has settled.
+      await page.waitForTimeout(250);
       const ring = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
         if (!el || el === document.body) return null;

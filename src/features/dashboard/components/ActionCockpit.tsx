@@ -3,6 +3,7 @@ import { Amount } from "@/components/ui/money-card";
 import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
+  Banknote,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -39,6 +40,30 @@ export function ActionCockpit({ actions }: { actions: DashboardActions }) {
         amount: Number(f.balance ?? 0),
         link: { to: "/invoices/$id", id: f.id },
       })),
+    },
+    {
+      key: "instruments",
+      title: "Chèques et traites à encaisser",
+      icon: Banknote,
+      tone: "neutral",
+      rows: (actions.pendingInstruments ?? [])
+        .filter((p) => p.invoice_id || p.quote_id)
+        .map((p) => ({
+          key: p.id,
+          title: p.customers?.name ?? "Client",
+          meta: [
+            p.method === "traite" ? "Traite" : "Chèque",
+            p.reference && `N° ${p.reference}`,
+            p.expected_collection_date &&
+              `prévu le ${new Date(p.expected_collection_date).toLocaleDateString("fr-FR")}`,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          amount: Number(p.amount ?? 0),
+          link: p.invoice_id
+            ? { to: "/invoices/$id" as const, id: p.invoice_id }
+            : { to: "/quotes/$id" as const, id: p.quote_id! },
+        })),
     },
     {
       key: "accepted",

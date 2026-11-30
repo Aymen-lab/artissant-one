@@ -411,3 +411,10 @@
     display: none !important;
   }
 }
+
+/* One focus ring everywhere (WCAG 2.4.7/2.4.11): components may move the offset, never remove the ring. */
+:focus-visible {
+  outline-width: 2px !important;
+  outline-style: solid !important;
+  outline-color: var(--teal) !important;
+}

@@ -9,11 +9,5 @@
     "clientWidth": 1440,
     "overflows": false
   },
-  "axe": [
-    {
-      "id": "label",
-      "impact": "critical",
-      "nodes": 8
-    }
-  ]
+  "axe": []
 }

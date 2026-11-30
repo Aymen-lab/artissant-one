@@ -1,5 +1,5 @@
 {
-  "route": "/work",
+  "route": "/quotes",
   "viewport": {
     "width": 1440,
     "height": 900
@@ -9,21 +9,5 @@
     "clientWidth": 1440,
     "overflows": false
   },
-  "axe": [
-    {
-      "id": "aria-progressbar-name",
-      "impact": "serious",
-      "nodes": 10
-    },
-    {
-      "id": "color-contrast",
-      "impact": "serious",
-      "nodes": 9
-    },
-    {
-      "id": "nested-interactive",
-      "impact": "serious",
-      "nodes": 5
-    }
-  ]
+  "axe": []
 }

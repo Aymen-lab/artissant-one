@@ -1,5 +1,5 @@
 {
-  "route": "/products",
+  "route": "/settings/catalogue",
   "viewport": {
     "width": 360,
     "height": 780
@@ -9,16 +9,5 @@
     "clientWidth": 360,
     "overflows": false
   },
-  "axe": [
-    {
-      "id": "button-name",
-      "impact": "critical",
-      "nodes": 2
-    },
-    {
-      "id": "color-contrast",
-      "impact": "serious",
-      "nodes": 7
-    }
-  ]
+  "axe": []
 }

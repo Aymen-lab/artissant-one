@@ -9,16 +9,5 @@
     "clientWidth": 360,
     "overflows": false
   },
-  "axe": [
-    {
-      "id": "button-name",
-      "impact": "critical",
-      "nodes": 2
-    },
-    {
-      "id": "color-contrast",
-      "impact": "serious",
-      "nodes": 8
-    }
-  ]
+  "axe": []
 }

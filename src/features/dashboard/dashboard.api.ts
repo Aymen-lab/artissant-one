@@ -3,6 +3,7 @@ import type {
   DashboardActions,
   DeliveryInvoiceActionItem,
   DeliveryNoteActionItem,
+  PendingInstrumentItem,
   DashboardStats,
   OverdueInvoiceItem,
   QuoteActionItem,
@@ -39,7 +40,7 @@ export async function fetchDashboardStats(companyId: string): Promise<DashboardS
       .from("payments")
       .select("amount, paid_at, company_id")
       .eq("company_id", companyId)
-      .is("voided_at", null)
+      .eq("status", "collected")
       .gte("paid_at", toLocalDate(start)),
   ]);
 
@@ -89,55 +90,72 @@ export async function fetchDashboardActions(companyId: string): Promise<Dashboar
   today.setHours(0, 0, 0, 0);
   const todayDate = toLocalDate(today);
 
-  const [overdueRes, acceptedRes, pendingRes, deliveryInvoicesRes, draftDeliveryNotesRes] =
-    await Promise.all([
-      supabase
-        .from("invoices")
-        .select("id,invoice_number,balance,due_date,customers(name,phone,whatsapp)")
-        .eq("company_id", companyId)
-        .is("cancelled_at", null)
-        .neq("status", "paid")
-        .lt("due_date", todayDate)
-        .order("due_date")
-        .limit(5),
-      supabase
-        .from("quotes")
-        .select("id,quote_number,total,project_name,customers(name)")
-        .eq("company_id", companyId)
-        .is("archived_at", null)
-        .eq("status", "accepted")
-        .order("created_at", { ascending: false })
-        .limit(5),
-      supabase
-        .from("quotes")
-        .select("id,quote_number,total,project_name,customers(name)")
-        .eq("company_id", companyId)
-        .is("archived_at", null)
-        .in("status", ["sent", "follow_up"])
-        .order("created_at", { ascending: false })
-        .limit(5),
-      (supabase as any)
-        .from("invoices")
-        .select(
-          "id, invoice_number, customers(name), quotes(quote_lines(id, quantity)), delivery_notes(status, delivery_note_lines(source_quote_line_id, quantity))",
-        )
-        .eq("company_id", companyId)
-        .is("cancelled_at", null)
-        .limit(25),
-      (supabase as any)
-        .from("delivery_notes")
-        .select("id, delivery_number, customers(name)")
-        .eq("company_id", companyId)
-        .eq("status", "draft")
-        .order("created_at", { ascending: false })
-        .limit(5),
-    ]);
+  const [
+    overdueRes,
+    acceptedRes,
+    pendingRes,
+    deliveryInvoicesRes,
+    draftDeliveryNotesRes,
+    instrumentsRes,
+  ] = await Promise.all([
+    supabase
+      .from("invoices")
+      .select("id,invoice_number,balance,due_date,customers(name,phone,whatsapp)")
+      .eq("company_id", companyId)
+      .is("cancelled_at", null)
+      .neq("status", "paid")
+      .lt("due_date", todayDate)
+      .order("due_date")
+      .limit(5),
+    supabase
+      .from("quotes")
+      .select("id,quote_number,total,project_name,customers(name)")
+      .eq("company_id", companyId)
+      .is("archived_at", null)
+      .eq("status", "accepted")
+      .order("created_at", { ascending: false })
+      .limit(5),
+    supabase
+      .from("quotes")
+      .select("id,quote_number,total,project_name,customers(name)")
+      .eq("company_id", companyId)
+      .is("archived_at", null)
+      .in("status", ["sent", "follow_up"])
+      .order("created_at", { ascending: false })
+      .limit(5),
+    (supabase as any)
+      .from("invoices")
+      .select(
+        "id, invoice_number, customers(name), quotes(quote_lines(id, quantity)), delivery_notes(status, delivery_note_lines(source_quote_line_id, quantity))",
+      )
+      .eq("company_id", companyId)
+      .is("cancelled_at", null)
+      .limit(25),
+    (supabase as any)
+      .from("delivery_notes")
+      .select("id, delivery_number, customers(name)")
+      .eq("company_id", companyId)
+      .eq("status", "draft")
+      .order("created_at", { ascending: false })
+      .limit(5),
+    // Cheques and traites to present or follow up, due first.
+    supabase
+      .from("payments")
+      .select(
+        "id,amount,method,reference,expected_collection_date,invoice_id,quote_id,customers(name)",
+      )
+      .eq("company_id", companyId)
+      .eq("status", "pending")
+      .order("expected_collection_date", { ascending: true, nullsFirst: false })
+      .limit(5),
+  ]);
 
   if (overdueRes.error) throw overdueRes.error;
   if (acceptedRes.error) throw acceptedRes.error;
   if (pendingRes.error) throw pendingRes.error;
   if (deliveryInvoicesRes.error) throw deliveryInvoicesRes.error;
   if (draftDeliveryNotesRes.error) throw draftDeliveryNotesRes.error;
+  if (instrumentsRes.error) throw instrumentsRes.error;
 
   const undeliveredInvoices: DeliveryInvoiceActionItem[] = [];
   const partiallyDeliveredInvoices: DeliveryInvoiceActionItem[] = [];
@@ -169,6 +187,7 @@ export async function fetchDashboardActions(companyId: string): Promise<Dashboar
     undeliveredInvoices: undeliveredInvoices.slice(0, 5),
     partiallyDeliveredInvoices: partiallyDeliveredInvoices.slice(0, 5),
     draftDeliveryNotes: (draftDeliveryNotesRes.data ?? []) as DeliveryNoteActionItem[],
+    pendingInstruments: (instrumentsRes.data ?? []) as PendingInstrumentItem[],
   };
 }
 

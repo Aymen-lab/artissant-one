@@ -42,6 +42,17 @@ export type DeliveryNoteActionItem = {
   customers: { name: string | null } | null;
 };
 
+export type PendingInstrumentItem = {
+  id: string;
+  amount: number;
+  method: string;
+  reference: string | null;
+  expected_collection_date: string | null;
+  invoice_id: string | null;
+  quote_id: string | null;
+  customers: { name: string } | null;
+};
+
 export type DashboardActions = {
   overdueInvoices: OverdueInvoiceItem[];
   acceptedQuotes: QuoteActionItem[];
@@ -49,4 +60,5 @@ export type DashboardActions = {
   undeliveredInvoices: DeliveryInvoiceActionItem[];
   partiallyDeliveredInvoices: DeliveryInvoiceActionItem[];
   draftDeliveryNotes: DeliveryNoteActionItem[];
+  pendingInstruments?: PendingInstrumentItem[];
 };

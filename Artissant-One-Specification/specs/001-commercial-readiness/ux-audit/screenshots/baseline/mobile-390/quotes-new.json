@@ -13,17 +13,12 @@
     {
       "id": "button-name",
       "impact": "critical",
-      "nodes": 6
+      "nodes": 3
     },
     {
       "id": "color-contrast",
       "impact": "serious",
-      "nodes": 2
-    },
-    {
-      "id": "label",
-      "impact": "critical",
-      "nodes": 7
+      "nodes": 1
     }
   ]
 }

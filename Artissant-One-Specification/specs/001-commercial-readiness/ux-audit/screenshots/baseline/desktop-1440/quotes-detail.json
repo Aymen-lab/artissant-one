@@ -9,16 +9,5 @@
     "clientWidth": 1440,
     "overflows": false
   },
-  "axe": [
-    {
-      "id": "color-contrast",
-      "impact": "serious",
-      "nodes": 7
-    },
-    {
-      "id": "nested-interactive",
-      "impact": "serious",
-      "nodes": 9
-    }
-  ]
+  "axe": []
 }

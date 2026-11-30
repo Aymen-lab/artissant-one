@@ -5,15 +5,9 @@
     "height": 780
   },
   "overflow": {
-    "scrollWidth": 463,
+    "scrollWidth": 479,
     "clientWidth": 360,
     "overflows": true
   },
-  "axe": [
-    {
-      "id": "button-name",
-      "impact": "critical",
-      "nodes": 2
-    }
-  ]
+  "axe": []
 }
