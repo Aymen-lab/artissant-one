@@ -25,13 +25,14 @@ All guards read one file, `supabase/environments.json` (production ref, test ref
 
 | Entry point | Guard |
 |---|---|
+| `npm run dev` (any mode except `qa`/`test`) | `productionDevGuard` in `vite.config.ts` (T153): refuses to start when `.env.local` contains the production ref, unless `ALLOW_PRODUCTION_DEV=1` is set for that shell. |
 | `npm run dev:qa` / `vite build --mode qa` | Vite plugin in `vite.config.ts`: fails start-up unless `VITE_SUPABASE_URL`, `VITE_SUPABASE_PROJECT_ID` and `SUPABASE_URL` all resolve to the test ref. It also overrides the server-side `process.env.SUPABASE_*` (otherwise SSR server functions keep the production values from `.env`) and drops a production service-role key. |
 | `npx playwright test` | `playwright.config.ts` runs the same check before starting the qa dev server. |
 | `npm run db:test:*` | `scripts/supabase-test.mjs` passes `--remote=<test ref>` explicitly on every call. It never relies on the link and never accepts a URL argument. |
 | `supabase/seed.sql` | Aborts if the database contains any user outside `@demo.artissant.test` or companies without demo users. |
 | Production MCP | Server-side `read_only=true` (read-only Postgres role) and `project_ref` scoping (no account tools). |
 
-Not guarded: running the raw Supabase CLI by hand. The CLI is linked to the test ref, so a bare `--remote` now targets test. Do not relink to production.
+Not guarded: running the raw Supabase CLI by hand. Pushes need `--yes` (`node scripts/supabase-test.mjs push --yes`), because the CLI refuses unconfirmed hosted changes in a non-interactive shell. The CLI is linked to the test ref, so a bare `--remote` now targets test. Do not relink to production.
 
 ## 3. Commands
 
