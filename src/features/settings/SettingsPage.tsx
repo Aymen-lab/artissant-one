@@ -49,6 +49,11 @@ export function SettingsPage() {
         default_tax:
           f.default_tax === "" || f.default_tax == null ? undefined : Number(f.default_tax),
         payment_terms: f.payment_terms,
+        legal_name: f.legal_name ?? "",
+        default_quote_validity_days:
+          f.default_quote_validity_days === "" || f.default_quote_validity_days == null
+            ? undefined
+            : Number(f.default_quote_validity_days),
       });
     } catch (error: any) {
       toast.error(error?.message ?? "Les paramètres n'ont pas pu être enregistrés.");
@@ -89,6 +94,15 @@ export function SettingsPage() {
                 autoComplete="organization"
                 value={f.name ?? ""}
                 onChange={(e) => setF({ ...f, name: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Label htmlFor="company-legal-name">Raison sociale (sur les factures)</Label>
+              <Input
+                id="company-legal-name"
+                value={f.legal_name ?? ""}
+                placeholder="Par défaut : le nom"
+                onChange={(e) => setF({ ...f, legal_name: e.target.value })}
               />
             </div>
             <div className="grid gap-1.5">
@@ -144,6 +158,15 @@ export function SettingsPage() {
                 value={f.default_tax ?? ""}
                 placeholder="Ex : 19"
                 onChange={(e) => setF({ ...f, default_tax: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="company-validity">Validité des devis (jours)</Label>
+              <Input
+                id="company-validity"
+                inputMode="numeric"
+                value={f.default_quote_validity_days ?? ""}
+                onChange={(e) => setF({ ...f, default_quote_validity_days: e.target.value })}
               />
             </div>
             <div className="grid gap-1.5">

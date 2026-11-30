@@ -44,7 +44,7 @@ interface QuoteLine {
 }
 
 interface Invoice {
-  invoice_number: string;
+  invoice_number: string | null;
   created_at: string;
   due_date: string | null;
   total: number;
@@ -111,7 +111,9 @@ export function InvoiceDocument({ invoice, company, payments }: Props) {
         </div>
         <div className="text-end">
           <div className="font-display font-semibold text-2xl">FACTURE</div>
-          <div className="text-base font-semibold mt-1">{inv.invoice_number}</div>
+          <div className="text-base font-semibold mt-1">
+            {inv.invoice_number ?? "BROUILLON - non valable comme facture"}
+          </div>
           {q?.quote_number && (
             <div className="text-xs text-muted-foreground">Réf. devis : {q.quote_number}</div>
           )}

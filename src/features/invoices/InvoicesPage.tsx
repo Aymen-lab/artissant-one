@@ -360,7 +360,7 @@ export function InvoicesPage() {
                         <Button
                           size="icon"
                           variant="outline"
-                          aria-label={C.more(row.invoice_number)}
+                          aria-label={C.more(row.invoice_number ?? "Brouillon")}
                         >
                           <MoreHorizontal aria-hidden="true" />
                         </Button>
@@ -416,7 +416,7 @@ export function InvoicesPage() {
             target={{
               kind: "invoice",
               id: relanceFor.id,
-              ref: relanceFor.invoice_number,
+              ref: relanceFor.invoice_number ?? "Brouillon",
               customer: {
                 id: relanceFor.customers?.id ?? relanceFor.customer_id,
                 name: relanceFor.customers?.name ?? "Client",

@@ -78,7 +78,11 @@ import { QuoteDocument } from "./QuoteDocument";
 import { QuoteLifecycleStepper } from "./QuoteLifecycleStepper";
 import {
   archiveQuote,
-  createAmendmentQuote,
+  createAmendment,
+  fetchFulfilment,
+  recordFulfilment,
+  withdrawAmendment,
+  type FulfilmentKind,
   createInvoiceFromQuote,
   duplicateQuote,
   fetchChildAmendments,
@@ -97,6 +101,7 @@ import {
   uploadAcceptanceEvidence,
 } from "./quote-revisions.api";
 import { RevisionBanner, RevisionHistory } from "./detail/QuoteRevisionHistory";
+import { AmendmentReview } from "./detail/AmendmentReview";
 import { MoneyCard } from "@/components/ui/money-card";
 import {
   canSendQuote,
@@ -156,6 +161,10 @@ export function QuoteDetailPage({ id }: { id: string }) {
   const [plannedInstallationDraft, setPlannedInstallationDraft] = useState("");
   const [savingWorkStatus, setSavingWorkStatus] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
+  const [amendConfirmOpen, setAmendConfirmOpen] = useState(false);
+  const [fulfilKind, setFulfilKind] = useState<FulfilmentKind>("installation");
+  const [fulfilDate, setFulfilDate] = useState("");
+  const [fulfilNotes, setFulfilNotes] = useState("");
   const [completingWork, setCompletingWork] = useState(false);
   const [markSentOpen, setMarkSentOpen] = useState(false);
   const [acceptOpen, setAcceptOpen] = useState(false);
@@ -184,6 +193,12 @@ export function QuoteDetailPage({ id }: { id: string }) {
 
   const quoteType = (data?.q?.quote_type ?? "initial") as QuoteType;
   const isInitial = quoteType === "initial";
+  const { data: fulfilment } = useQuery({
+    queryKey: ["quote-fulfilment", id],
+    enabled: !!cid && isInitial,
+    queryFn: () => fetchFulfilment(id),
+  });
+
   const { data: childAmendments = [] } = useQuery<QuoteRef[]>({
     queryKey: ["quote-amendments", id],
     enabled: isInitial,
@@ -241,7 +256,11 @@ export function QuoteDetailPage({ id }: { id: string }) {
     quoteLines: lines,
   });
   // Only collected money counts as paid; pending cheques and traites still cap new entries.
-  const money = summarizeMoney({ contract: Number(q.total || 0), payments: deposits });
+  const contractAmount = Number(q.current_contract_amount ?? q.total ?? 0);
+  const money = summarizeMoney({ contract: contractAmount, payments: deposits });
+  const openAmendment = (childAmendments as QuoteRef[]).find(
+    (a) => a.status === "draft" || a.status === "sent",
+  );
   const depositPaid = money.collected;
   const depositPending = money.pending;
   const depositRemaining = money.uncovered;
@@ -275,6 +294,17 @@ export function QuoteDetailPage({ id }: { id: string }) {
     readyToSend,
     role,
   });
+  // Phase 4 gates mirrored from the RPCs: one fulfilment, one open amendment, none after the final invoice.
+  const finalIssued = existingInvoice?.issue_state === "issued";
+  if (fulfilment) capabilities.canCompleteWork = false;
+  if (openAmendment || finalIssued || quoteType === "amendment")
+    capabilities.canCreateAmendment = false;
+  if (openAmendment) capabilities.canCreateInvoice = false;
+  if (quoteType === "amendment") {
+    capabilities.canCreateInvoice = false;
+    capabilities.canRecordDeposit = false;
+    capabilities.canCompleteWork = false;
+  }
   const recommendedQuoteAction = getRecommendedQuoteAction({
     quoteStatus: status,
     capabilities,
@@ -400,12 +430,9 @@ export function QuoteDetailPage({ id }: { id: string }) {
     if (!cid || isArchived) return;
     setCreatingAmendment(true);
     try {
-      const newId = await createAmendmentQuote({
-        originalQuoteId: id,
-        companyId: cid,
-        createdBy: profile?.id,
-      });
-      toast.success("Avenant créé");
+      const newId = await createAmendment(id);
+      setAmendConfirmOpen(false);
+      toast.success("Avenant créé : modifiez-le puis envoyez-le au client");
       invalidateCase();
       qc.invalidateQueries({ queryKey: ["quote-amendments", id] });
       nav({ to: "/quotes/$id/edit", params: { id: newId } });
@@ -475,16 +502,29 @@ export function QuoteDetailPage({ id }: { id: string }) {
     }
   };
 
+  const handleWithdrawAmendment = async (amendmentId: string) => {
+    try {
+      await withdrawAmendment(amendmentId, "Retiré depuis le devis");
+      toast.success("Avenant retiré");
+      invalidateCase();
+      qc.invalidateQueries({ queryKey: ["quote-amendments", id] });
+    } catch (error: any) {
+      toast.error(error?.message ?? "Impossible de retirer l'avenant");
+    }
+  };
+
   const handleCompleteWork = async () => {
     if (!cid || isArchived) return;
     setCompletingWork(true);
     try {
-      await setQuoteWorkStatus({
-        quoteId: id,
-        workStatus: "completed",
-        plannedInstallationDate: q.planned_installation_date,
+      await recordFulfilment({
+        rootQuoteId: id,
+        kind: fulfilKind,
+        businessDate: fulfilDate || undefined,
+        notes: fulfilNotes,
       });
-      toast.success("Travail terminé");
+      qc.invalidateQueries({ queryKey: ["quote-fulfilment", id] });
+      toast.success("Réalisation enregistrée");
       setCompleteOpen(false);
       invalidateCase();
     } catch (error: any) {
@@ -612,7 +652,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
           capabilities={capabilities}
           onEdit={editQuote}
           onDuplicate={handleDuplicate}
-          onAmendment={handleCreateAmendment}
+          onAmendment={() => setAmendConfirmOpen(true)}
           onArchive={() => setArchiveOpen(true)}
           onPrint={() => window.print()}
           busy={duplicating || creatingAmendment || archiving || updatingStatus}
@@ -666,6 +706,32 @@ export function QuoteDetailPage({ id }: { id: string }) {
 
               <TabsContent value="quote" className="m-0 space-y-4">
                 <RevisionBanner quoteId={q.id} status={status} />
+                {openAmendment && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-amber/50 bg-amber-soft p-3 text-sm text-amber-ink">
+                    <span>
+                      Avenant {openAmendment.quote_number} en cours (
+                      {openAmendment.status === "draft" ? "brouillon" : "envoyé au client"}) : il
+                      doit être accepté, refusé ou retiré avant la facture finale.
+                    </span>
+                    <span className="flex gap-2">
+                      <Button size="sm" asChild>
+                        <Link to="/quotes/$id" params={{ id: openAmendment.id }}>
+                          Ouvrir l'avenant
+                        </Link>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleWithdrawAmendment(openAmendment.id)}
+                      >
+                        Retirer
+                      </Button>
+                    </span>
+                  </div>
+                )}
+                {quoteType === "amendment" && q.parent_quote_id && (
+                  <AmendmentReview amendmentId={q.id} rootQuoteId={q.parent_quote_id} />
+                )}
                 <QuoteCommercialTab
                   q={q}
                   lines={lines}
@@ -674,7 +740,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
                   capabilities={capabilities}
                   childAmendments={childAmendments}
                   onDuplicate={handleDuplicate}
-                  onAmendment={handleCreateAmendment}
+                  onAmendment={() => setAmendConfirmOpen(true)}
                   onArchive={() => setArchiveOpen(true)}
                   onPrint={() => window.print()}
                 />
@@ -693,6 +759,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
                   onOpenWorkDialog={() => setWorkDialogOpen(true)}
                   onOpenDelivery={() => setDeliveryOpen(true)}
                   onComplete={() => setCompleteOpen(true)}
+                  fulfilment={fulfilment}
                 />
               </TabsContent>
 
@@ -718,7 +785,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
         <QuoteDialogs
           convertOpen={convertOpen}
           dueDate={dueDate}
-          total={Number(q.total)}
+          total={contractAmount}
           customerName={q.customers?.name}
           converting={converting}
           onConvertOpenChange={setConvertOpen}
@@ -743,6 +810,16 @@ export function QuoteDetailPage({ id }: { id: string }) {
           existingInvoice={existingInvoice}
           onCompleteOpenChange={setCompleteOpen}
           onComplete={handleCompleteWork}
+          fulfilKind={fulfilKind}
+          onFulfilKindChange={setFulfilKind}
+          fulfilDate={fulfilDate || format(new Date(), "yyyy-MM-dd")}
+          onFulfilDateChange={setFulfilDate}
+          fulfilNotes={fulfilNotes}
+          onFulfilNotesChange={setFulfilNotes}
+          amendConfirmOpen={amendConfirmOpen}
+          onAmendConfirmOpenChange={setAmendConfirmOpen}
+          onConfirmAmendment={handleCreateAmendment}
+          creatingAmendment={creatingAmendment}
           archiveOpen={archiveOpen}
           archiveReason={archiveReason}
           archiving={archiving}
@@ -983,6 +1060,7 @@ function QuoteWorkTab({
   onOpenWorkDialog,
   onOpenDelivery,
   onComplete,
+  fulfilment,
 }: any) {
   if (status !== "accepted") {
     return (
@@ -1030,11 +1108,21 @@ function QuoteWorkTab({
             </Button>
             <Button size="sm" disabled={!capabilities.canCompleteWork} onClick={onComplete}>
               <CheckCircle2 className="me-2 size-4" />
-              Terminer
+              Enregistrer la réalisation
             </Button>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
+          {fulfilment && (
+            <div className="flex gap-2 rounded-sm border border-teal/40 bg-teal-soft p-3 text-sm text-teal-ink">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>
+                {FULFILMENT_KIND_LABEL[fulfilment.kind as string] ?? "Réalisé"} le{" "}
+                {new Date(fulfilment.business_date).toLocaleDateString("fr-FR")}
+                {fulfilment.notes ? ` · ${fulfilment.notes}` : ""}
+              </span>
+            </div>
+          )}
           <Progress value={deliveryPercent} className="h-2 [&>div]:bg-success" />
           <div className="text-sm text-muted-foreground">
             Livré confirmé : {deliveryProgress.delivered.toLocaleString("fr-FR")} /{" "}
@@ -1093,7 +1181,7 @@ function QuoteFinanceTab({
       <MoneyCard
         title="Contrat TTC"
         scope={q.quote_number}
-        contract={Number(q.total || 0)}
+        contract={Number(q.current_contract_amount ?? q.total ?? 0)}
         collected={depositPaid}
         pending={depositPending}
         uncovered={depositRemaining}
@@ -1355,33 +1443,75 @@ function QuoteDialogs(props: any) {
       <AlertDialog open={props.completeOpen} onOpenChange={props.onCompleteOpenChange}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Terminer le travail</AlertDialogTitle>
+            <AlertDialogTitle>Enregistrer la réalisation</AlertDialogTitle>
             <AlertDialogDescription>
-              Cette action termine le suivi opérationnel. Elle ne marque pas la facture comme payée.
+              Une seule réalisation par travail. Elle ne marque pas la facture comme payée.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="space-y-2 rounded-md border p-3 text-sm">
-            <InfoRow
-              label="Livré / commande"
-              value={`${props.workflow.confirmedDeliveredQuantity.toLocaleString("fr-FR")} / ${props.workflow.orderedQuantity.toLocaleString("fr-FR")}`}
+          <FormField label="Le travail a été">
+            <ChoiceChips
+              label="Type de réalisation"
+              value={props.fulfilKind}
+              onChange={props.onFulfilKindChange}
+              options={[
+                { value: "pickup", label: "Retiré par le client" },
+                { value: "delivery", label: "Livré" },
+                { value: "installation", label: "Posé" },
+              ]}
             />
-            <InfoRow label="Facture" value={props.existingInvoice?.invoice_number ?? "Non créée"} />
-            <InfoRow label="Solde facture" value={formatTND(props.existingInvoice?.balance ?? 0)} />
-          </div>
-          {props.workflow.remainingQuantity > 0 && (
-            <div className="rounded-md bg-warning/10 p-3 text-sm text-warning">
-              Attention : toute la quantité commandée n'est pas confirmée comme livrée.
-            </div>
-          )}
+          </FormField>
+          <FormField label="Date">
+            <Input
+              type="date"
+              max={format(new Date(), "yyyy-MM-dd")}
+              value={props.fulfilDate}
+              onChange={(event) => props.onFulfilDateChange(event.target.value)}
+            />
+          </FormField>
+          <FormField label="Notes (optionnel)">
+            <Textarea
+              value={props.fulfilNotes}
+              onChange={(event) => props.onFulfilNotesChange(event.target.value)}
+            />
+          </FormField>
           {props.existingInvoice && Number(props.existingInvoice.balance || 0) > 0 && (
             <div className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
-              Le travail sera terminé, mais le solde restera visible dans Factures et Relances.
+              Le solde de la facture restera visible dans Factures et Relances.
             </div>
           )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={props.completingWork}>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={props.onComplete} disabled={props.completingWork}>
-              Confirmer
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                props.onComplete();
+              }}
+              disabled={props.completingWork}
+            >
+              Enregistrer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={props.amendConfirmOpen} onOpenChange={props.onAmendConfirmOpenChange}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Créer un avenant ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              L'avenant reprend tout le contrat actuel. Modifiez les lignes, vérifiez l'écart puis
+              envoyez-le au client. Le contrat ne change qu'à son acceptation.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={props.creatingAmendment}>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                props.onConfirmAmendment();
+              }}
+              disabled={props.creatingAmendment}
+            >
+              Créer l'avenant
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1636,3 +1766,9 @@ const ACCEPTANCE_METHODS: { value: AcceptanceMethod; label: string }[] = [
   { value: "email", label: "E-mail" },
   { value: "phone", label: "Téléphone" },
 ];
+
+const FULFILMENT_KIND_LABEL: Record<string, string> = {
+  pickup: "Retiré par le client",
+  delivery: "Livré",
+  installation: "Posé",
+};

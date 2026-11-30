@@ -20,6 +20,8 @@ export type CompanyProfileUpdate = {
   currency?: string;
   default_tax?: number;
   payment_terms?: string;
+  legal_name?: string;
+  default_quote_validity_days?: number;
 };
 
 /** Persist editable company profile fields (Owner/Admin, update_company_profile RPC). */

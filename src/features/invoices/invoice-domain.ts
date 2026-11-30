@@ -142,6 +142,7 @@ export function getInvoiceDisplayStatus(
   financialSummary: InvoiceFinancialSummary,
 ): InvoiceDisplayStatus {
   if (invoice.cancelled_at) return "cancelled";
+  if ((invoice as { issue_state?: string | null }).issue_state === "draft") return "draft";
   if (financialSummary.isPaid || invoice.status === "paid") return "paid";
   if (financialSummary.isOverdue || invoice.status === "overdue") return "overdue";
   if (financialSummary.isPartiallyPaid || invoice.status === "partial") return "partially_paid";

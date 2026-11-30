@@ -243,7 +243,7 @@ export function WorkPage() {
                   />
                   <Metric
                     label="Facture"
-                    value={invoice ? invoice.invoice_number : "Non créée"}
+                    value={invoice ? (invoice.invoice_number ?? "Brouillon") : "Non créée"}
                     tone={invoice ? "success" : "warning"}
                   />
                 </div>

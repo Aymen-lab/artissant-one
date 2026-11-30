@@ -85,6 +85,15 @@ export async function saveCustomer(params: {
   return result;
 }
 
+/** Confirm the type of a historical customer (required before the first fiscal issue, T039). */
+export async function confirmCustomerType(customerId: string, type: "particulier" | "entreprise") {
+  const { error } = await supabase.rpc("confirm_customer_type", {
+    p_customer_id: customerId,
+    p_customer_type: type,
+  });
+  if (error) throwRpcError(error);
+}
+
 /** Archive a customer instead of deleting it. */
 export async function archiveCustomer(customerId: string, reason?: string) {
   const { data, error } = await supabase.rpc("archive_customer", {

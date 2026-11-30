@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -32,7 +32,10 @@ import { MoneyCard } from "@/components/ui/money-card";
 import { useInvoicePayments } from "@/features/payments/useInvoicePayments";
 import { WhatsAppRelanceComposer } from "@/features/follow-ups/WhatsAppRelanceComposer";
 import { CreateDeliveryNoteDialog } from "@/features/delivery-notes/CreateDeliveryNoteDialog";
-import { cancelInvoice } from "./invoices.api";
+import { InvoiceIssueError, READINESS_LABELS, cancelInvoice, issueInvoice } from "./invoices.api";
+import { fetchFulfilment } from "@/features/quotes/quotes.api";
+import { confirmCustomerType } from "@/features/customers/customers.api";
+import { Segmented } from "@/components/ui/segmented";
 import {
   calculateInvoiceFinancialSummary,
   canRelanceInvoice,
@@ -73,12 +76,23 @@ export function InvoiceDetailPage({ id }: { id: string }) {
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [relanceOpen, setRelanceOpen] = useState(false);
+  const [issueOpen, setIssueOpen] = useState(false);
+  const [issuing, setIssuing] = useState(false);
+  const [earlyConfirmed, setEarlyConfirmed] = useState(false);
+  const [missing, setMissing] = useState<string[]>([]);
+  const [customerType, setCustomerType] = useState<"particulier" | "entreprise">("particulier");
   const params = new URLSearchParams(location.searchStr);
   const tab = (params.get("tab") as TabKey) || "overview";
   const fromSearch = params.get("fromSearch") ?? "";
   const fromStatus = params.get("fromStatus") ?? "";
 
   const { data, isLoading, error, refetch, isRefetching } = useInvoiceDetail(id, cid);
+  const rootQuoteId = (data?.inv as { quote_id?: string | null } | undefined)?.quote_id ?? null;
+  const { data: fulfilment } = useQuery({
+    queryKey: ["quote-fulfilment", rootQuoteId],
+    enabled: !!rootQuoteId,
+    queryFn: () => fetchFulfilment(rootQuoteId!),
+  });
   usePageHeader({
     title: (data?.inv as { invoice_number?: string } | undefined)?.invoice_number ?? "Facture",
     meta: (data?.inv as { customers?: { name?: string } } | undefined)?.customers?.name,
@@ -126,8 +140,9 @@ export function InvoiceDetailPage({ id }: { id: string }) {
   // Sales see invoices but record no money (authorization matrix).
   const readOnly = isCancelled || !can("payment.record");
   const hasPayments = payments.length > 0;
-  const canCancel =
-    !isCancelled && inv.status === "unpaid" && Number(inv.paid || 0) === 0 && !hasPayments;
+  const isDraft = inv.issue_state === "draft";
+  // Issued invoices are immutable (Phase 5 corrects them); only a draft can be abandoned.
+  const canCancel = isDraft && !isCancelled && !hasPayments;
   const lines = normalizeInvoiceLines(data.invoiceLines, inv.quotes?.quote_lines ?? []);
   const canRelance = canRelanceInvoice({
     invoice: inv,
@@ -167,6 +182,30 @@ export function InvoiceDetailPage({ id }: { id: string }) {
     }
   };
 
+  const handleIssue = async () => {
+    setIssuing(true);
+    setMissing([]);
+    try {
+      // A historical customer without a type is confirmed inline, then the issue is retried.
+      if (missing.includes("customer.customer_type") && inv.customer_id) {
+        await confirmCustomerType(inv.customer_id, customerType);
+      }
+      await issueInvoice(id, earlyConfirmed);
+      toast.success("Facture émise");
+      setIssueOpen(false);
+      qc.invalidateQueries({ queryKey: ["invoice", id] });
+      qc.invalidateQueries({ queryKey: ["invoices"] });
+      qc.invalidateQueries({ queryKey: ["invoice-allocations", id] });
+      qc.invalidateQueries({ queryKey: ["quote", rootQuoteId] });
+    } catch (e) {
+      const err = e as InvoiceIssueError;
+      if (err.code === "fiscal_readiness_incomplete") setMissing(err.missing);
+      else toast.error(err.message ?? "Impossible d'émettre la facture");
+    } finally {
+      setIssuing(false);
+    }
+  };
+
   const runRecommended = () => {
     if (recommended.action === "collect") {
       setEditPayment(null);
@@ -202,8 +241,14 @@ export function InvoiceDetailPage({ id }: { id: string }) {
               disabled={!canCancel || cancelling || !can("invoice.correct")}
             >
               <Ban className="me-2 size-4" />
-              Annuler
+              Abandonner le brouillon
             </Button>
+            {isDraft && !isCancelled && can("invoice.issue") && (
+              <Button size="sm" onClick={() => setIssueOpen(true)}>
+                <Receipt className="me-2 size-4" />
+                Émettre la facture
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => window.print()}>
               <Printer className="me-2 size-4" />
               Imprimer / PDF
@@ -215,7 +260,11 @@ export function InvoiceDetailPage({ id }: { id: string }) {
           <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <StateChip state={INVOICE_STATE[displayStatus]} />
+                {isDraft ? (
+                  <Badge variant="outline">Brouillon · non émise</Badge>
+                ) : (
+                  <StateChip state={INVOICE_STATE[displayStatus]} />
+                )}
               </div>
               <div className="mt-3 space-y-1 text-sm">
                 <div className="font-semibold">{inv.customers?.name ?? "Client non renseigné"}</div>
@@ -231,7 +280,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
               collected={financial.paidTotal}
               pending={financial.pendingTotal}
               uncovered={Math.max(0, financial.remainingBalance - financial.pendingTotal)}
-              scope={inv.invoice_number}
+              scope={inv.invoice_number ?? "Brouillon"}
             />
           </div>
           <div className="mt-5 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
@@ -390,10 +439,113 @@ export function InvoiceDetailPage({ id }: { id: string }) {
           )}
         </Dialog>
 
+        <AlertDialog
+          open={issueOpen}
+          onOpenChange={(open) => {
+            setIssueOpen(open);
+            if (!open) setMissing([]);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Émettre la facture finale ?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Elle reçoit son numéro définitif et ne peut plus être modifiée ni annulée. Les
+                acomptes encaissés sont déduits une seule fois ; les chèques et traites en attente
+                ne sont pas déduits.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <dl className="grid grid-cols-[1fr_auto] gap-y-1 rounded-sm border border-line p-3 text-sm">
+              <dt>Total TTC</dt>
+              <dd className="text-end font-medium">{formatTND(financial.invoiceTotal)}</dd>
+              <dt>Acomptes encaissés déduits</dt>
+              <dd className="text-end">{formatTND(financial.appliedDepositTotal)}</dd>
+              {financial.pendingTotal > 0 && (
+                <>
+                  <dt className="text-muted-foreground">En attente (non déduits)</dt>
+                  <dd className="text-end text-muted-foreground">
+                    {formatTND(financial.pendingTotal)}
+                  </dd>
+                </>
+              )}
+              <dt className="font-semibold">Net à payer</dt>
+              <dd className="text-end font-semibold">{formatTND(financial.remainingBalance)}</dd>
+            </dl>
+            {!fulfilment && (
+              <label className="flex items-start gap-2 rounded-sm border border-amber/50 bg-amber-soft p-3 text-sm text-amber-ink">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4"
+                  checked={earlyConfirmed}
+                  onChange={(e) => setEarlyConfirmed(e.target.checked)}
+                />
+                Le travail n'est pas encore enregistré comme réalisé. Je confirme la facturation
+                anticipée.
+              </label>
+            )}
+            {missing.length > 0 && (
+              <div
+                role="alert"
+                className="grid gap-1 rounded-sm border border-red/40 bg-red-soft p-3 text-sm"
+              >
+                <p className="font-medium text-red">Complétez avant d'émettre :</p>
+                <ul className="list-disc ps-5">
+                  {missing
+                    .filter((m) => m !== "customer.customer_type")
+                    .map((m) => (
+                      <li key={m}>{READINESS_LABELS[m] ?? m}</li>
+                    ))}
+                </ul>
+                {missing.includes("customer.customer_type") && (
+                  <div className="grid gap-1.5 pt-1 text-ink">
+                    <span>Ce client est-il un particulier ou une entreprise ?</span>
+                    <Segmented
+                      label="Type de client"
+                      block
+                      value={customerType}
+                      onChange={setCustomerType}
+                      options={[
+                        { value: "particulier", label: "Particulier" },
+                        { value: "entreprise", label: "Entreprise" },
+                      ]}
+                    />
+                  </div>
+                )}
+                <div className="flex gap-3 pt-1">
+                  <Link to="/settings" className="font-medium text-primary hover:underline">
+                    Paramètres de l'atelier
+                  </Link>
+                  {inv.customer_id && (
+                    <Link
+                      to="/customers/$id"
+                      params={{ id: inv.customer_id }}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      Fiche client
+                    </Link>
+                  )}
+                </div>
+              </div>
+            )}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={issuing}>Retour</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={issuing || (!fulfilment && !earlyConfirmed)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void handleIssue();
+                }}
+              >
+                {issuing ? "Émission…" : "Émettre"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
         <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Annuler la facture</AlertDialogTitle>
+              <AlertDialogTitle>Abandonner ce brouillon</AlertDialogTitle>
               <AlertDialogDescription>
                 La facture sera conservee avec son numero, mais exclue des montants actifs.
               </AlertDialogDescription>
@@ -406,7 +558,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
             <AlertDialogFooter>
               <AlertDialogCancel disabled={cancelling}>Fermer</AlertDialogCancel>
               <AlertDialogAction onClick={handleCancelInvoice} disabled={cancelling}>
-                {cancelling ? "Annulation..." : "Annuler la facture"}
+                {cancelling ? "Abandon..." : "Abandonner le brouillon"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

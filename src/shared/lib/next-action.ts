@@ -36,8 +36,8 @@ export const NEXT_ACTION_LABEL: Record<NextActionId, string> = {
   start_work: "Démarrer le travail",
   mark_ready: "Marquer comme prêt",
   plan_installation: "Planifier la pose",
-  complete_work: "Terminer le travail",
-  create_invoice: "Créer la facture",
+  complete_work: "Enregistrer la réalisation",
+  create_invoice: "Préparer la facture finale",
   collect_payment: "Encaisser",
 };
 

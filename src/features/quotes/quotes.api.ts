@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { throwRpcError } from "@/shared/lib/rpc-errors";
 import { sqlNull } from "@/integrations/supabase/rpc-args";
 import type { Json } from "@/integrations/supabase/types";
 import type {
@@ -201,7 +202,7 @@ export async function fetchQuoteDetail(quoteId: string, companyId: string) {
     supabase.from("companies").select("*").eq("id", companyId).single(),
     supabase
       .from("invoices")
-      .select("id, invoice_number, status, balance, paid, cancelled_at")
+      .select("id, invoice_number, status, balance, paid, cancelled_at, issue_state")
       .eq("quote_id", quoteId)
       .is("cancelled_at", null)
       .maybeSingle(),
@@ -422,69 +423,68 @@ export async function createInvoiceFromQuote({
     p_due_date: dueDate,
   });
 
-  if (error) throw error;
+  if (error) throwRpcError(error);
   if (!invoice) throw new Error("Impossible de creer la facture");
 
   return invoice;
 }
 
-export async function createAmendmentQuote({
-  originalQuoteId,
-  companyId,
-  createdBy,
-}: {
-  originalQuoteId: string;
-  companyId: string;
-  createdBy?: string;
-}): Promise<string> {
-  const { data: orig, error: origError } = await supabase
-    .from("quotes")
-    .select("*")
-    .eq("id", originalQuoteId)
-    .single();
+/**
+ * Open an amendment draft: a full copy of the current agreed scope (root or latest accepted amendment).
+ * Refused while another amendment is unresolved or once the final invoice is issued (T078).
+ */
+export async function createAmendment(rootQuoteId: string): Promise<string> {
+  const { data, error } = await supabase.rpc("create_amendment", { p_root_quote_id: rootQuoteId });
+  if (error) throwRpcError(error);
+  return data!.id;
+}
 
-  if (origError) throw origError;
-  if (!orig) throw new Error("Devis original introuvable");
-
-  const amendmentNotes = `Avenant lie au devis ${orig.quote_number}${orig.internal_notes ? `\n\n${orig.internal_notes}` : ""}`;
-  const { data: newQuote, error } = await supabase.rpc("create_quote_with_lines", {
-    p_company_id: companyId,
-    p_customer_id: orig.customer_id,
-    p_project_name: sqlNull(orig.project_name),
-    p_notes: amendmentNotes,
-    p_conditions: sqlNull(orig.conditions),
-    p_discount: 0,
-    p_transport: 0,
-    p_installation: 0,
-    p_tax_rate: orig.tax_rate,
-    p_created_by: sqlNull(createdBy),
-    p_quote_type: "amendment" as QuoteType,
-    p_parent_quote_id: originalQuoteId,
-    // Placeholder line to edit: a piece line needs no dimension (an empty m2 line is refused, FR-015).
-    p_lines: [
-      {
-        category: "Cuisine",
-        product_type: "autre",
-        description: "",
-        width: 0,
-        height: 0,
-        quantity: 1,
-        unit: "piece",
-        unit_price: 0,
-      },
-    ],
-    p_details: {
-      ...quoteDetailsFromRow(orig),
-      internal_notes: amendmentNotes,
-      valid_until: null,
-      advance_request_mode: "none",
-    },
+/** Abandon a draft or offered amendment; no financial effect, history kept. */
+export async function withdrawAmendment(amendmentId: string, reason?: string) {
+  const { error } = await supabase.rpc("withdraw_amendment", {
+    p_amendment_id: amendmentId,
+    p_reason: reason?.trim() || undefined,
   });
+  if (error) throwRpcError(error);
+}
 
+/** Id of the quote holding the current agreed scope (latest accepted amendment, else the root). */
+export async function fetchCurrentScopeQuoteId(rootQuoteId: string): Promise<string> {
+  const { data, error } = await supabase.rpc("current_scope_quote_id", {
+    p_root_quote_id: rootQuoteId,
+  });
   if (error) throw error;
-  if (!newQuote) throw new Error("Impossible de creer l'avenant");
+  return data as string;
+}
 
-  return newQuote.id;
+export type FulfilmentKind = "pickup" | "delivery" | "installation";
+
+/** Record the single completion of an accepted job (T080, T081). */
+export async function recordFulfilment(params: {
+  rootQuoteId: string;
+  kind: FulfilmentKind;
+  businessDate?: string;
+  notes?: string;
+}) {
+  const { data, error } = await supabase.rpc("record_fulfilment", {
+    p_root_quote_id: params.rootQuoteId,
+    p_kind: params.kind,
+    p_business_date: params.businessDate || undefined,
+    p_notes: params.notes?.trim() || undefined,
+  });
+  if (error) throwRpcError(error);
+  return data;
+}
+
+export async function fetchFulfilment(rootQuoteId: string) {
+  const { data, error } = await supabase
+    .from("quote_fulfilments")
+    .select("*")
+    .eq("root_quote_id", rootQuoteId)
+    .is("voided_at", null)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
 }
 
 export async function duplicateQuote({

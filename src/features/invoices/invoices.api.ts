@@ -76,6 +76,55 @@ export async function cancelInvoice(id: string, reason?: string) {
 }
 
 /** Aggregate detail (invoice + payments + recent follow-ups + company) for one invoice. */
+/** Fiscal readiness labels for the checklist shown when issuance is blocked (provisional-1 fields). */
+export const READINESS_LABELS: Record<string, string> = {
+  "company.legal_name": "Raison sociale de l'atelier",
+  "company.tax_id": "Matricule fiscal de l'atelier",
+  "company.address": "Adresse de l'atelier",
+  "company.default_tax": "TVA par défaut de l'atelier",
+  customer: "Client",
+  "customer.customer_type": "Type de client (particulier ou entreprise)",
+  "customer.legal_name": "Raison sociale du client",
+  "customer.tax_id": "Matricule fiscal du client",
+  "customer.address": "Adresse de facturation du client",
+};
+
+export class InvoiceIssueError extends Error {
+  constructor(
+    message: string,
+    readonly code: string | null,
+    readonly missing: string[],
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Issue a draft: FAC number, frozen snapshots, collected advances applied once (T083).
+ * Refusals keep their DETAIL code; fiscal readiness returns the missing field keys.
+ */
+export async function issueInvoice(invoiceId: string, earlyInvoicingConfirmed: boolean) {
+  const { data, error } = await supabase.rpc("issue_invoice", {
+    p_invoice_id: invoiceId,
+    p_early_invoicing_confirmed: earlyInvoicingConfirmed,
+  });
+  if (error) {
+    const missing =
+      error.details === "fiscal_readiness_incomplete" && error.hint ? error.hint.split(",") : [];
+    throw new InvoiceIssueError(error.message, error.details ?? null, missing);
+  }
+  return data;
+}
+
+export async function fetchInvoiceAllocations(invoiceId: string) {
+  const { data, error } = await supabase
+    .from("invoice_advance_allocations")
+    .select("payment_id, amount")
+    .eq("invoice_id", invoiceId);
+  if (error) throw error;
+  return data ?? [];
+}
+
 export async function fetchInvoiceDetail(invoiceId: string, companyId: string) {
   const [invoiceRes, paymentsRes, followupsRes, companyRes, linesRes] = await Promise.all([
     supabase.from("invoices").select("*").eq("id", invoiceId).eq("company_id", companyId).single(),

@@ -40,7 +40,7 @@ export function ConvertToInvoiceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Créer la facture</DialogTitle>
+          <DialogTitle>Préparer la facture finale</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3">
           <p className="text-sm text-muted-foreground">
@@ -81,7 +81,7 @@ export function ConvertToInvoiceDialog({
             Annuler
           </Button>
           <Button onClick={onConvert} disabled={converting}>
-            {converting ? "Création…" : "Créer la facture"}
+            {converting ? "Préparation…" : "Préparer le brouillon"}
           </Button>
         </DialogFooter>
       </DialogContent>
