@@ -219,6 +219,13 @@ begin
   select 'invoice_a', (public.create_invoice_from_quote(tests.id('quote_a_accepted'), current_date + 30)).id;
   insert into tests.fixture_ids
   select 'payment_a', (public.create_payment(tests.id('invoice_a'), 100, current_date, 'Virement bancaire', null)).id;
+  -- A pending cheque exists only once payment instruments are deployed (T064).
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'payments' and column_name = 'expected_collection_date') then
+    execute $q$insert into tests.fixture_ids
+      select 'payment_a_pending', (public.create_payment(tests.id('invoice_a'), 50, current_date, 'cheque', null,
+                                                         'C-1', 'BIAT', current_date + 3)).id$q$;
+  end if;
   insert into tests.fixture_ids
   select 'delivery_note_a', public.create_delivery_note_from_quote(
     tests.id('quote_a_accepted'),

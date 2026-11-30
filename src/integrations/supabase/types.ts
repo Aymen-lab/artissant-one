@@ -727,51 +727,156 @@ export type Database = {
           },
         ];
       };
+      payment_corrections: {
+        Row: {
+          company_id: string;
+          id: string;
+          kind: string;
+          payment_id: string;
+          reason: string;
+          recorded_at: string;
+          recorded_by: string | null;
+          replacement_payment_id: string | null;
+        };
+        Insert: {
+          company_id: string;
+          id?: string;
+          kind: string;
+          payment_id: string;
+          reason: string;
+          recorded_at?: string;
+          recorded_by?: string | null;
+          replacement_payment_id?: string | null;
+        };
+        Update: {
+          company_id?: string;
+          id?: string;
+          kind?: string;
+          payment_id?: string;
+          reason?: string;
+          recorded_at?: string;
+          recorded_by?: string | null;
+          replacement_payment_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payment_corrections_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_corrections_payment_id_fkey";
+            columns: ["payment_id"];
+            isOneToOne: false;
+            referencedRelation: "payments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_corrections_payment_id_fkey";
+            columns: ["payment_id"];
+            isOneToOne: false;
+            referencedRelation: "v_payment_effects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_corrections_replacement_payment_id_fkey";
+            columns: ["replacement_payment_id"];
+            isOneToOne: false;
+            referencedRelation: "payments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_corrections_replacement_payment_id_fkey";
+            columns: ["replacement_payment_id"];
+            isOneToOne: false;
+            referencedRelation: "v_payment_effects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       payments: {
         Row: {
           amount: number;
+          bank_name: string | null;
+          collected_at: string | null;
           company_id: string;
           created_at: string;
           customer_id: string;
+          expected_collection_date: string | null;
           id: string;
           invoice_id: string | null;
-          method: string | null;
+          method: string;
+          method_legacy: string | null;
           notes: string | null;
           paid_at: string;
           payment_type: string;
           quote_id: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          rejected_at: string | null;
+          rejection_reason: string | null;
+          replacement_of_payment_id: string | null;
+          reversal_of_payment_id: string | null;
+          status: string;
           void_reason: string | null;
           voided_at: string | null;
           voided_by: string | null;
         };
         Insert: {
           amount: number;
+          bank_name?: string | null;
+          collected_at?: string | null;
           company_id: string;
           created_at?: string;
           customer_id: string;
+          expected_collection_date?: string | null;
           id?: string;
           invoice_id?: string | null;
-          method?: string | null;
+          method: string;
+          method_legacy?: string | null;
           notes?: string | null;
           paid_at?: string;
           payment_type?: string;
           quote_id?: string | null;
+          recorded_at?: string;
+          recorded_by?: string | null;
+          reference?: string | null;
+          rejected_at?: string | null;
+          rejection_reason?: string | null;
+          replacement_of_payment_id?: string | null;
+          reversal_of_payment_id?: string | null;
+          status?: string;
           void_reason?: string | null;
           voided_at?: string | null;
           voided_by?: string | null;
         };
         Update: {
           amount?: number;
+          bank_name?: string | null;
+          collected_at?: string | null;
           company_id?: string;
           created_at?: string;
           customer_id?: string;
+          expected_collection_date?: string | null;
           id?: string;
           invoice_id?: string | null;
-          method?: string | null;
+          method?: string;
+          method_legacy?: string | null;
           notes?: string | null;
           paid_at?: string;
           payment_type?: string;
           quote_id?: string | null;
+          recorded_at?: string;
+          recorded_by?: string | null;
+          reference?: string | null;
+          rejected_at?: string | null;
+          rejection_reason?: string | null;
+          replacement_of_payment_id?: string | null;
+          reversal_of_payment_id?: string | null;
+          status?: string;
           void_reason?: string | null;
           voided_at?: string | null;
           voided_by?: string | null;
@@ -803,6 +908,34 @@ export type Database = {
             columns: ["quote_id"];
             isOneToOne: false;
             referencedRelation: "quotes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payments_replacement_of_payment_id_fkey";
+            columns: ["replacement_of_payment_id"];
+            isOneToOne: false;
+            referencedRelation: "payments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payments_replacement_of_payment_id_fkey";
+            columns: ["replacement_of_payment_id"];
+            isOneToOne: false;
+            referencedRelation: "v_payment_effects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payments_reversal_of_payment_id_fkey";
+            columns: ["reversal_of_payment_id"];
+            isOneToOne: false;
+            referencedRelation: "payments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payments_reversal_of_payment_id_fkey";
+            columns: ["reversal_of_payment_id"];
+            isOneToOne: false;
+            referencedRelation: "v_payment_effects";
             referencedColumns: ["id"];
           },
         ];
@@ -1131,7 +1264,86 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      v_payment_effects: {
+        Row: {
+          amount: number | null;
+          collected_amount: number | null;
+          collected_at: string | null;
+          company_id: string | null;
+          customer_id: string | null;
+          expected_collection_date: string | null;
+          id: string | null;
+          invoice_id: string | null;
+          method: string | null;
+          paid_at: string | null;
+          payment_type: string | null;
+          pending_amount: number | null;
+          quote_id: string | null;
+          status: string | null;
+        };
+        Insert: {
+          amount?: number | null;
+          collected_amount?: never;
+          collected_at?: string | null;
+          company_id?: string | null;
+          customer_id?: string | null;
+          expected_collection_date?: string | null;
+          id?: string | null;
+          invoice_id?: string | null;
+          method?: string | null;
+          paid_at?: string | null;
+          payment_type?: string | null;
+          pending_amount?: never;
+          quote_id?: string | null;
+          status?: string | null;
+        };
+        Update: {
+          amount?: number | null;
+          collected_amount?: never;
+          collected_at?: string | null;
+          company_id?: string | null;
+          customer_id?: string | null;
+          expected_collection_date?: string | null;
+          id?: string | null;
+          invoice_id?: string | null;
+          method?: string | null;
+          paid_at?: string | null;
+          payment_type?: string | null;
+          pending_amount?: never;
+          quote_id?: string | null;
+          status?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payments_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payments_customer_id_fkey";
+            columns: ["customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payments_invoice_id_fkey";
+            columns: ["invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payments_quote_id_fkey";
+            columns: ["quote_id"];
+            isOneToOne: false;
+            referencedRelation: "quotes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Functions: {
       accept_member_invitation: { Args: never; Returns: string };
@@ -1308,6 +1520,43 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      confirm_payment_collection: {
+        Args: { p_collected_at?: string; p_payment_id: string };
+        Returns: {
+          amount: number;
+          bank_name: string | null;
+          collected_at: string | null;
+          company_id: string;
+          created_at: string;
+          customer_id: string;
+          expected_collection_date: string | null;
+          id: string;
+          invoice_id: string | null;
+          method: string;
+          method_legacy: string | null;
+          notes: string | null;
+          paid_at: string;
+          payment_type: string;
+          quote_id: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          rejected_at: string | null;
+          rejection_reason: string | null;
+          replacement_of_payment_id: string | null;
+          reversal_of_payment_id: string | null;
+          status: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "payments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       create_company_with_owner: {
         Args: {
           p_address?: string;
@@ -1424,23 +1673,38 @@ export type Database = {
       create_payment: {
         Args: {
           p_amount: number;
+          p_bank_name?: string;
+          p_expected_collection_date?: string;
           p_invoice_id: string;
           p_method?: string;
           p_notes?: string;
           p_paid_at: string;
+          p_reference?: string;
         };
         Returns: {
           amount: number;
+          bank_name: string | null;
+          collected_at: string | null;
           company_id: string;
           created_at: string;
           customer_id: string;
+          expected_collection_date: string | null;
           id: string;
           invoice_id: string | null;
-          method: string | null;
+          method: string;
+          method_legacy: string | null;
           notes: string | null;
           paid_at: string;
           payment_type: string;
           quote_id: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          rejected_at: string | null;
+          rejection_reason: string | null;
+          replacement_of_payment_id: string | null;
+          reversal_of_payment_id: string | null;
+          status: string;
           void_reason: string | null;
           voided_at: string | null;
           voided_by: string | null;
@@ -1614,9 +1878,61 @@ export type Database = {
         };
         Returns: boolean;
       };
+      initial_payment_status: { Args: { p_method: string }; Returns: string };
       insert_normalized_quote_lines: {
         Args: { p_lines: Json; p_quote_id: string };
         Returns: undefined;
+      };
+      insert_payment_instrument: {
+        Args: {
+          p_amount: number;
+          p_bank_name: string;
+          p_company_id: string;
+          p_customer_id: string;
+          p_expected_collection_date: string;
+          p_invoice_id: string;
+          p_method: string;
+          p_notes: string;
+          p_paid_at: string;
+          p_payment_type: string;
+          p_quote_id: string;
+          p_reference: string;
+          p_replacement_of?: string;
+        };
+        Returns: {
+          amount: number;
+          bank_name: string | null;
+          collected_at: string | null;
+          company_id: string;
+          created_at: string;
+          customer_id: string;
+          expected_collection_date: string | null;
+          id: string;
+          invoice_id: string | null;
+          method: string;
+          method_legacy: string | null;
+          notes: string | null;
+          paid_at: string;
+          payment_type: string;
+          quote_id: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          rejected_at: string | null;
+          rejection_reason: string | null;
+          replacement_of_payment_id: string | null;
+          reversal_of_payment_id: string | null;
+          status: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "payments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       invite_member: {
         Args: {
@@ -1626,6 +1942,51 @@ export type Database = {
         Returns: string;
       };
       is_company_member: { Args: never; Returns: boolean };
+      lock_company_payment: {
+        Args: { p_payment_id: string };
+        Returns: {
+          amount: number;
+          bank_name: string | null;
+          collected_at: string | null;
+          company_id: string;
+          created_at: string;
+          customer_id: string;
+          expected_collection_date: string | null;
+          id: string;
+          invoice_id: string | null;
+          method: string;
+          method_legacy: string | null;
+          notes: string | null;
+          paid_at: string;
+          payment_type: string;
+          quote_id: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          rejected_at: string | null;
+          rejection_reason: string | null;
+          replacement_of_payment_id: string | null;
+          reversal_of_payment_id: string | null;
+          status: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "payments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      log_payment_event: {
+        Args: {
+          p_event: string;
+          p_extra?: Json;
+          p_payment: Database["public"]["Tables"]["payments"]["Row"];
+        };
+        Returns: undefined;
+      };
       mark_delivery_note_delivered: {
         Args: { p_delivery_note_id: string; p_received_by: string };
         Returns: {
@@ -1660,6 +2021,7 @@ export type Database = {
         Args: { p_document_type: string };
         Returns: string;
       };
+      normalize_payment_method: { Args: { p_method: string }; Returns: string };
       normalize_phone: { Args: { p_phone: string }; Returns: string };
       normalize_quote_lines: { Args: { p_lines: Json }; Returns: Json };
       normalize_tax_id: { Args: { p_tax_id: string }; Returns: string };
@@ -1667,15 +2029,96 @@ export type Database = {
       record_quote_deposit: {
         Args: {
           p_amount: number;
+          p_bank_name?: string;
+          p_expected_collection_date?: string;
           p_method: string;
           p_notes?: string;
           p_paid_at: string;
           p_quote_id: string;
+          p_reference?: string;
         };
         Returns: string;
       };
+      reject_payment: {
+        Args: {
+          p_payment_id: string;
+          p_reason?: string;
+          p_rejected_at?: string;
+        };
+        Returns: {
+          amount: number;
+          bank_name: string | null;
+          collected_at: string | null;
+          company_id: string;
+          created_at: string;
+          customer_id: string;
+          expected_collection_date: string | null;
+          id: string;
+          invoice_id: string | null;
+          method: string;
+          method_legacy: string | null;
+          notes: string | null;
+          paid_at: string;
+          payment_type: string;
+          quote_id: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          rejected_at: string | null;
+          rejection_reason: string | null;
+          replacement_of_payment_id: string | null;
+          reversal_of_payment_id: string | null;
+          status: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "payments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       remove_member: { Args: { p_user_id: string }; Returns: string };
       restore_customer: { Args: { p_customer_id: string }; Returns: string };
+      reverse_payment: {
+        Args: { p_payment_id: string; p_reason: string; p_replacement?: Json };
+        Returns: {
+          amount: number;
+          bank_name: string | null;
+          collected_at: string | null;
+          company_id: string;
+          created_at: string;
+          customer_id: string;
+          expected_collection_date: string | null;
+          id: string;
+          invoice_id: string | null;
+          method: string;
+          method_legacy: string | null;
+          notes: string | null;
+          paid_at: string;
+          payment_type: string;
+          quote_id: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          rejected_at: string | null;
+          rejection_reason: string | null;
+          replacement_of_payment_id: string | null;
+          reversal_of_payment_id: string | null;
+          status: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "payments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: string };
       round_tnd: {
         Args: { p_contract_version?: string; p_value: number };
@@ -1849,16 +2292,28 @@ export type Database = {
         };
         Returns: {
           amount: number;
+          bank_name: string | null;
+          collected_at: string | null;
           company_id: string;
           created_at: string;
           customer_id: string;
+          expected_collection_date: string | null;
           id: string;
           invoice_id: string | null;
-          method: string | null;
+          method: string;
+          method_legacy: string | null;
           notes: string | null;
           paid_at: string;
           payment_type: string;
           quote_id: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          rejected_at: string | null;
+          rejection_reason: string | null;
+          replacement_of_payment_id: string | null;
+          reversal_of_payment_id: string | null;
+          status: string;
           void_reason: string | null;
           voided_at: string | null;
           voided_by: string | null;
@@ -1947,16 +2402,28 @@ export type Database = {
         Args: { p_payment_id: string; p_reason?: string };
         Returns: {
           amount: number;
+          bank_name: string | null;
+          collected_at: string | null;
           company_id: string;
           created_at: string;
           customer_id: string;
+          expected_collection_date: string | null;
           id: string;
           invoice_id: string | null;
-          method: string | null;
+          method: string;
+          method_legacy: string | null;
           notes: string | null;
           paid_at: string;
           payment_type: string;
           quote_id: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          rejected_at: string | null;
+          rejection_reason: string | null;
+          replacement_of_payment_id: string | null;
+          reversal_of_payment_id: string | null;
+          status: string;
           void_reason: string | null;
           voided_at: string | null;
           voided_by: string | null;

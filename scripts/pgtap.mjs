@@ -104,6 +104,8 @@ function evaluate(lines) {
 
 const cliArgs = process.argv.slice(2);
 const withPending = cliArgs.includes("--with-pending");
+// --extra=<file.sql> applies an additional migration (outside supabase/migrations) after the pending ones.
+const extras = cliArgs.filter((arg) => arg.startsWith("--extra=")).map((arg) => resolve(arg.slice(8)));
 const files = testFiles(cliArgs.filter((arg) => !arg.startsWith("--")));
 if (!files.length) {
   console.error(`[pgtap] no *.test.sql files in ${testsDir}`);
@@ -118,7 +120,10 @@ await client.connect();
 let notices = [];
 client.on("notice", (notice) => notices.push(notice.message));
 const fixtures = fixtureSql();
-const pending = withPending ? await pendingMigrations(client) : [];
+const pending = [
+  ...(withPending ? await pendingMigrations(client) : []),
+  ...extras.map((file) => ({ name: basename(file), sql: readSql(file) })),
+];
 if (pending.length)
   console.log(
     `[pgtap] pending migrations applied inside each transaction: ${pending.map((m) => m.name).join(", ")}`,
