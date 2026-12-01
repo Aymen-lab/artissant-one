@@ -1,30 +1,27 @@
-import { useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { Textarea } from "@/components/ui/textarea";
-import { Segmented } from "@/components/ui/segmented";
-import { advanceRequestAmount } from "@/features/payments/payment-states";
-import { formatTND } from "@/shared/lib/format";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { Check, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import { calculateQuoteTotals, emptyQuoteLine } from "./quote-calculations";
-import type { Product } from "@/features/products/products.types";
+
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { BDrawer } from "@/shared/components/BDrawer";
+import { usePageHeader, type HeaderCrumb } from "@/shared/components/PageHeader";
+import { todayIso } from "@/shared/bplus";
+import { rpcErrorMessage } from "@/shared/lib/rpc-errors";
+import { toastUndo } from "@/shared/lib/toast";
+import { advanceRequestAmount } from "@/features/payments/payment-states";
+import { CustomerFormDrawer } from "@/features/customers/CustomerFormDrawer";
 import { productToQuoteLine } from "@/features/products/products.helpers";
+import type { Product } from "@/features/products/products.types";
+import { calculateQuoteTotals, emptyQuoteLine } from "./quote-calculations";
+import { QUOTE_EDITOR_COPY as C } from "./quote-editor.copy";
 import { createQuoteWithLines } from "./quotes.api";
-import { QuoteLineEditor } from "./QuoteLineEditor";
+import { QuoteLineEditor, lineError } from "./QuoteLineEditor";
 import { QuoteTotalsCard } from "./QuoteTotalsCard";
 import type {
+  AdvanceRequestMode,
   QuoteCustomerOption,
   QuoteDetails,
   QuoteFormInitialValues,
@@ -38,32 +35,69 @@ type QuoteFormProps = {
   userId?: string;
   customers: QuoteCustomerOption[];
   initialValues?: QuoteFormInitialValues;
+  /** Customer preselected on a new quote (`?c=` from a customer page). */
+  defaultCustomerId?: string;
+  /** Page h1 ("Nouveau devis", "Modifier DEV-…", "Avenant DEV-…"). */
+  heading: string;
+  crumbs: HeaderCrumb[];
+  /** Where "Annuler" leads. */
+  cancelTo: { to: string; params?: Record<string, string> };
+  /** Quote opened after saving (the root quote for an amendment). */
+  doneQuoteId?: string;
+  /** Read-only editor (sent, accepted, archived or invoiced quote) with its banner. */
+  locked?: boolean;
+  banner?: ReactNode;
   onSubmit?: (values: QuoteFormValues) => Promise<{ id: string }>;
 };
 
+/** Quote editor (prototype sales.js "/devis/nouveau" and "/devis/:id/modifier"). */
 export function QuoteForm({
   mode = "create",
   companyId,
   userId,
   customers,
   initialValues,
+  defaultCustomerId,
+  heading,
+  crumbs,
+  cancelTo,
+  doneQuoteId,
+  locked = false,
+  banner,
   onSubmit,
 }: QuoteFormProps) {
   const nav = useNavigate();
-  const [customerId, setCustomerId] = useState(initialValues?.customerId ?? "");
+  const { can } = useAuth();
+  const isNew = mode === "create";
+
+  const [customerId, setCustomerId] = useState(
+    initialValues?.customerId ?? defaultCustomerId ?? "",
+  );
   const [project, setProject] = useState(initialValues?.project ?? "");
   const [notes, setNotes] = useState(initialValues?.notes ?? "");
-  const [conditions, setConditions] = useState(
-    initialValues?.conditions ?? "Devis valable 30 jours. Acompte 50% à la commande.",
-  );
+  const [conditions, setConditions] = useState(initialValues?.conditions ?? "");
   const [discount, setDiscount] = useState(initialValues?.discount ?? 0);
   const [transport, setTransport] = useState(initialValues?.transport ?? 0);
   const [installation, setInstallation] = useState(initialValues?.installation ?? 0);
-  // null = use the company default VAT (the RPC applies it and refuses when it is not configured).
   const [taxRate, setTaxRate] = useState<number | null>(initialValues?.taxRate ?? null);
   const [details, setDetails] = useState<QuoteDetails>(initialValues?.details ?? {});
-  const setDetail = (key: keyof QuoteDetails, value: string) =>
-    setDetails((d) => ({ ...d, [key]: value }));
+  const [lines, setLines] = useState<QuoteLineDraft[]>(initialValues?.lines ?? []);
+  const [extraCustomers, setExtraCustomers] = useState<QuoteCustomerOption[]>([]);
+  const [customerDrawer, setCustomerDrawer] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [focusToken, setFocusToken] = useState(0);
+
+  // Prototype window.leaveGuard: any edit marks the draft dirty until it is saved.
+  const dirty = useRef(false);
+  const touch = () => {
+    dirty.current = true;
+  };
+  const blocker = useBlocker({
+    shouldBlockFn: () => dirty.current,
+    enableBeforeUnload: () => dirty.current,
+    withResolver: true,
+  });
 
   const { data: company } = useQuery({
     queryKey: ["company-quote-defaults", companyId],
@@ -71,64 +105,119 @@ export function QuoteForm({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("companies")
-        .select("default_tax")
+        .select("default_tax, default_quote_validity_days, payment_terms")
         .eq("id", companyId!)
         .single();
       if (error) throw error;
       return data;
     },
   });
-  const companyTax = company?.default_tax == null ? null : Number(company.default_tax);
-  const effectiveTax = taxRate ?? companyTax;
-  const [lines, setLines] = useState<QuoteLineDraft[]>(
-    initialValues?.lines?.length ? initialValues.lines : [emptyQuoteLine()],
-  );
-  const [busy, setBusy] = useState(false);
+
+  // New quote: start from the company defaults (VAT, terms, validity), as the prototype does.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (!isNew || !company || prefilled.current) return;
+    prefilled.current = true;
+    if (company.default_tax != null) setTaxRate((t) => t ?? Number(company.default_tax));
+    if (company.payment_terms) setConditions((c) => c || company.payment_terms || "");
+    setDetails((d) => {
+      if (d.valid_until) return d;
+      const until = new Date(`${todayIso()}T12:00:00`);
+      until.setDate(until.getDate() + Number(company.default_quote_validity_days || 30));
+      return { ...d, valid_until: until.toISOString().slice(0, 10) };
+    });
+  }, [company, isNew]);
 
   const totals = useMemo(
-    () =>
-      calculateQuoteTotals({
-        lines,
-        discount,
-        transport,
-        installation,
-        taxRate: effectiveTax ?? 0,
-      }),
-    [lines, discount, transport, installation, effectiveTax],
+    () => calculateQuoteTotals({ lines, discount, transport, installation, taxRate: taxRate ?? 0 }),
+    [lines, discount, transport, installation, taxRate],
   );
 
-  const setLine = (i: number, patch: Partial<QuoteLineDraft>) =>
-    setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
-  const duplicateLine = (i: number) =>
-    setLines((ls) => [...ls.slice(0, i + 1), { ...ls[i] }, ...ls.slice(i + 1)]);
-  const removeLine = (i: number) => setLines((ls) => ls.filter((_, idx) => idx !== i));
-  const addProductLine = (product: Product) =>
-    setLines((ls) => [...ls, productToQuoteLine(product)]);
+  const advanceMode: AdvanceRequestMode = details.advance_request_mode ?? "none";
+  const advanceValue = Number(details.advance_request_value ?? 0);
+  const advanceAmount = advanceRequestAmount({
+    mode: advanceMode,
+    value: advanceValue,
+    totalTtc: totals.total,
+  });
+  const advanceTooHigh = advanceAmount > 0 && advanceAmount >= totals.total;
 
-  const validate = () => {
-    if (!customerId) return "Sélectionnez un client";
-    if (!lines.length) return "Ajoutez au moins une ligne";
-    if (lines.some((line) => Number(line.quantity) <= 0))
-      return "La quantité doit être supérieure à 0";
-    if (lines.some((line) => Number(line.unit_price) < 0))
-      return "Le prix unitaire doit être supérieur ou égal à 0";
-    if (totals.total < 0) return "Le total ne peut pas être négatif";
-    const advanceMode = details.advance_request_mode ?? "none";
-    const advanceValue = Number(details.advance_request_value ?? 0);
-    if (advanceMode !== "none" && !(advanceValue > 0))
-      return "Indiquez le montant de l'acompte demandé";
-    if (advanceMode === "percent" && advanceValue > 100)
-      return "Le pourcentage d'acompte ne peut pas dépasser 100 %";
-    if (advanceMode === "fixed" && advanceValue > totals.total)
-      return "L'acompte demandé dépasse le total TTC";
-    if (effectiveTax == null)
-      return "Saisissez le taux de TVA ou configurez la TVA par défaut dans Paramètres";
-    return null;
+  const lineErrors = lines.map(lineError);
+  const shownLineErrors = submitted ? lineErrors : [];
+  const allCustomers = [
+    ...customers,
+    ...extraCustomers.filter((x) => !customers.some((c) => c.id === x.id)),
+  ];
+
+  const setDetail = (key: keyof QuoteDetails, value: string) => {
+    touch();
+    setDetails((d) => ({ ...d, [key]: value }));
+  };
+  const setLine = (i: number, patch: Partial<QuoteLineDraft>) => {
+    touch();
+    setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
+  };
+  const addFree = () => {
+    touch();
+    setLines((ls) => {
+      const prev = ls[ls.length - 1];
+      const unit = prev && prev.unit !== "forfait" ? prev.unit : "m2";
+      return [...ls, { ...emptyQuoteLine(), category: "Autre", unit }];
+    });
+    setFocusToken((t) => t + 1);
+  };
+  const addProduct = (p: Product) => {
+    touch();
+    // Dimensions start empty: the user measures, the catalogue never guesses (prototype).
+    const line = productToQuoteLine(p);
+    setLines((ls) => [...ls, { ...line, unit: line.unit === "forfait" ? "piece" : line.unit }]);
+    setFocusToken((t) => t + 1);
+  };
+  const removeLine = (i: number) => {
+    touch();
+    const gone = lines[i];
+    setLines((ls) => ls.filter((_, idx) => idx !== i));
+    toastUndo(C.lines.removed, () => setLines((ls) => [...ls.slice(0, i), gone, ...ls.slice(i)]));
+  };
+  const setAdvanceMode = (m: AdvanceRequestMode) => {
+    touch();
+    setDetails((d) => ({
+      ...d,
+      advance_request_mode: m,
+      advance_request_value:
+        m === "none" ? null : d.advance_request_value || (m === "percent" ? 30 : 0),
+    }));
   };
 
+  const focusFirstError = () =>
+    setTimeout(() => {
+      const err = document.querySelector("#main .err:not([hidden])");
+      const target =
+        err?.closest(".field, td")?.querySelector<HTMLElement>("input, select") ??
+        document.querySelector<HTMLElement>("#fc");
+      target?.focus();
+    }, 0);
+
   const save = async () => {
-    const validationError = validate();
-    if (validationError) return toast.error(validationError);
+    if (locked || busy) return;
+    setSubmitted(true);
+    const bad = !customerId || !lines.length || lineErrors.some(Boolean) || advanceTooHigh;
+    if (bad) {
+      toast(C.checkFields);
+      focusFirstError();
+      return;
+    }
+    const other =
+      totals.total < 0
+        ? C.totals.negativeTotal
+        : advanceMode !== "none" && !(advanceValue > 0)
+          ? C.totals.advanceMissing
+          : advanceMode === "percent" && advanceValue > 100
+            ? C.totals.advancePctMax
+            : taxRate == null && company?.default_tax == null
+              ? C.totals.vatMissing
+              : null;
+    if (other) return void toast.error(other);
     if (!companyId) return;
     setBusy(true);
     try {
@@ -147,216 +236,247 @@ export function QuoteForm({
       };
       const quote = onSubmit
         ? await onSubmit(values)
-        : await createQuoteWithLines({
-            companyId,
-            ...values,
-            createdBy: userId,
-          });
-      toast.success(mode === "edit" ? "Devis modifié" : "Devis créé");
-      nav({ to: "/quotes/$id", params: { id: quote.id } });
-    } catch (e: any) {
-      toast.error(e.message);
+        : await createQuoteWithLines({ companyId, ...values, createdBy: userId });
+      dirty.current = false;
+      toast(isNew ? C.created : C.saved);
+      nav({ to: "/quotes/$id", params: { id: doneQuoteId ?? quote.id } });
+    } catch (e) {
+      toast.error(rpcErrorMessage(e, e instanceof Error ? e.message : C.saveFailed));
     } finally {
       setBusy(false);
     }
   };
 
-  return (
-    <div className="space-y-5 max-w-5xl">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Informations</CardTitle>
-        </CardHeader>
-        <CardContent className="grid sm:grid-cols-2 gap-3">
-          <div>
-            <Label htmlFor="quote-form-client">Client *</Label>
-            <Select value={customerId} onValueChange={setCustomerId}>
-              <SelectTrigger id="quote-form-client">
-                <SelectValue placeholder="Choisir un client" />
-              </SelectTrigger>
-              <SelectContent>
-                {customers.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label htmlFor="quote-form-nom-du-projet">Nom du projet</Label>
-            <Input
-              id="quote-form-nom-du-projet"
-              value={project}
-              onChange={(e) => setProject(e.target.value)}
-              placeholder="Ex: Villa Sidi Bou Saïd"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <Label htmlFor="quote-form-address">Adresse du chantier</Label>
-            <Input
-              id="quote-form-address"
-              value={details.installation_address ?? ""}
-              onChange={(e) => setDetail("installation_address", e.target.value)}
-              placeholder="Par défaut : adresse du client"
-            />
-          </div>
-          <div>
-            <Label htmlFor="quote-form-site-contact">Contact sur place</Label>
-            <Input
-              id="quote-form-site-contact"
-              value={details.site_contact_name ?? ""}
-              onChange={(e) => setDetail("site_contact_name", e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="quote-form-site-phone">Téléphone sur place</Label>
-            <Input
-              id="quote-form-site-phone"
-              type="tel"
-              inputMode="tel"
-              value={details.site_contact_phone ?? ""}
-              onChange={(e) => setDetail("site_contact_phone", e.target.value)}
-            />
-          </div>
-        </CardContent>
-      </Card>
+  usePageHeader({
+    title: heading,
+    ownHead: true,
+    crumbs,
+    actions: [
+      { label: C.cancel, icon: X, to: cancelTo.to, params: cancelTo.params },
+      {
+        label: busy ? (isNew ? C.creating : C.saving) : isNew ? C.create : C.save,
+        icon: Check,
+        primary: true,
+        disabled: locked || busy || !can("quote.draft"),
+        onClick: () => void save(),
+      },
+    ],
+  });
 
-      <Card>
-        <CardContent className="space-y-3 pt-6">
+  const I = C.info;
+  const N = C.notes;
+  return (
+    <>
+      <h1>{heading}</h1>
+      {banner}
+      <div className="grid-2" style={{ gridTemplateColumns: "minmax(0,1fr) 320px" }}>
+        <div className="stack" inert={locked} style={locked ? { opacity: 0.6 } : undefined}>
+          <div className="mcard card-pad">
+            <h2 style={{ marginBottom: 14 }}>{I.title}</h2>
+            <div className="form">
+              <div className="field">
+                <label htmlFor="fc">{I.customer}</label>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <select
+                    className="inp"
+                    id="fc"
+                    value={customerId}
+                    aria-invalid={submitted && !customerId ? true : undefined}
+                    onChange={(e) => {
+                      touch();
+                      setCustomerId(e.target.value);
+                    }}
+                  >
+                    <option value="">{I.chooseCustomer}</option>
+                    {allCustomers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  {can("customer.create") && (
+                    <button
+                      type="button"
+                      className="btn fc-new"
+                      style={{ flex: "none" }}
+                      aria-label={I.newCustomer}
+                      onClick={() => setCustomerDrawer(true)}
+                    >
+                      <Plus className="i" aria-hidden="true" />
+                      <span>{I.newCustomer}</span>
+                    </button>
+                  )}
+                </div>
+                <span className="err" hidden={!submitted || !!customerId}>
+                  {I.customerRequired}
+                </span>
+              </div>
+              <div className="row-2">
+                <div className="field">
+                  <label htmlFor="fp">{I.project}</label>
+                  <input
+                    className="inp"
+                    id="fp"
+                    value={project}
+                    placeholder={I.projectPlaceholder}
+                    onChange={(e) => {
+                      touch();
+                      setProject(e.target.value);
+                    }}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="fs">{I.site}</label>
+                  <input
+                    className="inp"
+                    id="fs"
+                    value={details.installation_address ?? ""}
+                    onChange={(e) => setDetail("installation_address", e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="row-2">
+                <div className="field">
+                  <label htmlFor="fct">{I.contact}</label>
+                  <input
+                    className="inp"
+                    id="fct"
+                    value={details.site_contact_name ?? ""}
+                    onChange={(e) => setDetail("site_contact_name", e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="fph">{I.phone}</label>
+                  <input
+                    className="inp"
+                    id="fph"
+                    inputMode="tel"
+                    value={details.site_contact_phone ?? ""}
+                    onChange={(e) => setDetail("site_contact_phone", e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
           <QuoteLineEditor
             companyId={companyId}
             lines={lines}
             lineTotals={totals.lineTotals}
-            onAddLine={() => setLines([...lines, emptyQuoteLine()])}
-            onAddProductLine={addProductLine}
-            onDuplicateLine={duplicateLine}
-            onRemoveLine={removeLine}
+            errors={shownLineErrors}
+            missingLines={submitted}
+            focusToken={focusToken}
+            onAddFree={addFree}
+            onAddProduct={addProduct}
+            onRemove={removeLine}
             onSetLine={setLine}
           />
-        </CardContent>
-      </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Totaux & conditions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <QuoteTotalsCard
-            discount={discount}
-            transport={transport}
-            installation={installation}
-            taxRate={taxRate}
-            defaultTaxRate={companyTax}
-            notes={notes}
-            conditions={conditions}
-            totals={totals}
-            onDiscountChange={setDiscount}
-            onTransportChange={setTransport}
-            onInstallationChange={setInstallation}
-            onTaxRateChange={setTaxRate}
-            onNotesChange={setNotes}
-            onConditionsChange={setConditions}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Pour le client</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-[1fr_200px]">
-          <div>
-            <Label htmlFor="quote-form-customer-notes">Note imprimée sur le devis</Label>
-            <Textarea
-              id="quote-form-customer-notes"
-              rows={2}
-              value={details.customer_notes ?? ""}
-              onChange={(e) => setDetail("customer_notes", e.target.value)}
-              placeholder="Ex : délai de fabrication 3 semaines après acompte"
-            />
-          </div>
-          <div className="grid gap-2 sm:col-span-2">
-            <Label>Acompte demandé (optionnel)</Label>
-            <Segmented
-              label="Acompte demandé"
-              value={details.advance_request_mode ?? "none"}
-              onChange={(mode) =>
-                setDetails((d) => ({
-                  ...d,
-                  advance_request_mode: mode,
-                  advance_request_value: mode === "none" ? null : d.advance_request_value,
-                }))
-              }
-              options={[
-                { value: "none", label: "Aucun" },
-                { value: "percent", label: "En %" },
-                { value: "fixed", label: "Montant" },
-              ]}
-            />
-            {(details.advance_request_mode ?? "none") !== "none" && (
-              <div className="flex flex-wrap items-center gap-3">
-                <Input
-                  id="quote-form-advance-value"
-                  aria-label={
-                    details.advance_request_mode === "percent"
-                      ? "Pourcentage d'acompte"
-                      : "Montant d'acompte (TND)"
-                  }
-                  inputMode="decimal"
-                  className="money w-36"
-                  value={details.advance_request_value ?? ""}
-                  onChange={(e) =>
-                    setDetails((d) => ({
-                      ...d,
-                      advance_request_value:
-                        e.target.value === "" ? null : Number(e.target.value.replace(",", ".")),
-                    }))
-                  }
+          <div className="mcard card-pad">
+            <h2 style={{ marginBottom: 14 }}>{N.title}</h2>
+            <div className="form">
+              <div className="field">
+                <label htmlFor="fnote">{N.printed}</label>
+                <textarea
+                  className="inp"
+                  id="fnote"
+                  value={details.customer_notes ?? ""}
+                  onChange={(e) => setDetail("customer_notes", e.target.value)}
                 />
-                <span className="text-sm text-muted-foreground">
-                  {details.advance_request_mode === "percent" ? "% du TTC" : "TND"} ={" "}
-                  <span className="font-medium text-foreground">
-                    {formatTND(
-                      advanceRequestAmount({
-                        mode: details.advance_request_mode!,
-                        value: Number(details.advance_request_value ?? 0),
-                        totalTtc: totals.total,
-                      }),
-                    )}
-                  </span>{" "}
-                  demandés à la commande. Ce n'est pas un paiement.
-                </span>
               </div>
-            )}
+              <div className="field">
+                <label htmlFor="fterms">{N.terms}</label>
+                <textarea
+                  className="inp"
+                  id="fterms"
+                  value={conditions}
+                  onChange={(e) => {
+                    touch();
+                    setConditions(e.target.value);
+                  }}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="fint">{N.internal}</label>
+                <textarea
+                  className="inp"
+                  id="fint"
+                  placeholder={N.internalPlaceholder}
+                  value={notes}
+                  onChange={(e) => {
+                    touch();
+                    setNotes(e.target.value);
+                  }}
+                />
+              </div>
+            </div>
           </div>
-          <div>
-            <Label htmlFor="quote-form-valid-until">Valable jusqu'au</Label>
-            <Input
-              id="quote-form-valid-until"
-              type="date"
-              value={details.valid_until ?? ""}
-              onChange={(e) => setDetail("valid_until", e.target.value)}
-            />
-            <p className="mt-1 text-[13px] text-muted-foreground">Vide : validité par défaut.</p>
-          </div>
-        </CardContent>
-      </Card>
+        </div>
 
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={() => nav({ to: "/quotes" })}>
-          Annuler
-        </Button>
-        <Button onClick={save} disabled={busy}>
-          {busy
-            ? mode === "edit"
-              ? "Enregistrement…"
-              : "Création…"
-            : mode === "edit"
-              ? "Enregistrer les modifications"
-              : "Créer le devis"}
-        </Button>
+        <QuoteTotalsCard
+          discount={discount}
+          transport={transport}
+          installation={installation}
+          taxRate={taxRate}
+          totals={totals}
+          advanceMode={advanceMode}
+          advanceValue={advanceValue}
+          advanceAmount={advanceAmount}
+          advanceTooHigh={submitted && advanceTooHigh}
+          validUntil={details.valid_until ?? ""}
+          locked={locked}
+          onDiscountChange={(v) => {
+            touch();
+            setDiscount(v);
+          }}
+          onTransportChange={(v) => {
+            touch();
+            setTransport(v);
+          }}
+          onInstallationChange={(v) => {
+            touch();
+            setInstallation(v);
+          }}
+          onTaxRateChange={(v) => {
+            touch();
+            setTaxRate(v);
+          }}
+          onAdvanceModeChange={setAdvanceMode}
+          onAdvanceValueChange={(v) => {
+            touch();
+            setDetails((d) => ({ ...d, advance_request_value: v }));
+          }}
+          onValidUntilChange={(v) => setDetail("valid_until", v)}
+        />
       </div>
-    </div>
+
+      <CustomerFormDrawer
+        open={customerDrawer}
+        onOpenChange={setCustomerDrawer}
+        onSaved={(c: QuoteCustomerOption) => {
+          touch();
+          setExtraCustomers((xs) => [...xs, { id: c.id, name: c.name }]);
+          setCustomerId(c.id);
+        }}
+      />
+
+      <BDrawer
+        open={blocker.status === "blocked"}
+        onOpenChange={(open) => !open && blocker.reset?.()}
+        title={C.leave.title}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => blocker.reset?.()}>
+              {C.leave.stay}
+            </button>
+            <button type="button" className="btn btn-danger" onClick={() => blocker.proceed?.()}>
+              {C.leave.leave}
+            </button>
+          </>
+        }
+      >
+        <p style={{ margin: 0 }}>{C.leave.text}</p>
+      </BDrawer>
+    </>
   );
 }

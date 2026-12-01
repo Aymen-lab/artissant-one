@@ -1,8 +1,9 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { WorkPage } from "@/features/work/WorkPage";
+import { pageTitle } from "@/shared/lib/copy";
 
-// T110 / D11.2: Travaux left the navigation; accepted work is the "Acceptés" quote filter.
+// D13.3: Travaux is back in the navigation (prototype `#/travaux`).
 export const Route = createFileRoute("/_app/work")({
-  beforeLoad: () => {
-    throw redirect({ to: "/quotes", search: { filter: "accepted" }, replace: true });
-  },
+  head: () => ({ meta: [{ title: pageTitle("Travaux") }] }),
+  component: WorkPage,
 });

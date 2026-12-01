@@ -145,6 +145,19 @@ export async function fetchQuoteRevisionHistory(quoteId: string): Promise<{
 
 export const ACCEPTANCE_EVIDENCE_BUCKET = "acceptance-evidence";
 
+/** Status and frozen letterhead (set once offered or accepted) of one revision. */
+export async function fetchRevisionLayout(
+  revisionId: string,
+): Promise<{ status: string; layout_snapshot: unknown } | null> {
+  const { data, error } = await supabase
+    .from("quote_revisions")
+    .select("status, layout_snapshot")
+    .eq("id", revisionId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 /**
  * Upload an optional acceptance photo or PDF (≤ 10 MB; jpeg, png, webp, heic or pdf) into the company
  * folder and return the path to pass as `evidencePath`. Storage policies scope the folder to the company.

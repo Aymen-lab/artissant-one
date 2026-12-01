@@ -106,6 +106,42 @@ export async function rejectPayment(paymentId: string, reason?: string, rejected
   return data;
 }
 
+/**
+ * Undo an incorrect collection confirmation of a cheque or traite: it goes back to pending.
+ * Not a refund and not a correction (reversePayment); the database refuses allocated or corrected
+ * entries.
+ */
+export async function revertPaymentCollection(paymentId: string, reason: string) {
+  const { data, error } = await supabase.rpc("revert_payment_collection", {
+    p_payment_id: paymentId,
+    p_reason: reason.trim(),
+  });
+  if (error) throwRpcError(error);
+  return data;
+}
+
+/** Close the "rejet" action of a rejected cheque or traite; the debt itself stays open. */
+export async function markRejectedPaymentHandled(paymentId: string, note?: string) {
+  const { data, error } = await supabase.rpc("mark_rejected_payment_handled", {
+    p_payment_id: paymentId,
+    p_note: note?.trim() || undefined,
+  });
+  if (error) throwRpcError(error);
+  return data;
+}
+
+/** Collected advances among `paymentIds` already allocated to an issued invoice. */
+export async function fetchIssuedAllocations(paymentIds: string[]): Promise<Set<string>> {
+  const { data, error } = await supabase
+    .from("invoice_advance_allocations")
+    .select("payment_id, invoices!inner(issue_state, cancelled_at)")
+    .in("payment_id", paymentIds)
+    .eq("invoices.issue_state", "issued")
+    .is("invoices.cancelled_at", null);
+  if (error) throw error;
+  return new Set((data ?? []).map((r) => r.payment_id));
+}
+
 /** Void a pending entry recorded by mistake (FR-058). */
 export async function voidPayment(paymentId: string, reason?: string) {
   const { data, error } = await supabase.rpc("void_payment", {
@@ -137,6 +173,60 @@ export async function reversePayment(
   });
   if (error) throwRpcError(error);
   return data;
+}
+
+/** The replacement entry `reverse_payment` linked to a corrected payment, if any. */
+export async function fetchReplacementPayment(paymentId: string) {
+  const { data, error } = await supabase
+    .from("payments")
+    .select("id, status")
+    .eq("replacement_of_payment_id", paymentId)
+    .order("recorded_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+/** Header of the payment drawer (customer and document number) when the caller does not pass it. */
+export async function fetchPaymentTarget(
+  target: { kind: "invoice"; id: string } | { kind: "quote"; id: string },
+): Promise<{ customer: string; doc: string | null; total: number | null }> {
+  if (target.kind === "invoice") {
+    const { data, error } = await supabase
+      .from("invoices")
+      .select("invoice_number, total, customers(name)")
+      .eq("id", target.id)
+      .maybeSingle();
+    if (error) throw error;
+    const row = data as unknown as {
+      invoice_number: string | null;
+      total: number | null;
+      customers: { name: string } | null;
+    } | null;
+    return {
+      customer: row?.customers?.name ?? "",
+      doc: row?.invoice_number ?? null,
+      total: row?.total ?? null,
+    };
+  }
+  const { data, error } = await supabase
+    .from("quotes")
+    .select("quote_number, total, current_contract_amount, customers(name)")
+    .eq("id", target.id)
+    .maybeSingle();
+  if (error) throw error;
+  const row = data as unknown as {
+    quote_number: string;
+    total: number | null;
+    current_contract_amount: number | null;
+    customers: { name: string } | null;
+  } | null;
+  return {
+    customer: row?.customers?.name ?? "",
+    doc: row?.quote_number ?? null,
+    total: row ? Number(row.current_contract_amount ?? row.total ?? 0) : null,
+  };
 }
 
 /** @deprecated Payments are never deleted: void a pending entry or reverse a collected one. */

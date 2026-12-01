@@ -1,42 +1,90 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AlertCircle, MailCheck } from "lucide-react";
 import { toast } from "sonner";
-import { BRAND } from "@/shared/lib/copy";
+
+import { supabase } from "@/integrations/supabase/client";
+import { AuthFrame } from "./AuthFrame";
+import { AUTH_COPY as C } from "./auth.copy";
+
+type Mode = "in" | "up";
+
+/** Google "G" mark in its own colours (real brand icon, not redrawn). */
+function GoogleMark() {
+  return (
+    <svg className="i" viewBox="0 0 24 24" aria-hidden="true" style={{ stroke: "none" }}>
+      <path
+        fill="#4285F4"
+        d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.63h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.8Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.96-1.07 7.94-2.9l-3.88-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.11A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.57.38-2.29V6.6H1.28a12 12 0 0 0 0 10.8l4.01-3.11Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.77c1.76 0 3.34.6 4.58 1.79l3.44-3.44A11.5 11.5 0 0 0 12 0 12 12 0 0 0 1.28 6.6l4.01 3.11C6.23 6.88 8.88 4.77 12 4.77Z"
+      />
+    </svg>
+  );
+}
+
+/** Supabase auth messages are English; show the French one for the common case. */
+function authMessage(error: { message?: string; code?: string } | null | undefined) {
+  if (!error) return C.failed;
+  if (
+    error.code === "invalid_credentials" ||
+    /invalid login credentials/i.test(error.message ?? "")
+  )
+    return C.invalidCredentials;
+  if (error.code && C.errors[error.code]) return C.errors[error.code];
+  return C.failed;
+}
 
 export function LoginPage() {
+  const [mode, setMode] = useState<Mode>("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const submit = async (mode: "in" | "up") => {
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setError(null);
+    setNotice(null);
+  };
+
+  const submit = async () => {
     setBusy(true);
+    setError(null);
+    setNotice(null);
     try {
       if (mode === "in") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        const { error: e } = await supabase.auth.signInWithPassword({ email, password });
+        if (e) throw e;
         window.location.href = "/dashboard";
-      } else {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: `${window.location.origin}/dashboard` },
-        });
-        if (error) throw error;
-        // When email confirmation is enabled, no session is returned yet.
-        // Avoid redirecting to /dashboard (which would bounce to /login).
-        if (data.session) {
-          toast.success("Compte créé.");
-          window.location.href = "/dashboard";
-        } else {
-          toast.success("Compte créé. Vérifiez votre e-mail pour le confirmer.");
-        }
+        return;
       }
-    } catch (e: any) {
-      toast.error(e.message ?? "La connexion a échoué. Réessayez.");
+      const { data, error: e } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+      });
+      if (e) throw e;
+      // With email confirmation enabled no session is returned yet: stay here and say so.
+      if (data.session) {
+        toast(C.created);
+        window.location.href = "/dashboard";
+        return;
+      }
+      setNotice(C.confirmEmail);
+      setMode("in");
+    } catch (e) {
+      setError(authMessage(e as { message?: string; code?: string }));
     } finally {
       setBusy(false);
     }
@@ -44,98 +92,106 @@ export function LoginPage() {
 
   const google = async () => {
     setBusy(true);
+    setError(null);
     const redirectTo =
       typeof window !== "undefined" ? `${window.location.origin}/dashboard` : undefined;
-
-    const { error } = await supabase.auth.signInWithOAuth({
+    const { error: e } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo },
     });
-
-    if (error) {
-      toast.error(error.message);
+    if (e) {
+      setError(authMessage(e));
       setBusy(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row">
-      <div className="hidden flex-1 flex-col justify-between bg-graphite p-12 text-rail-text lg:flex">
-        <div className="font-display text-[17px] font-semibold uppercase leading-5 tracking-[0.02em] text-paper">
-          {BRAND}
-        </div>
-        <div>
-          <p className="max-w-lg font-display text-[34px] font-semibold leading-[40px] text-paper">
-            Devis, acomptes, factures et encaissements de l'atelier, mesurés au millimètre.
-          </p>
-          <p className="mt-4 max-w-md">
-            Pour les ateliers de menuiserie aluminium et PVC : ce qui a été convenu, encaissé et
-            reste dû, à tout moment.
-          </p>
-        </div>
-        <p className="text-sm">© {BRAND}</p>
+    <AuthFrame>
+      <h1>{C.title}</h1>
+      <p className="sub">{C.sub}</p>
+
+      <div className="segc" role="tablist" aria-label={C.modeLabel}>
+        {(["in", "up"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            id={`auth-tab-${m}`}
+            aria-selected={mode === m}
+            aria-controls="auth-form"
+            onClick={() => switchMode(m)}
+          >
+            {C.modes[m]}
+          </button>
+        ))}
       </div>
-      <main className="bg-construction grid flex-1 place-items-center p-4 sm:p-6">
-        <div className="w-full max-w-md rounded-sm border-[1.5px] border-ink bg-paper p-5 sm:p-6">
-          <div className="mb-4 font-display text-[17px] font-semibold uppercase tracking-[0.02em] lg:hidden">
-            {BRAND}
+
+      <form
+        id="auth-form"
+        role="tabpanel"
+        aria-labelledby={`auth-tab-${mode}`}
+        className="form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        {notice && (
+          <div className="banner info" role="status" style={{ marginTop: 0 }}>
+            <MailCheck className="i" aria-hidden="true" />
+            <div className="grow">{notice}</div>
           </div>
-          <h1 className="text-[26px] leading-[30px]">Connexion</h1>
-          <p className="mt-1 text-muted-foreground">Accédez à vos devis et factures.</p>
-          <Tabs defaultValue="in" className="mt-4">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="in">Se connecter</TabsTrigger>
-              <TabsTrigger value="up">Créer un compte</TabsTrigger>
-            </TabsList>
-            {(["in", "up"] as const).map((m) => (
-              <TabsContent key={m} value={m} className="mt-4">
-                <form
-                  className="grid gap-3"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void submit(m);
-                  }}
-                >
-                  <div className="grid gap-1.5">
-                    <Label htmlFor={`login-${m}-email`}>E-mail</Label>
-                    <Input
-                      id={`login-${m}-email`}
-                      type="email"
-                      required
-                      autoComplete="email"
-                      inputMode="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor={`login-${m}-password`}>Mot de passe</Label>
-                    <Input
-                      id={`login-${m}-password`}
-                      type="password"
-                      required
-                      autoComplete={m === "in" ? "current-password" : "new-password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                  </div>
-                  <Button type="submit" className="w-full" disabled={busy}>
-                    {m === "in" ? "Se connecter" : "Créer mon compte"}
-                  </Button>
-                </form>
-              </TabsContent>
-            ))}
-          </Tabs>
-          <div className="my-4 flex items-center gap-3" aria-hidden="true">
-            <div className="h-px flex-1 bg-line" />
-            <span className="text-xs text-muted-foreground">ou</span>
-            <div className="h-px flex-1 bg-line" />
+        )}
+        {error && (
+          <div className="banner fault" role="alert" style={{ marginTop: 0 }}>
+            <AlertCircle className="i" aria-hidden="true" />
+            <div className="grow">{error}</div>
           </div>
-          <Button variant="outline" className="w-full" disabled={busy} onClick={google}>
-            Continuer avec Google
-          </Button>
+        )}
+        <div className="field">
+          <label htmlFor="login-email">{C.email}</label>
+          <input
+            id="login-email"
+            className="inp"
+            type="email"
+            required
+            autoComplete="email"
+            inputMode="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </div>
-      </main>
-    </div>
+        <div className="field">
+          <label htmlFor="login-password">{C.password}</label>
+          <input
+            id="login-password"
+            className="inp"
+            type="password"
+            required
+            minLength={mode === "up" ? 6 : undefined}
+            autoComplete={mode === "in" ? "current-password" : "new-password"}
+            aria-describedby={mode === "up" ? "login-password-hint" : undefined}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          {mode === "up" && (
+            <span className="hint" id="login-password-hint">
+              {C.passwordHintUp}
+            </span>
+          )}
+        </div>
+        <button type="submit" className="btn btn-dark" disabled={busy}>
+          {busy ? C.busy[mode] : C.submit[mode]}
+        </button>
+      </form>
+
+      <div className="auth-or" aria-hidden="true">
+        {C.or}
+      </div>
+      <button type="button" className="btn auth-alt" disabled={busy} onClick={google}>
+        <GoogleMark />
+        {C.google}
+      </button>
+    </AuthFrame>
   );
 }

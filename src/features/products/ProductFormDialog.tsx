@@ -1,36 +1,19 @@
-import { cloneElement, isValidElement, useEffect, useId, useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
+import { useEffect, useState } from "react";
+import { BDrawer } from "@/shared/components/BDrawer";
 import { UNITS } from "@/shared/lib/format";
-import type { Product, ProductDraft, ProductUnit } from "./products.types";
-import { PRODUCT_UNITS } from "./products.types";
-import { ProductTypeCombobox } from "./ProductTypeCombobox";
+import { PRODUCTS_COPY as C } from "./products.copy";
+import type { Product, ProductDraft } from "./products.types";
+import { PRODUCT_TYPE_SUGGESTIONS, PRODUCT_UNITS } from "./products.types";
 
 const EMPTY_PRODUCT: ProductDraft = {
   name: "",
-  product_type: "",
+  product_type: "Fenêtre",
   unit: "m2",
   base_price: 0,
   is_active: true,
 };
 
+/** Prototype productForm() drawer. D11.4: `forfait` is offered only to products already using it. */
 export function ProductFormDialog({
   open,
   product,
@@ -45,113 +28,134 @@ export function ProductFormDialog({
   onSave: (product: ProductDraft) => void;
 }) {
   const [draft, setDraft] = useState<ProductDraft>(EMPTY_PRODUCT);
+  const [price, setPrice] = useState("");
+  const [nameErr, setNameErr] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setDraft(
-      product
-        ? {
-            name: product.name,
-            product_type: product.product_type,
-            unit: product.unit,
-            base_price: Number(product.base_price || 0),
-            is_active: product.is_active,
-          }
-        : EMPTY_PRODUCT,
-    );
+    const next = product
+      ? {
+          name: product.name,
+          product_type: product.product_type,
+          unit: product.unit,
+          base_price: Number(product.base_price || 0),
+          is_active: product.is_active,
+        }
+      : EMPTY_PRODUCT;
+    setDraft(next);
+    setPrice(String(next.base_price).replace(".", ","));
+    setNameErr(false);
   }, [open, product]);
 
+  const types: string[] = [...PRODUCT_TYPE_SUGGESTIONS];
+  if (draft.product_type && !types.includes(draft.product_type)) types.push(draft.product_type);
+  const units = PRODUCT_UNITS.filter((u) => u !== "forfait" || product?.unit === "forfait");
+
+  const submit = () => {
+    if (!draft.name.trim()) {
+      setNameErr(true);
+      return;
+    }
+    onSave({
+      ...draft,
+      name: draft.name.trim(),
+      base_price: parseFloat(price.replace(",", ".")) || 0,
+    });
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>{product ? "Modifier le produit" : "Nouveau produit"}</DialogTitle>
-        </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Désignation *" className="sm:col-span-2">
-            <Input
-              value={draft.name}
-              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-              placeholder="Fenêtre aluminium double vitrage"
-            />
-          </Field>
-          <Field label="Type de produit *">
-            <ProductTypeCombobox
-              value={draft.product_type}
-              onChange={(product_type) => setDraft({ ...draft, product_type })}
-            />
-          </Field>
-          <Field label="Unité de vente *">
-            <Select
-              value={draft.unit}
-              onValueChange={(unit: ProductUnit) => setDraft({ ...draft, unit })}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PRODUCT_UNITS.map((unit) => (
-                  <SelectItem key={unit} value={unit}>
-                    {UNITS[unit] ?? unit}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label="Prix de base">
-            <Input
-              type="number"
-              min={0}
-              step="0.001"
-              value={draft.base_price || ""}
-              onChange={(event) => setDraft({ ...draft, base_price: Number(event.target.value) })}
-            />
-          </Field>
-          <div className="flex items-center justify-between rounded-md border p-3 sm:col-span-2">
-            <div>
-              <Label htmlFor="product-form-produit-actif">Produit actif</Label>
-              <div className="text-xs text-muted-foreground">
-                Visible dans le sélecteur de devis
-              </div>
-            </div>
-            <Switch
-              id="product-form-produit-actif"
-              checked={draft.is_active}
-              onCheckedChange={(is_active) => setDraft({ ...draft, is_active })}
-            />
+    <BDrawer
+      open={open}
+      onOpenChange={onOpenChange}
+      title={product ? C.editTitle : C.newProduct}
+      footer={
+        <>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => onOpenChange(false)}
+            disabled={saving}
+          >
+            {C.cancel}
+          </button>
+          <button type="button" className="btn btn-dark" onClick={submit} disabled={saving}>
+            {C.save}
+          </button>
+        </>
+      }
+    >
+      <div className="form">
+        <div className="field">
+          <label htmlFor="pn">{C.name}</label>
+          <input
+            className="inp"
+            id="pn"
+            data-autofocus
+            value={draft.name}
+            aria-invalid={nameErr || undefined}
+            aria-describedby={nameErr ? "pnErr" : undefined}
+            onChange={(e) => {
+              setDraft({ ...draft, name: e.target.value });
+              if (nameErr && e.target.value.trim()) setNameErr(false);
+            }}
+          />
+          <span className="err" id="pnErr" hidden={!nameErr}>
+            {C.nameRequired}
+          </span>
+        </div>
+        <div className="field">
+          <label htmlFor="pt">{C.type}</label>
+          <select
+            className="inp"
+            id="pt"
+            value={draft.product_type}
+            onChange={(e) => setDraft({ ...draft, product_type: e.target.value })}
+          >
+            {types.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <span className="flabel" id="pu-l">
+            {C.unit}
+          </span>
+          <div className="segc" role="group" aria-labelledby="pu-l">
+            {units.map((u) => (
+              <button
+                key={u}
+                type="button"
+                aria-pressed={draft.unit === u}
+                onClick={() => setDraft({ ...draft, unit: u })}
+              >
+                {UNITS[u] ?? u}
+              </button>
+            ))}
           </div>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-            Annuler
-          </Button>
-          <Button onClick={() => onSave(draft)} disabled={saving}>
-            Enregistrer le produit
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Field({
-  label,
-  children,
-  className,
-}: {
-  label: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  const id = useId();
-  const child = isValidElement<{ id?: string }>(children)
-    ? cloneElement(children, { id: children.props.id ?? id })
-    : children;
-  const htmlFor = isValidElement<{ id?: string }>(children) ? (children.props.id ?? id) : undefined;
-  return (
-    <div className={cn("grid gap-1.5", className)}>
-      <Label htmlFor={htmlFor}>{label}</Label>
-      {child}
-    </div>
+        <div className="field">
+          <label htmlFor="pp">{C.price}</label>
+          <input
+            className="inp"
+            id="pp"
+            inputMode="decimal"
+            value={price}
+            aria-describedby="pp-h"
+            onChange={(e) => setPrice(e.target.value)}
+          />
+          <span className="hint" id="pp-h">
+            {C.priceHint}
+          </span>
+        </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.is_active}
+            onChange={(e) => setDraft({ ...draft, is_active: e.target.checked })}
+          />
+          <span>{C.active}</span>
+        </label>
+      </div>
+    </BDrawer>
   );
 }

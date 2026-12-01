@@ -29,21 +29,40 @@ export async function fetchQuotes(companyId: string) {
 
   const customerIds = [...new Set(rows.map((quote) => quote.customer_id).filter(Boolean))];
   const quoteIds = rows.map((quote) => quote.id);
-  const [customersRes, invoicesRes] = await Promise.all([
+  const [customersRes, invoicesRes, depositsRes] = await Promise.all([
     customerIds.length
       ? supabase.from("customers").select("id, name, phone").in("id", customerIds)
       : Promise.resolve({ data: [], error: null }),
     quoteIds.length
       ? supabase
           .from("invoices")
-          .select("id, quote_id, invoice_number, status, balance, paid, cancelled_at")
+          .select("id, quote_id, invoice_number, status, balance, paid, cancelled_at, issue_state")
           .eq("company_id", companyId)
           .in("quote_id", quoteIds)
       : Promise.resolve({ data: [], error: null }),
+    // Advances drive the list's next step ("Enregistrer un acompte").
+    supabase
+      .from("payments")
+      .select("quote_id, amount, status, voided_at")
+      .eq("company_id", companyId)
+      .eq("payment_type", "deposit")
+      .in("quote_id", quoteIds),
   ]);
 
   if (customersRes.error) throw customersRes.error;
   if (invoicesRes.error) throw invoicesRes.error;
+  if (depositsRes.error) throw depositsRes.error;
+  const depositsByQuoteId = new Map<
+    string,
+    { amount: number; status: string | null; voided_at: string | null }[]
+  >();
+  for (const deposit of depositsRes.data ?? []) {
+    if (!deposit.quote_id) continue;
+    depositsByQuoteId.set(deposit.quote_id, [
+      ...(depositsByQuoteId.get(deposit.quote_id) ?? []),
+      deposit,
+    ]);
+  }
 
   const customersById = new Map(
     (customersRes.data ?? []).map((customer) => [customer.id, customer]),
@@ -60,6 +79,7 @@ export async function fetchQuotes(companyId: string) {
     ...quote,
     customers: customersById.get(quote.customer_id) ?? null,
     invoices: invoicesByQuoteId.get(quote.id) ?? [],
+    deposits: depositsByQuoteId.get(quote.id) ?? [],
   }));
 }
 
@@ -202,7 +222,9 @@ export async function fetchQuoteDetail(quoteId: string, companyId: string) {
     supabase.from("companies").select("*").eq("id", companyId).single(),
     supabase
       .from("invoices")
-      .select("id, invoice_number, status, balance, paid, cancelled_at, issue_state")
+      .select(
+        "id, invoice_number, status, total, balance, paid, due_date, created_at, cancelled_at, issue_state",
+      )
       .eq("quote_id", quoteId)
       .is("cancelled_at", null)
       .maybeSingle(),
@@ -532,17 +554,128 @@ export async function duplicateQuote({
   return newQuote.id;
 }
 
-export async function fetchChildAmendments(parentQuoteId: string): Promise<QuoteRef[]> {
+export type AmendmentRef = QuoteRef & {
+  archived_at: string | null;
+  current_revision_id: string | null;
+};
+
+/** Every amendment of a root quote, newest first; withdrawn ones (archived) stay in the history. */
+export async function fetchChildAmendments(parentQuoteId: string): Promise<AmendmentRef[]> {
   const { data, error } = await supabase
     .from("quotes")
-    .select("id, quote_number, quote_type, status, total, created_at")
+    .select(
+      "id, quote_number, quote_type, status, total, created_at, archived_at, current_revision_id",
+    )
     .eq("parent_quote_id", parentQuoteId)
     .eq("quote_type", "amendment")
-    .is("archived_at", null)
     .order("created_at", { ascending: false });
 
   if (error) throw error;
-  return (data ?? []) as QuoteRef[];
+  return (data ?? []) as AmendmentRef[];
+}
+
+/** An amendment is open (blocks the final invoice) while it is a draft or offered and not withdrawn. */
+export const isOpenAmendment = (a: { status: string; archived_at?: string | null }) =>
+  !a.archived_at && (a.status === "draft" || a.status === "sent");
+
+/** Deposits and invoice payments of a quote case, newest first (one list for the Finance tab). */
+export async function fetchQuotePayments(quoteId: string, invoiceId?: string | null) {
+  const { data, error } = await supabase
+    .from("payments")
+    .select("*")
+    .or(invoiceId ? `quote_id.eq.${quoteId},invoice_id.eq.${invoiceId}` : `quote_id.eq.${quoteId}`)
+    .order("paid_at", { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
+
+export type TimelineEvent = {
+  id: string;
+  document_type: string;
+  document_id: string;
+  event_type: string;
+  created_at: string;
+  reason: string | null;
+  metadata: Record<string, unknown>;
+};
+
+/** document_events of the quote, its amendments, its invoice and its payments (Activité récente). */
+export async function fetchQuoteTimeline(documentIds: string[], createdBy: string | null) {
+  const [events, creator] = await Promise.all([
+    supabase
+      .from("document_events")
+      .select("id, document_type, document_id, event_type, created_at, reason, metadata")
+      .in("document_id", documentIds)
+      .order("created_at", { ascending: false })
+      .limit(30),
+    createdBy
+      ? supabase.from("profiles").select("full_name").eq("id", createdBy).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  if (events.error) throw events.error;
+  return {
+    events: (events.data ?? []) as TimelineEvent[],
+    // Creator name is a nicety: profiles of other members may be hidden by RLS.
+    creatorName: (creator.data as { full_name: string | null } | null)?.full_name ?? null,
+  };
+}
+
+/** Amendment under review with the agreed scope it changes (T078, full diff). */
+export async function fetchAmendmentReview(amendmentId: string, rootQuoteId: string) {
+  const [amendment, lines] = await Promise.all([
+    supabase.from("quotes").select("*").eq("id", amendmentId).single(),
+    supabase.from("quote_lines").select("*").eq("quote_id", amendmentId).order("position"),
+  ]);
+  if (amendment.error) throw amendment.error;
+  if (lines.error) throw lines.error;
+  // Before it is accepted, the amendment is compared with the current agreed scope.
+  const scopeId =
+    amendment.data.status === "accepted" ? null : await fetchCurrentScopeQuoteId(rootQuoteId);
+  const sourceIds = (lines.data ?? []).map((l) => l.source_line_id).filter(Boolean) as string[];
+  const [scope, scopeLines, revisions] = await Promise.all([
+    scopeId
+      ? supabase
+          .from("quotes")
+          .select("discount, transport, installation, tax_rate, total")
+          .eq("id", scopeId)
+          .single()
+      : Promise.resolve({ data: null, error: null }),
+    scopeId
+      ? supabase.from("quote_lines").select("*").eq("quote_id", scopeId).order("position")
+      : supabase
+          .from("quote_lines")
+          .select("*")
+          .in("id", sourceIds.length ? sourceIds : ["00000000-0000-0000-0000-000000000000"]),
+    supabase
+      .from("quote_revisions")
+      .select("communicated_method, communicated_on, revision_no")
+      .eq("quote_id", amendmentId)
+      .order("revision_no", { ascending: false })
+      .limit(1),
+  ]);
+  if (scope.error) throw scope.error;
+  if (scopeLines.error) throw scopeLines.error;
+  if (revisions.error) throw revisions.error;
+  return {
+    amendment: amendment.data,
+    lines: lines.data ?? [],
+    agreed: scopeLines.data ?? [],
+    agreedTotals: scope.data,
+    lastRevision: revisions.data?.[0] ?? null,
+  };
+}
+
+/** The current agreed scope's document (latest accepted amendment) for the Devis tab and print. */
+export async function fetchScopeDocument(rootQuoteId: string) {
+  const scopeId = await fetchCurrentScopeQuoteId(rootQuoteId);
+  if (scopeId === rootQuoteId) return null;
+  const [quote, lines] = await Promise.all([
+    supabase.from("quotes").select("*, customers(*)").eq("id", scopeId).single(),
+    supabase.from("quote_lines").select("*").eq("quote_id", scopeId).order("position"),
+  ]);
+  if (quote.error) throw quote.error;
+  if (lines.error) throw lines.error;
+  return { q: quote.data, lines: lines.data ?? [] };
 }
 
 export async function fetchParentQuote(parentQuoteId: string): Promise<QuoteRef | null> {

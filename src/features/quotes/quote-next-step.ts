@@ -1,0 +1,202 @@
+import { can, type ActionKey, type AppRole } from "@/shared/lib/permissions";
+import { NEXT_STEP_TEXT } from "@/shared/lib/next-action";
+import { QUOTE_STATE, stateToken, type StateToken } from "@/shared/lib/state-tokens";
+import { normalizeWorkStatus, type QuoteWorkStatus } from "./quote-workflow";
+import { QUOTE_DETAIL_COPY } from "./quotes.copy";
+
+/** Prototype quoteStatus(): an open amendment shows instead of the quote state. */
+export function quoteListState(
+  q: { status: string; archived_at: string | null },
+  amendment?: { status: string } | null,
+): StateToken {
+  if (q.archived_at) return QUOTE_STATE.archived;
+  if (amendment)
+    return {
+      ...QUOTE_STATE.sent,
+      label:
+        amendment.status === "draft"
+          ? QUOTE_DETAIL_COPY.amendmentState.draft
+          : QUOTE_DETAIL_COPY.amendmentState.sent,
+    };
+  return stateToken(QUOTE_STATE, q.status);
+}
+
+// Prototype D.nextStep (design/full-ui/data.js) on real quote data: one next step per root quote,
+// shared by the Devis list ("Action" column), the detail primary button and "Prochaine étape".
+// Permissions mirror next-action.ts: a step the role may not run is returned with `allowed: false`
+// and never replaced by a lower-priority one.
+
+/** Prototype work stages of an accepted quote (D.STAGES). */
+export type QuoteStage = "start" | "prod" | "ready" | "planned" | "done" | "invoiced";
+
+export const STAGE_WORK_STATUS: Record<
+  Exclude<QuoteStage, "done" | "invoiced">,
+  QuoteWorkStatus
+> = {
+  start: "not_started",
+  prod: "in_production",
+  ready: "ready",
+  planned: "installation_scheduled",
+};
+
+export function quoteStage(input: {
+  status: string;
+  workStatus?: string | null;
+  hasInvoice: boolean;
+}): QuoteStage | null {
+  if (input.status !== "accepted") return null;
+  const work = normalizeWorkStatus(input.workStatus);
+  if (work === "completed") return input.hasInvoice ? "invoiced" : "done";
+  if (work === "in_production" || work === "materials_purchase") return "prod";
+  if (work === "ready") return "ready";
+  if (work === "installation_scheduled") return "planned";
+  if (work === "cancelled") return null;
+  return "start";
+}
+
+export type QuoteStepId =
+  | "edit"
+  | "accept"
+  | "duplicate"
+  | "open-amendment"
+  | "open-invoice"
+  | "pay-invoice"
+  | "pay-advance"
+  | "stage"
+  | "plan"
+  | "fulfil"
+  | "prepare-invoice"
+  | "none";
+
+export const QUOTE_STEP_LABEL: Record<QuoteStepId, string> = {
+  edit: "Continuer le devis",
+  accept: "Enregistrer l'acceptation",
+  duplicate: "Dupliquer le devis",
+  "open-amendment": "Ouvrir l'avenant",
+  "open-invoice": "Émettre la facture",
+  "pay-invoice": "Encaisser",
+  "pay-advance": "Enregistrer un acompte",
+  stage: "Démarrer le travail",
+  plan: "Planifier la pose",
+  fulfil: "Enregistrer la réalisation",
+  "prepare-invoice": "Préparer la facture finale",
+  none: "Voir le devis",
+};
+
+const PERMISSION: Partial<Record<QuoteStepId, ActionKey>> = {
+  edit: "quote.draft",
+  accept: "quote.accept",
+  duplicate: "quote.draft",
+  "pay-invoice": "payment.record",
+  "pay-advance": "payment.record",
+  stage: "fulfilment.record",
+  plan: "fulfilment.record",
+  fulfil: "fulfilment.record",
+  "prepare-invoice": "invoice.draft",
+};
+
+export type QuoteNextStep = {
+  id: QuoteStepId;
+  label: string;
+  /** False when the role may not run it: show the hint, no primary button. */
+  allowed: boolean;
+  amendmentId?: string;
+  invoiceId?: string;
+  /** Work status set by the "stage" step. */
+  to?: QuoteWorkStatus;
+};
+
+export type QuoteNextStepInput = {
+  status: string;
+  archived?: boolean;
+  workStatus?: string | null;
+  openAmendmentId?: string | null;
+  invoice?: { id: string; issue_state?: string | null; balance?: number | string | null } | null;
+  /** Advance requested on the current scope (TTC). */
+  advanceRequested?: number | null;
+  /** Advances recorded and not rejected or corrected (collected + pending). */
+  advanceRecorded?: number;
+  role: AppRole | null;
+};
+
+function step(id: QuoteStepId, role: AppRole | null, extra: Partial<QuoteNextStep> = {}) {
+  const perm = PERMISSION[id];
+  return {
+    id,
+    label: extra.label ?? QUOTE_STEP_LABEL[id],
+    allowed: id !== "none" && (!perm || can(perm, role)),
+    ...extra,
+  } satisfies QuoteNextStep;
+}
+
+export function quoteNextStep(input: QuoteNextStepInput): QuoteNextStep {
+  const { role } = input;
+  if (input.archived) return { ...step("none", role), allowed: false };
+  if (input.status === "draft") return step("edit", role);
+  if (input.status === "sent" || input.status === "follow_up") return step("accept", role);
+  if (input.status !== "accepted") return step("duplicate", role);
+  if (input.openAmendmentId)
+    return step("open-amendment", role, { amendmentId: input.openAmendmentId });
+  const f = input.invoice;
+  if (f) {
+    if (f.issue_state === "draft") return step("open-invoice", role, { invoiceId: f.id });
+    if (Number(f.balance ?? 0) > 0) return step("pay-invoice", role, { invoiceId: f.id });
+    return step("open-invoice", role, { invoiceId: f.id, label: "Voir la facture" });
+  }
+  const stage = quoteStage({
+    status: input.status,
+    workStatus: input.workStatus,
+    hasInvoice: false,
+  });
+  const req = Number(input.advanceRequested ?? 0);
+  if (req > 0 && (input.advanceRecorded ?? 0) < req && stage === "start")
+    return step("pay-advance", role);
+  if (stage === "start") return step("stage", role, { to: "in_production" });
+  if (stage === "prod") return step("stage", role, { to: "ready", label: "Marquer comme prêt" });
+  if (stage === "ready") return step("plan", role);
+  if (stage === "planned") return step("fulfil", role);
+  if (stage === "done") return step("prepare-invoice", role);
+  return { ...step("none", role), allowed: false };
+}
+
+/** "Prochaine étape" text (prototype nextHint), with the role and archive reasons of next-action.ts. */
+export function quoteStepHint(
+  n: QuoteNextStep,
+  ctx: {
+    archived?: boolean;
+    sentBy?: string | null;
+    sentDays?: number | null;
+    advanceRequested?: string;
+    fulfilment?: string | null;
+    invoiceRest?: string;
+  },
+) {
+  if (ctx.archived) return NEXT_STEP_TEXT.archived;
+  if (!n.allowed && n.id !== "none") return NEXT_STEP_TEXT.roleLimited;
+  switch (n.id) {
+    case "edit":
+      return "Le brouillon n'est pas encore envoyé au client.";
+    case "accept":
+      return ctx.sentBy
+        ? `Envoyé par ${ctx.sentBy} il y a ${ctx.sentDays ?? 0} jours. Enregistrez la réponse du client.`
+        : "Enregistrez la réponse du client.";
+    case "pay-advance":
+      return `Acompte demandé : ${ctx.advanceRequested} TND avant de lancer la production.`;
+    case "stage":
+      return "Faites avancer le chantier quand l'étape est terminée.";
+    case "plan":
+      return "Le travail est prêt : fixez la date de pose avec le client.";
+    case "fulfil":
+      return "Une fois livré ou posé, enregistrez la réalisation pour préparer la facture.";
+    case "prepare-invoice":
+      return `${ctx.fulfilment || "Réalisé"}. La facture finale peut être préparée.`;
+    case "open-invoice":
+      return "La facture est prête à être vérifiée.";
+    case "pay-invoice":
+      return `Reste ${ctx.invoiceRest} TND à encaisser sur la facture.`;
+    case "open-amendment":
+      return "Un avenant attend la réponse du client.";
+    default:
+      return "Aucune action requise.";
+  }
+}

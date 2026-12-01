@@ -1,8 +1,16 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { fetchQuoteDeliveryNotes } from "@/features/delivery-notes/delivery-notes.api";
+import { sumTnd } from "@/shared/lib/money";
+import { fetchCurrentScopeQuoteId } from "@/features/quotes/quotes.api";
+import { saveCustomer } from "@/features/customers/customers.api";
+import type { CustomerFormValues } from "@/features/customers/customers.types";
+import type { InvoicePaymentLike } from "./invoice-domain";
 import type { InvoiceLineSnapshot, InvoiceListItem } from "./invoices.types";
 
-/** List all invoices for a company (with customer summary), newest first. */
+const PAYMENT_FIELDS = "id, amount, status, voided_at, payment_type, invoice_id, quote_id";
+
+/** List all invoices for a company (with customer summary and payment states), newest first. */
 export async function fetchInvoices(companyId: string): Promise<InvoiceListItem[]> {
   const { data: invoices, error } = await supabase
     .from("invoices")
@@ -21,50 +29,84 @@ export async function fetchInvoices(companyId: string): Promise<InvoiceListItem[
   const quoteIds = [
     ...new Set(rows.map((invoice) => invoice.quote_id).filter((id): id is string => Boolean(id))),
   ];
-  const [customersRes, quotesRes] = await Promise.all([
+  const empty = Promise.resolve({ data: [], error: null });
+  const [customersRes, quotesRes, paymentsRes, depositsRes] = await Promise.all([
     customerIds.length
       ? supabase.from("customers").select("id, name, phone, whatsapp").in("id", customerIds)
-      : Promise.resolve({ data: [], error: null }),
+      : empty,
     quoteIds.length
-      ? supabase.from("quotes").select("id, quote_number, project_name").in("id", quoteIds)
-      : Promise.resolve({ data: [], error: null }),
+      ? supabase
+          .from("quotes")
+          .select("id, quote_number, project_name, total, current_contract_amount")
+          .in("id", quoteIds)
+      : empty,
+    supabase
+      .from("payments")
+      .select(PAYMENT_FIELDS)
+      .in(
+        "invoice_id",
+        rows.map((r) => r.id),
+      ),
+    quoteIds.length
+      ? supabase
+          .from("payments")
+          .select(PAYMENT_FIELDS)
+          .in("quote_id", quoteIds)
+          .eq("payment_type", "deposit")
+      : empty,
   ]);
 
   if (customersRes.error) throw customersRes.error;
   if (quotesRes.error) throw quotesRes.error;
+  if (paymentsRes.error) throw paymentsRes.error;
+  if (depositsRes.error) throw depositsRes.error;
 
+  type Pay = { invoice_id: string | null; quote_id: string | null } & InvoicePaymentLike;
   const customersById = new Map(
     (customersRes.data ?? []).map((customer) => [customer.id, customer]),
   );
   const quotesById = new Map((quotesRes.data ?? []).map((quote) => [quote.id, quote]));
+  const payments = (paymentsRes.data ?? []) as Pay[];
+  const deposits = (depositsRes.data ?? []) as Pay[];
 
   return rows.map((invoice) => ({
     ...invoice,
     customers: customersById.get(invoice.customer_id) ?? null,
     quotes: invoice.quote_id ? (quotesById.get(invoice.quote_id) ?? null) : null,
+    payments: payments.filter((p) => p.invoice_id === invoice.id),
+    deposits: invoice.quote_id ? deposits.filter((p) => p.quote_id === invoice.quote_id) : [],
   })) as InvoiceListItem[];
 }
 
+const localIso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Money actually collected this month (collection date; legacy rows fall back to paid_at). */
 export async function fetchInvoiceKpis(companyId: string) {
   const now = new Date();
-  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString().slice(0, 10);
+  const firstDay = localIso(new Date(now.getFullYear(), now.getMonth(), 1));
+  const nextMonth = localIso(new Date(now.getFullYear(), now.getMonth() + 1, 1));
 
   const { data, error } = await supabase
     .from("payments")
-    .select("amount, paid_at, payment_type, voided_at")
+    .select("amount, paid_at, collected_at, status, voided_at")
     .eq("company_id", companyId)
-    .gte("paid_at", firstDay)
-    .lt("paid_at", nextMonth)
-    .is("voided_at", null);
+    .eq("status", "collected")
+    .or(`collected_at.gte.${firstDay},paid_at.gte.${firstDay}`);
 
   if (error) throw error;
 
   return {
-    collectedThisMonth: (data ?? []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
+    collectedThisMonth: sumTnd(
+      (data ?? [])
+        .filter((p) => {
+          const day = (p.collected_at ?? p.paid_at ?? "").slice(0, 10);
+          return day >= firstDay && day < nextMonth;
+        })
+        .map((p) => p.amount),
+    ),
   };
 }
-
 export async function cancelInvoice(id: string, reason?: string) {
   const { data, error } = await supabase.rpc("cancel_invoice", {
     p_invoice_id: id,
@@ -74,20 +116,6 @@ export async function cancelInvoice(id: string, reason?: string) {
   if (!data) throw new Error("Failed to cancel invoice");
   return data;
 }
-
-/** Aggregate detail (invoice + payments + recent follow-ups + company) for one invoice. */
-/** Fiscal readiness labels for the checklist shown when issuance is blocked (provisional-1 fields). */
-export const READINESS_LABELS: Record<string, string> = {
-  "company.legal_name": "Raison sociale de l'atelier",
-  "company.tax_id": "Matricule fiscal de l'atelier",
-  "company.address": "Adresse de l'atelier",
-  "company.default_tax": "TVA par défaut de l'atelier",
-  customer: "Client",
-  "customer.customer_type": "Type de client (particulier ou entreprise)",
-  "customer.legal_name": "Raison sociale du client",
-  "customer.tax_id": "Matricule fiscal du client",
-  "customer.address": "Adresse de facturation du client",
-};
 
 export class InvoiceIssueError extends Error {
   constructor(
@@ -116,6 +144,26 @@ export async function issueInvoice(invoiceId: string, earlyInvoicingConfirmed: b
   return data;
 }
 
+/**
+ * Complete the customer's MF (and legal name) from the issue drawer. `update_customer` only writes
+ * the keys present in the payload; a duplicate MF is refused (CustomerDuplicateError).
+ */
+export async function completeCustomerFiscal(
+  companyId: string,
+  customerId: string,
+  fields: { tax_id: string; legal_name?: string },
+) {
+  const values = {
+    tax_id: fields.tax_id.trim(),
+    ...(fields.legal_name?.trim() ? { legal_name: fields.legal_name.trim() } : {}),
+  };
+  await saveCustomer({
+    companyId,
+    editingId: customerId,
+    values: values as unknown as CustomerFormValues,
+  });
+}
+
 export async function fetchInvoiceAllocations(invoiceId: string) {
   const { data, error } = await supabase
     .from("invoice_advance_allocations")
@@ -125,6 +173,26 @@ export async function fetchInvoiceAllocations(invoiceId: string) {
   return data ?? [];
 }
 
+export type InvoiceScopeQuote = {
+  id: string;
+  quote_number: string;
+  project_name: string | null;
+  project_label: string | null;
+  installation_address: string | null;
+  subtotal: number;
+  discount: number;
+  transport: number;
+  installation: number;
+  tax_base: number | null;
+  tax_rate: number;
+  tax_amount: number;
+  total: number;
+  conditions: string | null;
+  notes: string | null;
+  customer_notes: string | null;
+};
+
+/** Aggregate detail for one invoice: payments, advances, follow-ups, company, lines and links. */
 export async function fetchInvoiceDetail(invoiceId: string, companyId: string) {
   const [invoiceRes, paymentsRes, followupsRes, companyRes, linesRes] = await Promise.all([
     supabase.from("invoices").select("*").eq("id", invoiceId).eq("company_id", companyId).single(),
@@ -153,66 +221,84 @@ export async function fetchInvoiceDetail(invoiceId: string, companyId: string) {
   if (companyRes.error) throw companyRes.error;
 
   const invoice = invoiceRes.data;
-  const [customerRes, quoteRes] = await Promise.all([
+  const rootId = invoice.quote_id;
+  const [customerRes, quoteRes, depositsRes, amendmentsRes, scopeId] = await Promise.all([
     supabase
       .from("customers")
-      .select("id, name, phone, whatsapp, address")
+      .select(
+        "id, name, phone, whatsapp, email, address, billing_address, customer_type, legal_name, tax_id",
+      )
       .eq("id", invoice.customer_id)
       .maybeSingle(),
-    invoice.quote_id
-      ? supabase.from("quotes").select("*").eq("id", invoice.quote_id).maybeSingle()
+    rootId
+      ? supabase.from("quotes").select("*").eq("id", rootId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    rootId
+      ? supabase
+          .from("payments")
+          .select("*")
+          .eq("quote_id", rootId)
+          .eq("payment_type", "deposit")
+          .order("paid_at", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
+    rootId
+      ? supabase
+          .from("quotes")
+          .select("id, quote_number, status, total, archived_at, created_at")
+          .eq("parent_quote_id", rootId)
+          .eq("quote_type", "amendment")
+          .order("created_at", { ascending: true })
+      : Promise.resolve({ data: [], error: null }),
+    rootId ? fetchCurrentScopeQuoteId(rootId).catch(() => rootId) : Promise.resolve(null),
   ]);
 
   if (customerRes.error) throw customerRes.error;
   if (quoteRes.error) throw quoteRes.error;
+  if (depositsRes.error) throw depositsRes.error;
+  if (amendmentsRes.error) throw amendmentsRes.error;
 
-  let quoteLines: any[] = [];
-  if (quoteRes.data?.id) {
-    const { data: lines, error: linesError } = await supabase
-      .from("quote_lines")
-      .select("*")
-      .eq("quote_id", quoteRes.data.id)
-      .order("position", { ascending: true });
-    if (linesError) throw linesError;
-    quoteLines = lines ?? [];
+  // Lines and totals of the current agreed scope (latest accepted amendment, else the root): the
+  // draft preview; issued invoices print their frozen invoice_lines.
+  let scope: InvoiceScopeQuote | null = null;
+  let scopeLines: Database["public"]["Tables"]["quote_lines"]["Row"][] = [];
+  if (scopeId) {
+    const [scopeRes, scopeLinesRes] = await Promise.all([
+      scopeId === rootId
+        ? Promise.resolve({ data: quoteRes.data, error: null })
+        : supabase.from("quotes").select("*").eq("id", scopeId).maybeSingle(),
+      supabase
+        .from("quote_lines")
+        .select("*")
+        .eq("quote_id", scopeId)
+        .order("position", { ascending: true }),
+    ]);
+    if (scopeRes.error) throw scopeRes.error;
+    if (scopeLinesRes.error) throw scopeLinesRes.error;
+    scope = (scopeRes.data as InvoiceScopeQuote | null) ?? null;
+    scopeLines = scopeLinesRes.data ?? [];
   }
 
-  let deposits: any[] = [];
-  let deliveryNotes: any[] = [];
-  if (invoice.quote_id) {
-    const depositsRes = await supabase
-      .from("payments")
-      .select("*")
-      .eq("quote_id", invoice.quote_id)
-      .eq("payment_type", "deposit")
-      .order("paid_at", { ascending: false });
-    if (depositsRes.error) throw depositsRes.error;
-    deposits = depositsRes.data ?? [];
-
+  let deliveryNotes: Awaited<ReturnType<typeof fetchQuoteDeliveryNotes>> = [];
+  if (rootId) {
     try {
-      deliveryNotes = await fetchQuoteDeliveryNotes(invoice.quote_id);
+      deliveryNotes = await fetchQuoteDeliveryNotes(rootId);
     } catch {
       deliveryNotes = [];
     }
   }
 
   return {
-    inv: {
-      ...invoice,
-      customers: customerRes.data,
-      quotes: quoteRes.data
-        ? {
-            ...quoteRes.data,
-            quote_lines: quoteLines,
-          }
-        : null,
-    },
+    inv: { ...invoice, customers: customerRes.data, quotes: quoteRes.data },
     payments: paymentsRes.data ?? [],
-    deposits,
+    deposits: depositsRes.data ?? [],
     followups: followupsRes.data ?? [],
     company: companyRes.data,
     deliveryNotes,
-    invoiceLines: linesRes.error ? [] : (((linesRes.data ?? []) as InvoiceLineSnapshot[]) ?? []),
+    amendments: (amendmentsRes.data ?? []).filter((a) => !a.archived_at),
+    scope,
+    scopeLines,
+    invoiceLines: linesRes.error ? [] : ((linesRes.data ?? []) as InvoiceLineSnapshot[]),
   };
 }
+
+export type InvoiceDetail = Awaited<ReturnType<typeof fetchInvoiceDetail>>;

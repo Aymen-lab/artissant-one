@@ -1,24 +1,47 @@
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/hooks/use-auth";
-import { useEffect, useState } from "react";
-import { ChevronRight, Package, Truck } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input, numericInputProps } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InlineError, usePageHeader } from "@/shared/components";
+import { FileText, Info } from "lucide-react";
 import { toast } from "sonner";
-import { fetchCompany, updateCompany } from "./settings.api";
+import { useAuth } from "@/hooks/use-auth";
+import { usePageHeader } from "@/shared/components/PageHeader";
+import { fetchCompany, updateCompany, type Company } from "./settings.api";
 import { MembersCard } from "./MembersCard";
+import { SETTINGS_COPY as C } from "./settings.copy";
 
+type Form = {
+  name: string;
+  legal_name: string;
+  phone: string;
+  email: string;
+  address: string;
+  tax_id: string;
+  default_tax: string;
+  default_quote_validity_days: string;
+  payment_terms: string;
+};
+
+const toForm = (c: Company): Form => ({
+  name: c.name ?? "",
+  legal_name: c.legal_name ?? "",
+  phone: c.phone ?? "",
+  email: c.email ?? "",
+  address: c.address ?? "",
+  tax_id: c.tax_id ?? "",
+  default_tax: c.default_tax == null ? "" : String(c.default_tax),
+  default_quote_validity_days: String(c.default_quote_validity_days ?? ""),
+  payment_terms: c.payment_terms ?? "",
+});
+
+const num = (v: string) => (v.trim() === "" ? undefined : Number(v.replace(",", ".")));
+
+/** Paramètres (prototype finance.js `#/parametres`): company profile, team, documents. */
 export function SettingsPage() {
   const { profile, can } = useAuth();
   const cid = profile?.company_id;
-  const canEditCompany = can("settings.company_basic");
+  const canEdit = can("settings.company_basic");
   const qc = useQueryClient();
-  usePageHeader({ title: "Paramètres" });
+  usePageHeader({ title: C.title, ownHead: true, actions: [] });
   const {
     data: company,
     error,
@@ -29,198 +52,227 @@ export function SettingsPage() {
     enabled: !!cid,
     queryFn: () => fetchCompany(cid!),
   });
-  const [f, setF] = useState<any>({});
+  const [f, setF] = useState<Form | null>(null);
   useEffect(() => {
-    if (company) setF(company);
+    if (company) setF(toForm(company));
   }, [company]);
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
+    if (!f) return;
     setBusy(true);
     try {
       await updateCompany(cid!, {
         name: f.name,
+        legal_name: f.legal_name.trim(),
         phone: f.phone,
-        address: f.address,
         email: f.email,
-        tax_id: f.tax_id,
-        currency: f.currency,
+        address: f.address,
+        tax_id: f.tax_id.trim(),
         // Empty keeps the stored value: never save an invented 0 % VAT.
-        default_tax:
-          f.default_tax === "" || f.default_tax == null ? undefined : Number(f.default_tax),
+        default_tax: num(f.default_tax),
+        default_quote_validity_days: num(f.default_quote_validity_days),
         payment_terms: f.payment_terms,
-        legal_name: f.legal_name ?? "",
-        default_quote_validity_days:
-          f.default_quote_validity_days === "" || f.default_quote_validity_days == null
-            ? undefined
-            : Number(f.default_quote_validity_days),
       });
-    } catch (error: any) {
-      toast.error(error?.message ?? "Les paramètres n'ont pas pu être enregistrés.");
+      toast(C.saved);
+      void qc.invalidateQueries({ queryKey: ["company"] });
+    } catch (e: unknown) {
+      toast.error(e instanceof Error && e.message ? e.message : C.saveError);
+    } finally {
       setBusy(false);
-      return;
     }
-    setBusy(false);
-    toast.success("Paramètres enregistrés.");
-    qc.invalidateQueries({ queryKey: ["company"] });
   };
 
+  const set = (key: keyof Form) => (e: { target: { value: string } }) =>
+    setF((cur) => (cur ? { ...cur, [key]: e.target.value } : cur));
+  const v = f ?? toForm({} as Company);
+  const mark = { borderColor: "var(--pend-mark)" };
+  const missing = !!company && (!company.legal_name || !company.tax_id);
+  const disabled = !f || !canEdit;
+
   return (
-    <div className="grid max-w-3xl grid-cols-1 gap-5">
-      <Card>
-        <CardHeader>
-          <CardTitle>Profil de l'entreprise</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="grid gap-3 sm:grid-cols-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
-            }}
-          >
-            {error && (
-              <InlineError
-                className="sm:col-span-2"
-                title="Les paramètres de l'entreprise n'ont pas pu être chargés."
-                onRetry={() => refetch()}
-                retrying={isRefetching}
-              />
-            )}
-            <div className="grid gap-1.5 sm:col-span-2">
-              <Label htmlFor="company-name">Nom</Label>
-              <Input
-                id="company-name"
-                autoComplete="organization"
-                value={f.name ?? ""}
-                onChange={(e) => setF({ ...f, name: e.target.value })}
-              />
-            </div>
-            <div className="grid gap-1.5 sm:col-span-2">
-              <Label htmlFor="company-legal-name">Raison sociale (sur les factures)</Label>
-              <Input
-                id="company-legal-name"
-                value={f.legal_name ?? ""}
-                placeholder="Par défaut : le nom"
-                onChange={(e) => setF({ ...f, legal_name: e.target.value })}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="company-phone">Téléphone</Label>
-              <Input
-                id="company-phone"
-                {...numericInputProps("phone")}
-                value={f.phone ?? ""}
-                onChange={(e) => setF({ ...f, phone: e.target.value })}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="company-email">E-mail</Label>
-              <Input
-                id="company-email"
-                type="email"
-                autoComplete="email"
-                value={f.email ?? ""}
-                onChange={(e) => setF({ ...f, email: e.target.value })}
-              />
-            </div>
-            <div className="grid gap-1.5 sm:col-span-2">
-              <Label htmlFor="company-address">Adresse</Label>
-              <Textarea
-                id="company-address"
-                rows={2}
-                autoComplete="street-address"
-                value={f.address ?? ""}
-                onChange={(e) => setF({ ...f, address: e.target.value })}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="company-tax-id">Matricule fiscal</Label>
-              <Input
-                id="company-tax-id"
-                value={f.tax_id ?? ""}
-                onChange={(e) => setF({ ...f, tax_id: e.target.value })}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="company-currency">Devise</Label>
-              <Input
-                id="company-currency"
-                value={f.currency ?? "TND"}
-                onChange={(e) => setF({ ...f, currency: e.target.value })}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="company-tax">TVA par défaut (%)</Label>
-              <Input
-                id="company-tax"
-                {...numericInputProps("percent")}
-                value={f.default_tax ?? ""}
-                placeholder="Ex : 19"
-                onChange={(e) => setF({ ...f, default_tax: e.target.value })}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="company-validity">Validité des devis (jours)</Label>
-              <Input
-                id="company-validity"
-                inputMode="numeric"
-                value={f.default_quote_validity_days ?? ""}
-                onChange={(e) => setF({ ...f, default_quote_validity_days: e.target.value })}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="company-terms">Conditions de paiement</Label>
-              <Input
-                id="company-terms"
-                value={f.payment_terms ?? ""}
-                onChange={(e) => setF({ ...f, payment_terms: e.target.value })}
-              />
-            </div>
-            <div className="flex justify-end sm:col-span-2">
-              <Button type="submit" disabled={busy || !canEditCompany}>
-                Enregistrer le profil
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      {can("members.manage") && <MembersCard />}
-
-      {/* Desktop entry to the spaces the mobile "Plus" sheet also lists. */}
-      <nav aria-label="Autres espaces" className="rounded-sm border border-line bg-paper">
-        <ul>
-          <li>
-            <Link
-              to="/settings/catalogue"
-              className="flex min-h-[52px] items-center gap-3.5 px-4 py-2 hover:bg-row-hover"
+    <>
+      <div className="head">
+        <div>
+          <h1>{C.title}</h1>
+          <p className="sub">{C.sub}</p>
+        </div>
+      </div>
+      {error && (
+        <div className="banner fault" role="alert">
+          <Info className="i" aria-hidden="true" />
+          <div className="grow">
+            <b>{C.loadError}</b>
+          </div>
+          <button type="button" className="btn" onClick={() => refetch()} disabled={isRefetching}>
+            {C.retry}
+          </button>
+        </div>
+      )}
+      {missing && (
+        <div className="banner warn">
+          <Info className="i" aria-hidden="true" />
+          <div className="grow">
+            <b>{C.incompleteTitle}</b>
+            {C.incompleteBody}
+          </div>
+        </div>
+      )}
+      <div className="grid-2">
+        <div className="stack">
+          <div className="mcard card-pad">
+            <h2 style={{ marginBottom: 14 }}>{C.profile}</h2>
+            <form
+              className="form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void save();
+              }}
             >
-              <Package className="size-5 text-muted-foreground" aria-hidden="true" />
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">Catalogue</span>
-                <span className="block text-[13px] text-muted-foreground">
-                  raccourcis pour les lignes de devis
-                </span>
-              </span>
-              <ChevronRight className="rtl-flip size-4 text-muted-foreground" aria-hidden="true" />
+              <div className="row-2">
+                <div className="field">
+                  <label htmlFor="sn">{C.fields.name}</label>
+                  <input
+                    className="inp"
+                    id="sn"
+                    autoComplete="organization"
+                    value={v.name}
+                    onChange={set("name")}
+                    disabled={disabled}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="sl">{C.fields.legal}</label>
+                  <input
+                    className="inp"
+                    id="sl"
+                    value={v.legal_name}
+                    onChange={set("legal_name")}
+                    style={company && !company.legal_name ? mark : undefined}
+                    disabled={disabled}
+                  />
+                </div>
+              </div>
+              <div className="row-2">
+                <div className="field">
+                  <label htmlFor="sp">{C.fields.phone}</label>
+                  <input
+                    className="inp"
+                    id="sp"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={v.phone}
+                    onChange={set("phone")}
+                    disabled={disabled}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="se">{C.fields.email}</label>
+                  <input
+                    className="inp"
+                    id="se"
+                    type="email"
+                    autoComplete="email"
+                    value={v.email}
+                    onChange={set("email")}
+                    disabled={disabled}
+                  />
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="sa">{C.fields.address}</label>
+                <input
+                  className="inp"
+                  id="sa"
+                  autoComplete="street-address"
+                  value={v.address}
+                  onChange={set("address")}
+                  disabled={disabled}
+                />
+              </div>
+              <div className="row-2">
+                <div className="field">
+                  <label htmlFor="sm">{C.fields.taxId}</label>
+                  <input
+                    className="inp"
+                    id="sm"
+                    placeholder={C.fields.taxIdPlaceholder}
+                    value={v.tax_id}
+                    onChange={set("tax_id")}
+                    style={company && !company.tax_id ? mark : undefined}
+                    disabled={disabled}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="sc">{C.fields.currency}</label>
+                  <select className="inp" id="sc" disabled>
+                    <option>{C.fields.currencyValue}</option>
+                  </select>
+                </div>
+              </div>
+              <div className="row-2">
+                <div className="field">
+                  <label htmlFor="sv">{C.fields.vat}</label>
+                  <input
+                    className="inp"
+                    id="sv"
+                    inputMode="decimal"
+                    value={v.default_tax}
+                    onChange={set("default_tax")}
+                    disabled={disabled}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="sd">{C.fields.validity}</label>
+                  <input
+                    className="inp"
+                    id="sd"
+                    inputMode="numeric"
+                    value={v.default_quote_validity_days}
+                    onChange={set("default_quote_validity_days")}
+                    disabled={disabled}
+                  />
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="st">{C.fields.terms}</label>
+                <textarea
+                  className="inp"
+                  id="st"
+                  value={v.payment_terms}
+                  onChange={set("payment_terms")}
+                  disabled={disabled}
+                />
+              </div>
+              {canEdit ? (
+                <div>
+                  <button type="submit" className="btn btn-dark" disabled={busy || disabled}>
+                    {C.save}
+                  </button>
+                </div>
+              ) : (
+                <p className="muted" style={{ margin: 0 }}>
+                  {C.readOnly}
+                </p>
+              )}
+            </form>
+          </div>
+          {can("members.manage") && <MembersCard />}
+        </div>
+        <div className="stack">
+          <div className="mcard card-pad">
+            <h2 style={{ marginBottom: 6 }}>{C.documents}</h2>
+            <p className="muted" style={{ margin: "0 0 14px" }}>
+              {C.documentsSub}
+            </p>
+            <Link className="btn" to="/settings/documents">
+              <FileText className="i" aria-hidden="true" />
+              {C.documentsLink}
             </Link>
-          </li>
-          <li className="border-t border-line">
-            <Link
-              to="/delivery-notes"
-              className="flex min-h-[52px] items-center gap-3.5 px-4 py-2 hover:bg-row-hover"
-            >
-              <Truck className="size-5 text-muted-foreground" aria-hidden="true" />
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">Documents</span>
-                <span className="block text-[13px] text-muted-foreground">bons de livraison</span>
-              </span>
-              <ChevronRight className="rtl-flip size-4 text-muted-foreground" aria-hidden="true" />
-            </Link>
-          </li>
-        </ul>
-      </nav>
-    </div>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }

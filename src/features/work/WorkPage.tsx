@@ -1,305 +1,162 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState } from "@/shared/components";
-import { formatTND } from "@/shared/lib/format";
+import { ArrowRight, Banknote, Plus, Users } from "lucide-react";
+
 import { useAuth } from "@/hooks/use-auth";
-import { cn } from "@/lib/utils";
-import { fetchAcceptedQuoteCases } from "@/features/quotes/quotes.api";
+import { usePageHeader } from "@/shared/components/PageHeader";
+import { useShellActions } from "@/shared/components/ShellActions";
+import { SHELL_COPY } from "@/routes/-shell.copy";
+import { dfmt, tnd } from "@/shared/bplus";
+import { fetchWorkJobs, type WorkJob } from "./work.api";
 import {
-  deriveQuoteWorkflow,
-  normalizeWorkStatus,
-  QUOTE_WORK_STATUS_LABELS,
-  type QuoteWorkStatus,
-} from "@/features/quotes/quote-workflow";
-import { matchesWorkFilter, type WorkFilter } from "./work-filters";
-import { CalendarDays, FileText, Hammer, Search, WalletCards } from "lucide-react";
+  WORK_COLUMNS,
+  isOnBoard,
+  workNext,
+  workStage,
+  workTab,
+  type WorkStage,
+} from "./work-board";
+import { WORK_COPY as C } from "./work.copy";
 
-const FILTERS: { value: WorkFilter; label: string }[] = [
-  { value: "all", label: "Tous" },
-  { value: "start", label: "À démarrer" },
-  { value: "production", label: "En production" },
-  { value: "install", label: "Pose prévue" },
-  { value: "completed", label: "Termines" },
-];
+const flex = (v: number) => Math.max(0.0001, v);
 
-const STATUS_CLASS: Record<QuoteWorkStatus, string> = {
-  not_started: "border-slate-300 bg-slate-100 text-slate-700",
-  materials_purchase: "border-warning/30 bg-warning/15 text-warning",
-  in_production: "border-warning/30 bg-warning/15 text-warning",
-  ready: "border-primary/20 bg-primary/10 text-primary",
-  installation_scheduled: "border-primary/20 bg-primary/10 text-primary",
-  completed: "border-success/30 bg-success/15 text-success",
-  cancelled: "border-destructive/30 bg-destructive/10 text-destructive",
-};
-
-function fmtDate(value?: string | null) {
-  return value ? new Date(value).toLocaleDateString("fr-FR") : "-";
+function JobCard({ job, stage }: { job: WorkJob; stage: WorkStage }) {
+  const footer =
+    job.plannedDate && stage !== "invoiced" && stage !== "done"
+      ? C.pose(dfmt(job.plannedDate))
+      : job.fulfilment
+        ? `${C.fulfilled[job.fulfilment.kind]} ${dfmt(job.fulfilment.date)}`
+        : job.number;
+  return (
+    <Link
+      className="job"
+      to="/quotes/$id"
+      params={{ id: job.id }}
+      search={{ tab: workTab(stage) } as never}
+    >
+      <b>{job.customer}</b>
+      <span className="w">{job.project}</span>
+      <div className="moneybar" style={{ margin: "4px 0 0", height: 6 }} aria-hidden="true">
+        <i style={{ flex: flex(job.collected), background: "var(--in)" }} />
+        <i style={{ flex: flex(job.pending), background: "var(--pend-mark)" }} />
+        <i
+          style={{ flex: flex(job.contract - job.collected - job.pending), background: "#E5E5E5" }}
+        />
+      </div>
+      <span className="f">
+        <span className="muted">{footer}</span>
+        <b className="num">{tnd(job.contract)}</b>
+      </span>
+      {job.openAmendment ? (
+        <span className="st info" style={{ width: "fit-content" }}>
+          {C.amendmentPending}
+        </span>
+      ) : (
+        <span className="job-next">
+          <ArrowRight className="i" aria-hidden="true" />
+          {workNext({
+            stage,
+            invoice: job.invoice,
+            advanceRequested: job.advanceRequested,
+            advanceRecorded: job.advanceRecorded,
+          })}
+        </span>
+      )}
+    </Link>
+  );
 }
 
-function pct(part: number, total: number) {
-  return total > 0 ? Math.min(100, Math.max(0, (part / total) * 100)) : 0;
-}
-
+/** Travaux (prototype sales.js `#/travaux`): accepted jobs from production to collection. */
 export function WorkPage() {
-  const { profile } = useAuth();
+  const { profile, can } = useAuth();
   const cid = profile?.company_id;
-  const nav = useNavigate();
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<WorkFilter>("all");
-
-  const { data: cases = [], isLoading } = useQuery({
-    queryKey: ["quote-work-cases", cid],
-    enabled: !!cid,
-    queryFn: () => fetchAcceptedQuoteCases(cid!),
+  const { openPayAny } = useShellActions();
+  // Prototype `defaultActions` (Paiement / Client / Nouveau devis). The shell only falls back to
+  // them when no header is declared, so they are declared here with the shell's own wording.
+  usePageHeader({
+    title: C.title,
+    ownHead: true,
+    actions: [
+      ...(can("payment.record")
+        ? [{ label: SHELL_COPY.defaults.payment, icon: Banknote, onClick: () => openPayAny() }]
+        : []),
+      { label: SHELL_COPY.defaults.customer, icon: Users, to: "/customers", search: { new: 1 } },
+      { label: SHELL_COPY.defaults.newQuote, icon: Plus, to: "/quotes/new", primary: true },
+    ],
   });
 
-  const enriched = useMemo(
-    () =>
-      cases.map((item) => {
-        const workStatus = normalizeWorkStatus(item.quote.work_status);
-        const workflow = deriveQuoteWorkflow({
-          quoteStatus: item.quote.status,
-          workStatus,
-          plannedInstallationDate: item.quote.planned_installation_date,
-          quoteLines: item.lines,
-          deposits: item.deposits,
-          deliveryNotes: item.deliveryNotes,
-          invoice: item.invoice,
-        });
+  const {
+    data: jobs = [],
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ["work-jobs", cid],
+    enabled: !!cid,
+    queryFn: () => fetchWorkJobs(cid!),
+  });
 
-        return { ...item, workStatus, workflow };
+  const staged = jobs
+    .map((job) => ({
+      job,
+      stage: workStage({
+        workStatus: job.workStatus,
+        fulfilled: !!job.fulfilment,
+        invoiceIssued: !!job.invoice?.issued,
       }),
-    [cases],
-  );
-
-  const counts = useMemo(
-    () =>
-      FILTERS.reduce(
-        (acc, item) => ({
-          ...acc,
-          [item.value]: enriched.filter((row) => matchesWorkFilter(row.workStatus, item.value))
-            .length,
-        }),
-        {} as Record<WorkFilter, number>,
-      ),
-    [enriched],
-  );
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return enriched.filter((row) => {
-      const quote = row.quote;
-      const textMatches =
-        !q ||
-        quote.quote_number?.toLowerCase().includes(q) ||
-        quote.project_name?.toLowerCase().includes(q) ||
-        quote.customers?.name?.toLowerCase().includes(q);
-
-      return textMatches && matchesWorkFilter(row.workStatus, filter);
-    });
-  }, [enriched, filter, search]);
+    }))
+    .filter(({ job, stage }) => isOnBoard(stage, job.invoice)) as {
+    job: WorkJob;
+    stage: WorkStage;
+  }[];
 
   return (
-    <div className="mx-auto w-full max-w-[1540px] space-y-4 bg-muted/30 p-3 sm:p-6 lg:p-8">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+    <>
+      <div className="head">
         <div>
-          <h1 className="font-display text-2xl font-semibold">Travaux</h1>
-          <p className="text-sm text-muted-foreground">
-            Les devis acceptes a fabriquer, livrer ou poser.
-          </p>
-        </div>
-        <Link to="/quotes">
-          <Button variant="outline" className="w-full lg:w-auto">
-            <FileText className="me-2 size-4" />
-            Voir les devis
-          </Button>
-        </Link>
-      </div>
-
-      <div className="grid gap-2 lg:grid-cols-[minmax(280px,420px)_1fr]">
-        <div className="relative">
-          <Search className="absolute start-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Rechercher un client ou un travail..."
-            className="h-11 rounded-sm bg-card ps-11"
-          />
-        </div>
-        <div className="flex gap-1 overflow-x-auto rounded-sm bg-muted p-1">
-          {FILTERS.map((item) => (
-            <Button
-              key={item.value}
-              type="button"
-              variant={filter === item.value ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setFilter(item.value)}
-              className="h-9 shrink-0 rounded-sm px-3 text-xs font-semibold"
-            >
-              {item.label}
-              {counts[item.value] > 0 && (
-                <span className="ms-2 rounded-full bg-background px-1.5 py-0.5 text-[10px]">
-                  {counts[item.value]}
-                </span>
-              )}
-            </Button>
-          ))}
+          <h1>{C.title}</h1>
+          <p className="sub">{C.sub}</p>
         </div>
       </div>
-
-      {isLoading ? (
-        <div className="grid gap-3 lg:grid-cols-3">
-          {[0, 1, 2].map((item) => (
-            <Skeleton key={item} className="h-64 rounded-sm" />
-          ))}
-        </div>
-      ) : cases.length === 0 ? (
-        <EmptyState
-          className="rounded-sm border bg-card p-10 text-center text-sm text-muted-foreground"
-          title="Aucun travail en cours"
-          description="Les devis acceptés apparaîtront ici sans créer de dossier séparé."
-          action={
-            <Link to="/quotes">
-              <Button size="sm" variant="outline">
-                Voir les devis
-              </Button>
-            </Link>
-          }
-        />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          className="rounded-sm border bg-card p-10 text-center text-sm text-muted-foreground"
-          description={
-            filter === "completed"
-              ? "Aucun travail terminé ne correspond à ce filtre."
-              : "Aucun travail ne correspond a votre recherche."
-          }
-        />
+      {isLoading || error ? (
+        <p className="muted" style={error ? { color: "var(--late)" } : undefined}>
+          {error ? C.loadError : C.loading}
+        </p>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map(({ quote, invoice, workflow, workStatus }) => {
-            const deliveryPercent = pct(
-              workflow.confirmedDeliveredQuantity,
-              workflow.orderedQuantity,
-            );
-            const depositPercent = pct(workflow.depositTotal, Number(quote.total || 0));
-
+        <div className="board">
+          {WORK_COLUMNS.map((col) => {
+            const list = staged.filter(({ stage }) => col.stages.includes(stage));
             return (
-              <article
-                key={quote.id}
-                className="relative grid min-h-[270px] gap-4 rounded-sm border border-line bg-paper p-[18px] hover:bg-row-hover"
-              >
-                <div className="flex min-w-0 items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-lg font-semibold leading-tight">
-                      <Link
-                        to="/quotes/$id"
-                        params={{ id: quote.id }}
-                        search={{ from: "work", tab: "work" } as never}
-                        className="after:absolute after:inset-0 hover:underline"
-                      >
-                        {quote.customers?.name ?? "Client non renseigné"}
-                      </Link>
-                    </h2>
-                    <p className="truncate text-sm font-semibold text-muted-foreground">
-                      {quote.project_name || "Projet sans titre"}
-                    </p>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {quote.quote_number} · Accepté le {fmtDate(quote.updated_at)}
-                    </p>
-                  </div>
-                  <Badge className={cn("shrink-0 border text-[11px]", STATUS_CLASS[workStatus])}>
-                    {QUOTE_WORK_STATUS_LABELS[workStatus]}
-                  </Badge>
+              <section key={col.key} className="col" aria-label={col.label}>
+                <div className="col-h">
+                  {col.label}
+                  <span className="num">{list.length}</span>
                 </div>
-
-                <div className="rounded-sm bg-muted/50 p-3">
-                  <div className="flex items-center gap-3">
-                    <div className="grid size-10 place-items-center rounded-sm bg-accent/15 text-accent">
-                      <Hammer className="size-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold">{workflow.recommendedAction}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {quote.planned_installation_date
-                          ? `Pose prévue le ${fmtDate(quote.planned_installation_date)}`
-                          : "Aucune date de pose prévue"}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <Metric label="Acompte" value={`${formatTND(workflow.depositTotal)}`} />
-                  <Metric
-                    label="Livraison"
-                    value={`${workflow.confirmedDeliveredQuantity}/${workflow.orderedQuantity}`}
-                  />
-                  <Metric
-                    label="Facture"
-                    value={invoice ? (invoice.invoice_number ?? "Brouillon") : "Non créée"}
-                    tone={invoice ? "success" : "warning"}
-                  />
-                </div>
-
-                <div className="grid gap-2 text-xs">
-                  <Progress value={depositPercent} className="h-[7px]" />
-                  <div className="flex items-center justify-between gap-3 text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      <WalletCards className="size-3.5" />
-                      Total {formatTND(quote.total)}
-                    </span>
-                    <span>{Math.round(depositPercent)}% acompte</span>
-                  </div>
-                  <Progress value={deliveryPercent} className="h-[7px] [&>div]:bg-success" />
-                  <div className="flex items-center justify-between gap-3 text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      <CalendarDays className="size-3.5" />
-                      Livraison confirmée
-                    </span>
-                    <span>{Math.round(deliveryPercent)}%</span>
-                  </div>
-                </div>
-
-                <span aria-hidden="true" className="text-sm font-semibold text-teal">
-                  Ouvrir le suivi
-                </span>
-              </article>
+                {list.length ? (
+                  list.map(({ job, stage }) => <JobCard key={job.id} job={job} stage={stage} />)
+                ) : (
+                  <p className="muted" style={{ margin: "6px 4px", fontSize: 13 }}>
+                    {C.nothing}
+                  </p>
+                )}
+              </section>
             );
           })}
         </div>
       )}
-    </div>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone?: "success" | "warning";
-}) {
-  return (
-    <div className="min-w-0 rounded-sm border bg-background p-2">
-      <div className="text-[10px] font-semibold uppercase text-muted-foreground">{label}</div>
-      <div
-        className={cn(
-          "mt-1 truncate font-semibold",
-          tone === "success" && "text-success",
-          tone === "warning" && "text-warning",
-        )}
-      >
-        {value}
+      <div className="legend" style={{ marginTop: 14 }}>
+        <span>
+          <i style={{ background: "var(--in)" }} />
+          {C.legend.collected}
+        </span>
+        <span>
+          <i style={{ background: "var(--pend-mark)" }} />
+          {C.legend.pending}
+        </span>
+        <span>
+          <i style={{ background: "#E5E5E5" }} />
+          {C.legend.uncovered}
+        </span>
       </div>
-    </div>
+    </>
   );
 }

@@ -18,7 +18,7 @@ export function Amount({
   return (
     <span className={cn("money whitespace-nowrap", className)}>
       {TND.format(value)}
-      <span className="ms-[0.2em] font-sans text-[0.8em] font-medium text-muted-foreground">
+      <span className="ms-[0.25em] text-[0.85em] font-medium text-muted-foreground">
         {currency}
       </span>
     </span>
@@ -33,25 +33,20 @@ export type SettlementLineProps = {
 };
 
 /**
- * The settlement line: collected (teal solid), pending (amber hatch) and uncovered (outline)
- * against the contract total. A rejected instrument has no segment: its amount is uncovered.
+ * The settlement bar (prototype `.moneybar`): collected (green), pending (amber) and uncovered
+ * (grey) as proportional segments of the contract. A rejected instrument has no segment: its
+ * amount is uncovered.
  */
 export function SettlementLine({ contract, collected, pending, className }: SettlementLineProps) {
   const total = Math.max(contract, 0);
-  const pct = (value: number) =>
-    total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0;
-  const c = pct(collected);
-  const p = Math.min(pct(pending), 100 - c);
+  const c = Math.max(0, Math.min(collected, total));
+  const p = Math.max(0, Math.min(pending, total - c));
+  const u = Math.max(0, total - c - p);
   return (
-    <div
-      aria-hidden="true"
-      className={cn(
-        "relative flex h-2.5 rounded-[1px] border border-line-strong bg-paper before:absolute before:-inset-y-[5px] before:-start-px before:border-s-[1.5px] before:border-ink after:absolute after:-inset-y-[5px] after:-end-px after:border-e-[1.5px] after:border-ink",
-        className,
-      )}
-    >
-      {c > 0 && <span className="bg-teal" style={{ width: `${c}%` }} />}
-      {p > 0 && <span className="hatch-pending" style={{ width: `${p}%` }} />}
+    <div aria-hidden="true" className={cn("flex h-2 gap-[3px]", className)}>
+      <i className="block min-w-[3px] rounded-[3px] bg-teal" style={{ flex: c || 0.0001 }} />
+      <i className="hatch-pending block min-w-[3px] rounded-[3px]" style={{ flex: p || 0.0001 }} />
+      <i className="block min-w-[3px] rounded-[3px] bg-[#E5E5E5]" style={{ flex: u || 0.0001 }} />
     </div>
   );
 }
@@ -88,46 +83,48 @@ export function MoneyCard({
   return (
     <section
       aria-labelledby={headingId}
-      className={cn("grid gap-3.5 rounded-sm border-[1.5px] border-ink bg-paper p-4", className)}
+      className={cn(
+        "grid gap-3.5 rounded-xl border border-line bg-paper p-5 shadow-card",
+        className,
+      )}
     >
       <div className="grid gap-1">
-        <h2 id={headingId} className="section-title">
-          {title}
-        </h2>
-        <Amount value={contract} className="text-[clamp(24px,7.5vw,30px)] leading-[34px]" />
-        {scope && <Cote>{scope}</Cote>}
+        <div className="flex items-center justify-between gap-3">
+          <h2 id={headingId} className="section-title">
+            {title}
+          </h2>
+          {scope && <Cote>{scope}</Cote>}
+        </div>
+        <Amount value={contract} className="text-2xl font-bold tracking-[-0.02em]" />
       </div>
       <SettlementLine contract={contract} collected={collected} pending={pending} />
-      <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm">
-        <dt className="flex items-center gap-2">
-          <span aria-hidden="true" className="size-2.5 rounded-[1px] bg-teal" />
+      <dl className="grid grid-cols-[1fr_auto] gap-y-3 text-[13.5px]">
+        <dt className="flex items-center gap-2 text-ink-2">
+          <span aria-hidden="true" className="size-[7px] rounded-full bg-teal" />
           Encaissé
         </dt>
-        <dd className="text-end">
-          <Amount value={collected} className="text-base" />
+        <dd className="text-end font-semibold">
+          <Amount value={collected} />
         </dd>
-        <dt className="flex items-center gap-2">
-          <span aria-hidden="true" className="hatch-pending size-2.5 rounded-[1px]" />
+        <dt className="flex items-center gap-2 text-ink-2">
+          <span aria-hidden="true" className="hatch-pending size-[7px] rounded-full" />
           En attente
         </dt>
-        <dd className="text-end">
-          <Amount value={pending} className="text-base" />
+        <dd className="text-end font-semibold">
+          <Amount value={pending} />
         </dd>
-        <dt className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-2.5 rounded-[1px] border border-line-strong bg-paper"
-          />
+        <dt className="flex items-center gap-2 text-ink-2">
+          <span aria-hidden="true" className="size-[7px] rounded-full bg-[#D4D4D4]" />
           Non couvert
         </dt>
-        <dd className="text-end">
-          <Amount value={uncovered} className="text-base" />
+        <dd className="text-end font-semibold">
+          <Amount value={uncovered} />
         </dd>
         {requested != null && (
           <>
-            <dt className="border-t border-line pt-2">Demandé</dt>
-            <dd className="border-t border-line pt-2 text-end">
-              <Amount value={requested} className="text-base" />
+            <dt className="border-t border-line-2 pt-2 text-ink-2">Demandé</dt>
+            <dd className="border-t border-line-2 pt-2 text-end font-semibold">
+              <Amount value={requested} />
             </dd>
           </>
         )}

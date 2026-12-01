@@ -5,6 +5,9 @@ import type {
   Customer,
   CustomerDuplicate,
   CustomerFormValues,
+  CustomerInvoiceFigures,
+  CustomerPayment,
+  CustomerQuoteFigures,
   CustomerWorkspace,
   SaveCustomerResult,
 } from "./customers.types";
@@ -126,10 +129,34 @@ export async function deleteCustomer(customerId: string) {
   throw new Error("Use archiveCustomer() or deleteUnusedCustomer() instead of deleteCustomer()");
 }
 
+/** Quote and invoice fields behind the Clients list columns (Devis, Reste à payer). */
+export async function fetchCustomerListFigures(companyId: string): Promise<{
+  quotes: CustomerQuoteFigures[];
+  invoices: CustomerInvoiceFigures[];
+}> {
+  const [quotesRes, invoicesRes] = await Promise.all([
+    supabase
+      .from("quotes")
+      .select("customer_id, status, total, current_contract_amount, parent_quote_id")
+      .eq("company_id", companyId)
+      .is("archived_at", null),
+    supabase
+      .from("invoices")
+      .select(
+        "customer_id, status, total, paid, balance, due_date, cancelled_at, created_at, issue_state",
+      )
+      .eq("company_id", companyId)
+      .is("cancelled_at", null),
+  ]);
+  if (quotesRes.error) throw quotesRes.error;
+  if (invoicesRes.error) throw invoicesRes.error;
+  return { quotes: quotesRes.data ?? [], invoices: invoicesRes.data ?? [] };
+}
+
 /** Aggregate workspace (customer + related quotes, invoices, payments) for the detail page. */
 export async function fetchCustomerWorkspace(customerId: string): Promise<CustomerWorkspace> {
-  const [customerRes, quotesRes, invoicesRes, paymentsRes, deliveryNotesRes] = await Promise.all([
-    supabase.from("customers").select("*").eq("id", customerId).single(),
+  const [customerRes, quotesRes, invoicesRes, paymentsRes] = await Promise.all([
+    supabase.from("customers").select("*").eq("id", customerId).maybeSingle(),
     supabase
       .from("quotes")
       .select("*")
@@ -142,31 +169,22 @@ export async function fetchCustomerWorkspace(customerId: string): Promise<Custom
       .eq("customer_id", customerId)
       .is("cancelled_at", null)
       .order("created_at", { ascending: false }),
-    (supabase as any)
+    supabase
       .from("payments")
-      .select("*, invoices(invoice_number)")
+      .select("*, invoices(invoice_number), quotes(quote_number)")
       .eq("customer_id", customerId)
-      .is("voided_at", null)
-      .order("paid_at", { ascending: false })
-      .limit(20),
-    (supabase as any)
-      .from("delivery_notes")
-      .select("*, invoices(invoice_number)")
-      .eq("customer_id", customerId)
-      .order("created_at", { ascending: false }),
+      .order("paid_at", { ascending: false }),
   ]);
 
   if (customerRes.error) throw customerRes.error;
   if (quotesRes.error) throw quotesRes.error;
   if (invoicesRes.error) throw invoicesRes.error;
   if (paymentsRes.error) throw paymentsRes.error;
-  if (deliveryNotesRes.error) throw deliveryNotesRes.error;
 
   return {
-    customer: (customerRes.data as Customer) ?? null,
+    customer: (customerRes.data as Customer | null) ?? null,
     quotes: quotesRes.data ?? [],
     invoices: invoicesRes.data ?? [],
-    payments: (paymentsRes.data ?? []) as CustomerWorkspace["payments"],
-    deliveryNotes: deliveryNotesRes.data ?? [],
+    payments: (paymentsRes.data ?? []) as unknown as CustomerPayment[],
   };
 }

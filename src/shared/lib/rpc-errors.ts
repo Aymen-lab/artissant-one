@@ -11,6 +11,13 @@ const MESSAGES: Record<string, string> = {
   amount_exceeds_remaining: "Le montant dépasse le reste à couvrir.",
   payment_not_pending: "Ce paiement n'est plus en attente.",
   payment_not_collected: "Ce paiement n'est pas encaissé.",
+  payment_not_rejected: "Ce paiement n'est pas rejeté.",
+  already_handled: "Cette action a déjà été traitée.",
+  collection_not_revertible:
+    "Seul l'encaissement d'un chèque ou d'une traite confirmé par erreur peut être annulé.",
+  allocated_to_issued_invoice:
+    "Cet acompte est déjà déduit d'une facture émise : utilisez « Corriger ».",
+  payment_corrected: "Ce paiement a déjà été corrigé : son encaissement ne peut plus être annulé.",
   invoice_exists: "Une facture existe déjà pour ce devis.",
   amendment_unresolved: "Un avenant attend encore la réponse du client.",
   fiscal_not_ready: "Les informations fiscales de l'atelier sont incomplètes.",

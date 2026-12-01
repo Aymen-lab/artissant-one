@@ -5,13 +5,7 @@ import { fieldClasses } from "./input";
 
 const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<"textarea">>(
   ({ className, ...props }, ref) => {
-    return (
-      <textarea
-        className={cn("flex min-h-[88px] py-2.5", fieldClasses, className)}
-        ref={ref}
-        {...props}
-      />
-    );
+    return <textarea className={cn(fieldClasses, className)} ref={ref} {...props} />;
   },
 );
 Textarea.displayName = "Textarea";

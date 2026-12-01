@@ -263,3 +263,12 @@ Discovery baseline 5a4b83d. D01 is approved in principle. Its detailed business 
 - Production (`srvsmcmgcbbigvfnsdjd`) stays read-only for all tooling: the MCP server `supabase` is `read_only=true`. Production data is never modified and no production migration is applied without explicit owner authorization.
 - A second MCP server, `supabase-test`, is scoped to the test project. Before any write operation, the frontend environment and the CLI link must be verified to point at the test project.
 - Credentials: the test database password is kept in the local secret store, never in the repository.
+
+## D13 — Approved UI prototype "B+" replaces D09 and parts of D11
+
+- Status: Approved by the owner on 2026-12-01 after reviewing the clickable prototype `design/full-ui/` (all screens) and a UX review against UXR-001–017. The owner chose to keep the prototype where it contradicts D11.
+- D13.1 Visual direction: "B+" replaces D09 (Workshop Shop Drawing). Workspace style (Inter, black primary buttons, dense tables, tabs with counts, side drawers on desktop and bottom sheets on mobile), the Home money block (collected this month, receivables bar, six-month chart, three stat cards) and a navy sidebar (`#0F1F3D`). The prototype is the reference for the React port; DESIGN.md is rewritten from it.
+- D13.2 Navigation (replaces D11.8 and the rail part of UXR-001): the desktop sidebar keeps Accueil, Actions, Clients, Devis, Travaux, Factures, Paiements, Bons de livraison, Catalogue and Paramètres. The mobile bottom bar stays Accueil, Clients, Devis, Factures, Plus; the Plus sheet holds the other modules.
+- D13.3 Job progress (replaces D11.2 for the UI): the Travaux board and the stages À démarrer, En production, Prêt / Pose prévue, Réalisé and Facturé stay. The fulfilment event (Retiré / Livré / Posé) remains the only trigger for the final invoice.
+- D13.4 Unchanged: D11.3 (full-scope delivery notes only) and D11.4 (`forfait` hidden for new lines) stay in force; the prototype is aligned to them.
+- Consequence: spec.md, plan.md, design-system.md and tasks.md must be updated where they assume D09, D11.2 or D11.8 before the React port of the affected screens.

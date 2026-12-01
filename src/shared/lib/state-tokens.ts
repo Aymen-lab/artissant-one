@@ -20,12 +20,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-// T131: one state map (design-system §3, §9) for every commercial, payment, fulfilment,
-// invoice and follow-up state. Every state carries a text label and an icon; colour is never the
-// only carrier. Commercial and fulfilment states are neutral (FR-048). Money tones: collected =
-// teal, pending = amber, fault = red (rejected / overdue only), blocked = dashed.
+// T131: one state map for every commercial, payment, fulfilment, invoice and follow-up state.
+// Every state carries a text label; colour is never the only carrier. Tones follow the B+
+// prototype (design/full-ui/data.js): collected = green, pending = amber, fault = red,
+// info = blue (sent), blocked = dashed ghost (drafts), neutral = grey.
 
-export type StateTone = "neutral" | "collected" | "pending" | "fault" | "blocked" | "void";
+export type StateTone = "neutral" | "info" | "collected" | "pending" | "fault" | "blocked" | "void";
 
 export type StateToken = {
   label: string;
@@ -33,36 +33,38 @@ export type StateToken = {
   icon: LucideIcon;
 };
 
-/** Chip/badge classes per tone: full border plus tint, no side bars (§6). */
+/** Status classes per tone (prototype `.st`): borderless tint, 6 px radius. */
 export const TONE_CLASSES: Record<StateTone, string> = {
-  neutral: "border-line-strong bg-paper text-ink",
-  collected: "border-teal bg-teal-soft text-teal-ink",
-  pending: "border-amber bg-amber-soft text-amber-ink",
-  fault: "border-red bg-red-soft text-red",
-  blocked: "border-dashed border-line-strong bg-ground text-muted-foreground",
-  void: "border-line bg-ground text-muted-foreground line-through",
+  neutral: "border-transparent bg-neutral-soft text-ink-2",
+  info: "border-transparent bg-info-soft text-info",
+  collected: "border-transparent bg-teal-soft text-teal",
+  pending: "border-transparent bg-amber-soft text-amber-ink",
+  fault: "border-transparent bg-red-soft text-red",
+  blocked: "border-dashed border-[#D4D4D4] bg-transparent text-muted-foreground",
+  void: "border-transparent bg-neutral-soft text-muted-foreground",
 };
 
-/** Icon tile classes per tone (the 28 px leading state tile on rows). */
+/** Icon tile classes per tone (the leading state tile on rows and timelines). */
 export const TONE_TILE_CLASSES: Record<StateTone, string> = {
-  neutral: "bg-ground text-ink",
-  collected: "bg-teal-soft text-teal-ink",
+  neutral: "bg-neutral-soft text-ink-2",
+  info: "bg-info-soft text-info",
+  collected: "bg-teal-soft text-teal",
   pending: "bg-amber-soft text-amber-ink",
   fault: "bg-red-soft text-red",
-  blocked: "border border-dashed border-line-strong bg-ground text-muted-foreground",
-  void: "bg-ground text-muted-foreground",
+  blocked: "border border-dashed border-[#D4D4D4] bg-paper text-muted-foreground",
+  void: "bg-neutral-soft text-muted-foreground",
 };
 
 const t = (label: string, tone: StateTone, icon: LucideIcon): StateToken => ({ label, tone, icon });
 
 export const QUOTE_STATE = {
-  draft: t("Brouillon", "neutral", PencilLine),
-  sent: t("Envoyé", "neutral", Send),
-  follow_up: t("Relancé", "neutral", MessageCircle),
-  accepted: t("Accepté", "neutral", CheckCircle2),
+  draft: t("Brouillon", "blocked", PencilLine),
+  sent: t("Envoyé", "info", Send),
+  follow_up: t("Relancé", "info", MessageCircle),
+  accepted: t("Accepté", "collected", CheckCircle2),
   rejected: t("Refusé", "neutral", XCircle),
   superseded: t("Remplacé", "neutral", RotateCcw),
-  archived: t("Archivé", "void", Package),
+  archived: t("Archivé", "neutral", Package),
 } as const satisfies Record<string, StateToken>;
 
 export const QUOTE_TYPE_STATE = {
@@ -72,16 +74,16 @@ export const QUOTE_TYPE_STATE = {
 
 /** Display states of `getInvoiceDisplayStatus` (invoice-domain.ts). */
 export const INVOICE_STATE = {
-  draft: t("Brouillon", "neutral", PencilLine),
-  issued: t("Émise", "neutral", FileText),
-  sent: t("Envoyée", "neutral", Send),
-  partially_paid: t("Paiement partiel", "neutral", Clock),
+  draft: t("Brouillon", "blocked", PencilLine),
+  issued: t("Émise", "info", FileText),
+  sent: t("Envoyée", "info", Send),
+  partially_paid: t("Paiement partiel", "pending", Clock),
   paid: t("Payée", "collected", Check),
   overdue: t("En retard", "fault", AlertTriangle),
-  cancelled: t("Annulée", "void", Ban),
+  cancelled: t("Annulée", "neutral", Ban),
   // Raw `invoices.status` values used by lists and the customer workspace
-  unpaid: t("Non payée", "neutral", Circle),
-  partial: t("Paiement partiel", "neutral", Clock),
+  unpaid: t("Non payée", "info", Circle),
+  partial: t("Paiement partiel", "pending", Clock),
   blocked: t("Facture bloquée", "blocked", Lock),
 } as const satisfies Record<string, StateToken>;
 
@@ -92,7 +94,8 @@ export const PAYMENT_STATE = {
   rejected: t("Rejeté", "fault", XOctagon),
   overdue: t("En retard", "fault", AlertTriangle),
   uncovered: t("Non couvert", "neutral", Circle),
-  reversed: t("Annulé (correction)", "void", RotateCcw),
+  voided: t("Corrigé", "neutral", RotateCcw),
+  reversed: t("Corrigé", "neutral", RotateCcw),
 } as const satisfies Record<string, StateToken>;
 
 /** Legacy production statuses (read-only after D11.2) and the launch fulfilment events. */
@@ -100,9 +103,9 @@ export const FULFILMENT_STATE = {
   not_started: t("À démarrer", "neutral", Circle),
   materials_purchase: t("Achat des matériaux", "neutral", Package),
   in_production: t("En production", "neutral", Hammer),
-  ready: t("Prêt pour pose", "neutral", CheckCircle2),
-  installation_scheduled: t("Pose planifiée", "neutral", Clock),
-  completed: t("Terminé", "neutral", Check),
+  ready: t("Prêt", "neutral", CheckCircle2),
+  installation_scheduled: t("Pose prévue", "info", Clock),
+  completed: t("Réalisé", "collected", Check),
   cancelled: t("Annulé", "void", Ban),
   retired: t("Retiré", "neutral", Package),
   delivered: t("Livré", "neutral", Truck),
@@ -110,9 +113,9 @@ export const FULFILMENT_STATE = {
 } as const satisfies Record<string, StateToken>;
 
 export const DELIVERY_NOTE_STATE = {
-  draft: t("Brouillon", "neutral", PencilLine),
-  delivered: t("Livré", "neutral", Truck),
-  cancelled: t("Annulé", "void", Ban),
+  draft: t("Brouillon", "blocked", PencilLine),
+  delivered: t("Livré", "collected", Truck),
+  cancelled: t("Annulé", "neutral", Ban),
 } as const satisfies Record<string, StateToken>;
 
 export const FOLLOW_UP_STATE = {

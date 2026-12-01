@@ -19,7 +19,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-11 w-full items-center justify-between gap-2 whitespace-nowrap rounded-sm border border-input bg-paper px-3 text-base text-ink cursor-pointer data-[placeholder]:text-muted-foreground focus-visible:border-[1.5px] focus-visible:border-ink focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--paper),0_0_0_4px_var(--teal)] disabled:cursor-not-allowed disabled:bg-ground disabled:opacity-60 [&>span]:line-clamp-1",
+      "flex h-11 w-full items-center justify-between gap-2 whitespace-nowrap rounded-sm border border-input bg-paper px-[11px] text-base text-ink min-[861px]:h-[38px] min-[861px]:text-sm cursor-pointer data-[placeholder]:text-muted-foreground focus-visible:border-transparent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-black disabled:cursor-not-allowed disabled:bg-panel disabled:text-faint [&>span]:line-clamp-1",
       className,
     )}
     {...props}
@@ -111,7 +111,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex min-h-11 w-full cursor-default select-none items-center rounded-sm py-2 ps-2.5 pe-8 text-base outline-none focus:bg-teal-soft focus:text-teal-ink data-[state=checked]:font-semibold md:min-h-9 md:text-sm data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex min-h-11 w-full cursor-default select-none items-center rounded-sm py-2 ps-2.5 pe-8 text-base outline-none focus:bg-hover focus:text-ink data-[state=checked]:font-semibold md:min-h-9 md:text-sm data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className,
     )}
     {...props}

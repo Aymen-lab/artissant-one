@@ -3,17 +3,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
-// Notices: full border plus tint (design-system §6), never a one-sided bar.
+// Prototype `.banner`: tinted notice with a matching 1 px border, 10 px radius.
 const alertVariants = cva(
-  "relative flex w-full gap-3 rounded-sm px-3.5 py-3 text-sm leading-5 [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
+  "relative flex w-full gap-3 rounded-lg border px-3.5 py-3 text-sm leading-5 [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "border border-line-strong bg-paper text-ink",
-        destructive: "border-[1.5px] border-red bg-red-soft text-ink [&>svg]:text-red",
-        pending: "border-[1.5px] border-amber bg-amber-soft text-amber-ink",
-        success: "border-[1.5px] border-teal bg-teal-soft text-teal-ink",
-        blocked: "border-[1.5px] border-dashed border-line-strong bg-ground text-ink",
+        default: "border-line bg-paper text-ink",
+        info: "border-[#D3DEF7] bg-info-soft text-ink [&>svg]:text-info",
+        destructive: "border-[#F5C9C9] bg-red-soft text-ink [&>svg]:text-red",
+        pending: "border-[#F6DDAE] bg-amber-soft text-ink [&>svg]:text-amber-ink",
+        success: "border-[#C6E8D5] bg-teal-soft text-ink [&>svg]:text-teal",
+        blocked: "border-dashed border-[#D4D4D4] bg-paper text-ink",
       },
     },
     defaultVariants: {

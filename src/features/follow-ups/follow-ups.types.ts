@@ -20,6 +20,17 @@ export type FollowUpRow = {
   [key: string]: unknown;
 };
 
+/** Customer shown in the relance and "Contact effectué ?" drawers. */
+export type ContactCustomer = {
+  id: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+};
+
+export type FollowUpStatus = "new" | "waiting" | "promise" | "partial" | "escalated" | "closed";
+
 export type FollowUpCustomer = {
   id: string;
   name: string;

@@ -49,7 +49,7 @@ function MmField({
       <Label htmlFor={id}>{label}</Label>
       <div
         className={cn(
-          "flex h-11 min-w-0 items-center gap-2 pe-3 focus-within:border-[1.5px] focus-within:border-ink focus-within:shadow-[0_0_0_2px_var(--paper),0_0_0_4px_var(--teal)]",
+          "flex h-11 min-w-0 items-center gap-2 pe-3 focus-within:border-transparent focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-black",
           fieldClasses,
           "px-0",
         )}
@@ -112,7 +112,7 @@ export function DimensionInput({
         <output
           htmlFor={`${id}-width ${id}-height`}
           aria-live="polite"
-          className="col-span-full whitespace-nowrap font-display text-[15px] font-semibold leading-5 tabular-nums md:col-span-1 md:pb-3"
+          className="col-span-full whitespace-nowrap text-[15px] font-semibold leading-5 tabular-nums md:col-span-1 md:pb-3"
         >
           {readout ? `= ${readout}` : null}
           {pieceMode && (

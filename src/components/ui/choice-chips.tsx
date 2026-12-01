@@ -29,12 +29,7 @@ export function ChoiceChips<T extends string>({
             type="button"
             aria-pressed={pressed}
             onClick={() => onChange(option.value)}
-            className={cn(
-              "h-11 rounded-sm border px-3.5 text-[15px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9 md:text-sm",
-              pressed
-                ? "border-ink bg-ink text-paper"
-                : "border-line-strong bg-paper text-ink hover:bg-hover",
-            )}
+            className="chip"
           >
             {option.label}
           </button>

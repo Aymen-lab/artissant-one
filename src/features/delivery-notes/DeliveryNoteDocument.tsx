@@ -1,88 +1,127 @@
-import { formatDate, PRODUCT_TYPES, UNITS } from "@/shared/lib/format";
+import type { Company } from "@/features/settings/settings.api";
+import {
+  a4Props,
+  fromCompany,
+  fromSnapshot,
+  partyFromCompany,
+  partyFromSnapshot,
+} from "@/shared/documents/doc-settings";
+import { DocBrand, DocFooter, DocStamp } from "@/shared/documents/DocParts";
+import { DELIVERY_NOTES_COPY as C } from "./delivery-notes.copy";
+import { ddate, noteDims, qty, unitLabel } from "./delivery-notes.format";
 import type { DeliveryNote } from "./delivery-notes.types";
 
-export function DeliveryNoteDocument({ note }: { note: DeliveryNote }) {
+/**
+ * Printable A4 delivery note, on the prototype document template (docs.js `docHTML`, `.a4`
+ * classes) without prices: the note only proves what was delivered or installed. A delivered note
+ * prints the letterhead frozen at delivery (layout_snapshot; the defaults for older notes), a draft
+ * the current company settings.
+ */
+export function DeliveryNoteDocument({
+  note,
+  company,
+}: {
+  note: DeliveryNote & { layout_snapshot?: unknown };
+  company?: Company | null;
+}) {
+  const frozen = note.status === "delivered" ? (note.layout_snapshot ?? null) : null;
+  const s = note.status === "delivered" ? fromSnapshot(frozen) : fromCompany(company);
+  const party = (frozen && partyFromSnapshot(frozen)) || partyFromCompany(company);
   const lines = [...(note.delivery_note_lines ?? [])].sort((a, b) => a.sort_order - b.sort_order);
+  const customer = note.customers;
 
   return (
-    <div className="bg-white text-black p-8 print:p-0 rounded-md">
-      <div className="flex justify-between gap-6 border-b pb-6">
+    <article {...a4Props(s)}>
+      <header className="d-hd">
+        <DocBrand settings={s} party={party} />
+        <div className="d-title">
+          <h1>{C.doc.title}</h1>
+          <dl className="d-meta">
+            <dt>{C.doc.no}</dt>
+            <dd>
+              <b>{note.delivery_number}</b>
+            </dd>
+            <dt>{C.doc.date}</dt>
+            <dd>{ddate(note.delivery_date)}</dd>
+            {note.quotes?.quote_number && (
+              <>
+                <dt>{C.doc.quote}</dt>
+                <dd>{note.quotes.quote_number}</dd>
+              </>
+            )}
+            {note.invoices?.invoice_number && (
+              <>
+                <dt>{C.doc.invoice}</dt>
+                <dd>{note.invoices.invoice_number}</dd>
+              </>
+            )}
+          </dl>
+        </div>
+      </header>
+      <section className="d-parties">
         <div>
-          <div className="text-2xl font-semibold">Bon de livraison / pose</div>
-          <div className="text-sm text-gray-500 mt-1">{note.delivery_number}</div>
-        </div>
-        <div className="text-end text-sm">
-          <div>Date: {formatDate(note.delivery_date)}</div>
-          {note.invoices?.invoice_number && <div>Facture: {note.invoices.invoice_number}</div>}
-          {note.quotes?.quote_number && <div>Devis: {note.quotes.quote_number}</div>}
-        </div>
-      </div>
-
-      <div className="grid sm:grid-cols-2 gap-6 py-6 text-sm">
-        <div>
-          <div className="font-semibold mb-1">Client</div>
-          <div>{note.customers?.name}</div>
-          {note.customers?.phone && <div>{note.customers.phone}</div>}
-          {note.customers?.address && <div>{note.customers.address}</div>}
+          <span className="d-lab">{C.doc.client}</span>
+          <b>{customer?.name}</b>
+          {customer?.address && (
+            <>
+              <br />
+              {customer.address}
+            </>
+          )}
+          {customer?.phone && (
+            <>
+              <br />
+              {C.doc.phone} {customer.phone}
+            </>
+          )}
         </div>
         <div>
-          <div className="font-semibold mb-1">Adresse de livraison</div>
-          <div>{note.delivery_address || note.customers?.address || "-"}</div>
+          <span className="d-lab">{C.doc.address}</span>
+          {note.delivery_address || customer?.address || "—"}
         </div>
-      </div>
-
-      <table className="w-full text-sm border-collapse">
+      </section>
+      <table className="d-tbl">
         <thead>
-          <tr className="border-y bg-gray-50">
-            <th className="text-start p-2">Description</th>
-            <th className="text-start p-2">Dimensions</th>
-            <th className="text-end p-2">Quantité livrée</th>
-            <th className="text-start p-2">Unité</th>
+          <tr>
+            <th className="d-n">{C.doc.cols.n}</th>
+            <th>{C.doc.cols.desc}</th>
+            <th>{C.doc.cols.dims}</th>
+            <th className="r">{C.doc.cols.qty}</th>
           </tr>
         </thead>
         <tbody>
-          {lines.map((line) => (
-            <tr key={line.id} className="border-b">
-              <td className="p-2">
-                <div>{line.description}</div>
-                {line.product_type && (
-                  <div className="text-xs text-gray-500">
-                    {PRODUCT_TYPES[line.product_type] ?? line.product_type}
-                  </div>
-                )}
+          {lines.map((l, i) => (
+            <tr key={l.id}>
+              <td className="d-n">{i + 1}</td>
+              <td>
+                <b>{l.description}</b>
               </td>
-              <td className="p-2">
-                {line.width || line.height ? `${line.width ?? "-"} x ${line.height ?? "-"}` : "-"}
+              <td>{noteDims(l)}</td>
+              <td className="r">
+                {qty(l.quantity)} {unitLabel(l.unit)}
               </td>
-              <td className="p-2 text-end">{Number(line.quantity).toLocaleString("fr-FR")}</td>
-              <td className="p-2">{line.unit ? (UNITS[line.unit] ?? line.unit) : "-"}</td>
             </tr>
           ))}
         </tbody>
       </table>
-
-      {note.notes && (
-        <div className="mt-6 text-sm">
-          <div className="font-semibold">Notes</div>
-          <div className="whitespace-pre-wrap">{note.notes}</div>
-        </div>
-      )}
-
-      <div className="grid sm:grid-cols-2 gap-12 mt-12 text-sm">
-        <div>
-          <div>Recu par: {note.received_by || ""}</div>
-          <div className="border-b border-black h-16 mt-2" />
-        </div>
-        <div>
-          <div>Signature et cachet</div>
-          <div className="border-b border-black h-16 mt-2" />
-        </div>
+      <div className="d-terms">
+        {note.notes && (
+          <>
+            <span className="d-lab">{C.doc.notes}</span>
+            <span style={{ whiteSpace: "pre-wrap" }}>{note.notes}</span>
+            <br />
+          </>
+        )}
+        {C.doc.mention}
       </div>
-
-      <div className="mt-8 pt-4 border-t text-xs text-gray-500">
-        Ce bon confirme les quantites livrees ou posees. Les prix figurent uniquement sur les devis
-        et factures.
+      <div className="d-sign">
+        <div>
+          <span className="d-lab">{C.doc.receiver}</span>
+          {note.received_by}
+        </div>
+        <DocStamp settings={s} />
       </div>
-    </div>
+      <DocFooter settings={s} party={party} />
+    </article>
   );
 }

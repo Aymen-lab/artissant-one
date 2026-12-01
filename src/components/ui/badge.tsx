@@ -10,12 +10,12 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-ink bg-ink text-paper",
+        default: "border-black bg-black text-paper",
         secondary: "border-line-strong bg-paper text-ink",
         destructive: "border-red bg-red-soft text-red",
         outline: "border-line-strong bg-paper text-ink",
         count:
-          "h-5 rounded-full border-transparent bg-ink px-2 font-display text-xs font-semibold tabular-nums text-paper",
+          "h-5 rounded-full border-transparent bg-black px-2 text-xs font-semibold tabular-nums text-paper",
       },
     },
     defaultVariants: {

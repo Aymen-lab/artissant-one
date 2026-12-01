@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artissant-One · prototype complet</title>
+<meta name="description" content="Prototype cliquable de toute l'interface Artissant-One dans la direction B+.">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<div class="app">
+  <aside class="side" aria-label="Navigation principale">
+    <a class="ws" href="#/"><span class="ws-mark">MA</span>Menuiserie Atlas<svg class="i c"><use href="#i-chevron-down"/></svg></a>
+    <button class="s-search" data-do="search"><svg class="i"><use href="#i-search"/></svg>Rechercher<kbd>Ctrl K</kbd></button>
+    <nav class="nav">
+      <a href="#/" data-nav="home"><svg class="i"><use href="#i-house"/></svg>Accueil</a>
+      <a href="#/actions" data-nav="actions"><svg class="i"><use href="#i-inbox"/></svg>Actions<span class="n num"></span></a>
+    </nav>
+    <div class="grp">Dossiers</div>
+    <nav class="nav">
+      <a href="#/clients" data-nav="clients"><span class="obj" style="background:var(--o-blue)"><svg class="i"><use href="#i-users"/></svg></span>Clients<span class="n num"></span></a>
+      <a href="#/devis" data-nav="devis"><span class="obj" style="background:var(--o-orange)"><svg class="i"><use href="#i-file-text"/></svg></span>Devis<span class="n num"></span></a>
+      <a href="#/travaux" data-nav="travaux"><span class="obj" style="background:var(--o-teal)"><svg class="i"><use href="#i-hammer"/></svg></span>Travaux<span class="n num"></span></a>
+      <a href="#/factures" data-nav="factures"><span class="obj" style="background:var(--o-green)"><svg class="i"><use href="#i-receipt"/></svg></span>Factures<span class="n num"></span></a>
+      <a href="#/paiements" data-nav="paiements"><span class="obj" style="background:var(--o-red)"><svg class="i"><use href="#i-wallet"/></svg></span>Paiements<span class="n num"></span></a>
+      <a href="#/livraisons" data-nav="livraisons"><span class="obj" style="background:var(--o-slate)"><svg class="i"><use href="#i-truck"/></svg></span>Bons de livraison<span class="n num"></span></a>
+    </nav>
+    <div class="grp">Atelier</div>
+    <nav class="nav">
+      <a href="#/catalogue" data-nav="catalogue"><svg class="i"><use href="#i-layout-grid"/></svg>Catalogue</a>
+      <a href="#/parametres" data-nav="parametres"><svg class="i"><use href="#i-settings"/></svg>Paramètres</a>
+    </nav>
+    <div class="side-foot"><span class="av">K</span><div style="font-weight:550;font-size:13px">Karim<small>Propriétaire</small></div></div>
+  </aside>
+  <div class="main">
+    <header class="bar" id="bar"></header>
+    <main class="content" id="main" tabindex="-1"></main>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dT">
+  <div class="d-head"><h2 id="dT"></h2><button class="btn btn-icon" id="dClose" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="d-body" id="dBody"></div>
+  <div class="d-foot" id="dFoot"></div>
+</aside>
+
+<nav class="mbar" aria-label="Navigation">
+  <a href="#/" data-m="home"><svg class="i"><use href="#i-house"/></svg>Accueil</a>
+  <a href="#/clients" data-m="clients"><svg class="i"><use href="#i-users"/></svg>Clients</a>
+  <a href="#/devis" data-m="devis"><svg class="i"><use href="#i-file-text"/></svg>Devis</a>
+  <a href="#/factures" data-m="factures"><svg class="i"><use href="#i-receipt"/></svg>Factures</a>
+  <a href="#" data-m="plus" data-do="more"><svg class="i"><use href="#i-ellipsis"/></svg>Plus</a>
+</nav>
+<div class="toast" id="toast" role="status"><svg class="i"><use href="#i-circle-check"/></svg><span></span></div>
+<div id="printArea"></div>
+
+<script src="icons.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="sales.js"></script>
+<script src="finance.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>

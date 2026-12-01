@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-// T110: "Actions" is served by /follow-ups until Phase 6 replaces the page.
+// "Actions" is served by /follow-ups; the prototype tab (?k=) and when-filter (?w=) carry over.
 export const Route = createFileRoute("/_app/actions")({
-  beforeLoad: () => {
-    throw redirect({ to: "/follow-ups", replace: true });
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/follow-ups", search: search as never, replace: true });
   },
 });

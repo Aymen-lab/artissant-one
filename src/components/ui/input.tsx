@@ -2,25 +2,12 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// design-system §8 Inputs: 44 px, 16 px text (no iOS zoom), line-strong border at rest,
-// 1.5 px ink border plus a 2 px teal ring offset by 2 px on focus.
-export const fieldClasses =
-  "w-full rounded-sm border border-input bg-paper px-3 text-base text-ink transition-[border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-[1.5px] focus-visible:border-ink focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--paper),0_0_0_4px_var(--teal)] aria-[invalid=true]:border-red disabled:cursor-not-allowed disabled:bg-ground disabled:opacity-60";
+// Prototype `.inp` from bplus.css: 38 px on desktop, 44 px with 16 px text up to 860 px.
+export const fieldClasses = "inp";
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, type, ...props }, ref) => {
-    return (
-      <input
-        type={type}
-        className={cn(
-          "flex h-11 py-2 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground",
-          fieldClasses,
-          className,
-        )}
-        ref={ref}
-        {...props}
-      />
-    );
+    return <input type={type} className={cn("inp", className)} ref={ref} {...props} />;
   },
 );
 Input.displayName = "Input";

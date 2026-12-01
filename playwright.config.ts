@@ -24,6 +24,9 @@ export default defineConfig({
   // The Vite dev server compiles routes on demand; more workers mostly add contention.
   workers: process.env.CI ? 2 : 4,
   retries: process.env.CI ? 1 : 0,
+  // Detail pages load their records after the route commits (quote, payments, revisions); under
+  // parallel workers on the dev server that can exceed the 5 s default.
+  expect: { timeout: 15_000 },
   reporter: [["list"], ["html", { outputFolder: "e2e/.report", open: "never" }]],
   use: {
     baseURL: `http://localhost:${port}`,

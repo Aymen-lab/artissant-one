@@ -4,7 +4,48 @@ import {
   canRelanceInvoice,
   getInvoiceDisplayStatus,
   getInvoicePrimaryAction,
+  invoiceMoney,
+  invoiceStatus,
 } from "./invoice-domain";
+
+describe("invoiceMoney / invoiceStatus (prototype invMoney / invStatus)", () => {
+  const m = invoiceMoney({
+    total: 1000,
+    deposits: [
+      { amount: 200, status: "collected", payment_type: "deposit" },
+      { amount: 100, status: "pending", payment_type: "deposit" },
+      { amount: 50, status: "rejected", payment_type: "deposit" },
+    ],
+    payments: [
+      { amount: 300, status: "collected", payment_type: "invoice_payment" },
+      { amount: 150, status: "pending", payment_type: "invoice_payment" },
+      { amount: 999, status: "reversed", payment_type: "invoice_payment" },
+      // A deposit also linked to the invoice is counted once, from the quote.
+      { amount: 200, status: "collected", payment_type: "deposit" },
+    ],
+  });
+
+  it("counts only collected money as paid; pending covers without being paid", () => {
+    expect(m).toEqual({
+      total: 1000,
+      paid: 500,
+      pending: 250,
+      advances: 200,
+      rest: 500,
+      uncovered: 250,
+    });
+  });
+
+  it("derives the prototype labels in order", () => {
+    const issued = { issue_state: "issued", cancelled_at: null, due_date: "2026-12-10" };
+    expect(invoiceStatus({ ...issued, issue_state: "draft" }, m, "2026-12-01")).toBe("draft");
+    expect(invoiceStatus({ ...issued, cancelled_at: "x" }, m, "2026-12-01")).toBe("cancelled");
+    expect(invoiceStatus(issued, m, "2026-12-01")).toBe("partially_paid");
+    expect(invoiceStatus(issued, m, "2026-12-11")).toBe("overdue");
+    expect(invoiceStatus(issued, { ...m, rest: 0 }, "2026-12-11")).toBe("paid");
+    expect(invoiceStatus(issued, { ...m, paid: 0 }, "2026-12-01")).toBe("sent");
+  });
+});
 
 const baseInvoice = {
   id: "inv-1",

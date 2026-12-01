@@ -1,133 +1,189 @@
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { formatTND } from "@/shared/lib/format";
-import type { QuoteTotals } from "./quote.types";
+import { tnd } from "@/shared/bplus";
+import { DecimalInput } from "./QuoteLineEditor";
+import { QUOTE_EDITOR_COPY } from "./quote-editor.copy";
+import type { AdvanceRequestMode, QuoteTotals } from "./quote.types";
+
+const C = QUOTE_EDITOR_COPY.totals;
+
+const ADVANCE: [AdvanceRequestMode, string][] = [
+  ["none", C.advanceNone],
+  ["percent", C.advancePct],
+  ["fixed", C.advanceAmount],
+];
 
 type QuoteTotalsCardProps = {
   discount: number;
   transport: number;
   installation: number;
-  /** null: the company default applies. */
+  /** null: no rate entered and no company default yet. */
   taxRate: number | null;
-  defaultTaxRate?: number | null;
-  notes: string;
-  conditions: string;
   totals: QuoteTotals;
+  advanceMode: AdvanceRequestMode;
+  advanceValue: number;
+  /** Advance amount in TND computed from the mode and the total TTC. */
+  advanceAmount: number;
+  advanceTooHigh: boolean;
+  validUntil: string;
+  locked?: boolean;
   onDiscountChange: (value: number) => void;
   onTransportChange: (value: number) => void;
   onInstallationChange: (value: number) => void;
   onTaxRateChange: (value: number | null) => void;
-  onNotesChange: (value: string) => void;
-  onConditionsChange: (value: string) => void;
+  onAdvanceModeChange: (mode: AdvanceRequestMode) => void;
+  onAdvanceValueChange: (value: number) => void;
+  onValidUntilChange: (value: string) => void;
 };
 
+/** Side "Totaux & conditions" card of the quote editor (prototype `.side-sticky`). */
 export function QuoteTotalsCard({
   discount,
   transport,
   installation,
   taxRate,
-  defaultTaxRate = null,
-  notes,
-  conditions,
   totals,
+  advanceMode,
+  advanceValue,
+  advanceAmount,
+  advanceTooHigh,
+  validUntil,
+  locked,
   onDiscountChange,
   onTransportChange,
   onInstallationChange,
   onTaxRateChange,
-  onNotesChange,
-  onConditionsChange,
+  onAdvanceModeChange,
+  onAdvanceValueChange,
+  onValidUntilChange,
 }: QuoteTotalsCardProps) {
   return (
-    <div className="grid sm:grid-cols-2 gap-4">
-      <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <Label htmlFor="quote-totals-card-remise-tnd" className="text-xs">
-              Remise (TND)
-            </Label>
-            <Input
-              id="quote-totals-card-remise-tnd"
-              type="number"
-              value={discount}
-              onChange={(e) => onDiscountChange(+e.target.value)}
-            />
+    <div className="stack side-sticky" inert={locked}>
+      <div className="mcard card-pad">
+        <h2 style={{ marginBottom: 12 }}>{C.title}</h2>
+        <div className="form">
+          <div className="row-2">
+            <div className="field">
+              <label htmlFor="fdisc">{C.discount}</label>
+              <DecimalInput
+                id="fdisc"
+                className="inp num"
+                value={discount}
+                onValue={onDiscountChange}
+                inputMode="decimal"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="fvat">{C.vat}</label>
+              <input
+                id="fvat"
+                className="inp"
+                inputMode="decimal"
+                value={taxRate ?? ""}
+                onChange={(e) =>
+                  onTaxRateChange(
+                    e.target.value.trim() === ""
+                      ? null
+                      : parseFloat(e.target.value.replace(",", ".")) || 0,
+                  )
+                }
+              />
+            </div>
           </div>
-          <div>
-            <Label htmlFor="quote-totals-card-transport-tnd" className="text-xs">
-              Transport (TND)
-            </Label>
-            <Input
-              id="quote-totals-card-transport-tnd"
-              type="number"
-              value={transport}
-              onChange={(e) => onTransportChange(+e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="quote-totals-card-pose-tnd" className="text-xs">
-              Pose (TND)
-            </Label>
-            <Input
-              id="quote-totals-card-pose-tnd"
-              type="number"
-              value={installation}
-              onChange={(e) => onInstallationChange(+e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="quote-totals-card-tva" className="text-xs">
-              TVA %
-            </Label>
-            <Input
-              id="quote-totals-card-tva"
-              type="number"
-              inputMode="decimal"
-              value={taxRate ?? ""}
-              placeholder={defaultTaxRate == null ? "À saisir" : `${defaultTaxRate} (défaut)`}
-              onChange={(e) => onTaxRateChange(e.target.value === "" ? null : +e.target.value)}
-            />
+          <div className="row-2">
+            <div className="field">
+              <label htmlFor="ftr">{C.transport}</label>
+              <DecimalInput
+                id="ftr"
+                className="inp"
+                value={transport}
+                onValue={onTransportChange}
+                inputMode="decimal"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="fpo">{C.pose}</label>
+              <DecimalInput
+                id="fpo"
+                className="inp"
+                value={installation}
+                onValue={onInstallationChange}
+                inputMode="decimal"
+              />
+            </div>
           </div>
         </div>
-        <div>
-          <Label htmlFor="quote-totals-card-notes-internes">Notes internes</Label>
-          <Textarea
-            id="quote-totals-card-notes-internes"
-            rows={2}
-            value={notes}
-            onChange={(e) => onNotesChange(e.target.value)}
+        <div className="totals num" style={{ width: "100%" }}>
+          <div>
+            <span>{C.subtotal}</span>
+            <span>{tnd(totals.subtotal)}</span>
+          </div>
+          <div>
+            <span>{QUOTE_EDITOR_COPY.totals.discount}</span>
+            <span>− {tnd(discount)}</span>
+          </div>
+          <div>
+            <span>{C.transportPose}</span>
+            <span>{tnd(Number(transport) + Number(installation))}</span>
+          </div>
+          <div>
+            <span>{C.vatLine(taxRate == null ? "—" : String(taxRate))}</span>
+            <span>{tnd(totals.taxAmount)}</span>
+          </div>
+          <div className="t">
+            <span>{C.total}</span>
+            <span>{tnd(totals.total)}</span>
+          </div>
+          {advanceAmount > 0 && (
+            <div>
+              <span>{C.advanceRequested}</span>
+              <span>{tnd(advanceAmount)}</span>
+            </div>
+          )}
+        </div>
+        <div className="field" style={{ marginTop: 14 }}>
+          <span className="flabel">{C.advance}</span>
+          <div className="segc" role="group" aria-label={C.advanceGroup}>
+            {ADVANCE.map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={v === advanceMode}
+                onClick={() => v !== advanceMode && onAdvanceModeChange(v)}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <div style={{ marginTop: 8 }}>
+            {advanceMode !== "none" && (
+              <>
+                <DecimalInput
+                  key={advanceMode}
+                  className="inp num"
+                  value={advanceValue}
+                  onValue={onAdvanceValueChange}
+                  inputMode="decimal"
+                  aria-label={advanceMode === "percent" ? C.advancePctAria : C.advanceAmountAria}
+                  aria-invalid={advanceTooHigh || undefined}
+                />
+                <span className="hint">
+                  {advanceMode === "percent" ? C.advancePctHint : C.advanceAmountHint}
+                </span>
+                <span className="err" hidden={!advanceTooHigh}>
+                  {C.advanceTooHigh}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor="fval">{C.validUntil}</label>
+          <input
+            id="fval"
+            className="inp"
+            type="date"
+            value={validUntil}
+            onChange={(e) => onValidUntilChange(e.target.value)}
           />
-        </div>
-        <div>
-          <Label htmlFor="quote-totals-card-conditions-generales">Conditions générales</Label>
-          <Textarea
-            id="quote-totals-card-conditions-generales"
-            rows={2}
-            value={conditions}
-            onChange={(e) => onConditionsChange(e.target.value)}
-          />
-        </div>
-      </div>
-      <div className="space-y-2 text-sm bg-muted/40 rounded-lg p-4">
-        <div className="flex justify-between">
-          <span>Sous-total HT</span>
-          <span>{formatTND(totals.subtotal)}</span>
-        </div>
-        <div className="flex justify-between text-muted-foreground">
-          <span>Remise</span>
-          <span>-{formatTND(discount)}</span>
-        </div>
-        <div className="flex justify-between text-muted-foreground">
-          <span>Transport + Pose</span>
-          <span>{formatTND(Number(transport) + Number(installation))}</span>
-        </div>
-        <div className="flex justify-between text-muted-foreground">
-          <span>TVA ({taxRate ?? defaultTaxRate ?? "?"}%)</span>
-          <span>{formatTND(totals.taxAmount)}</span>
-        </div>
-        <div className="flex justify-between text-lg font-semibold font-display pt-2 border-t mt-2">
-          <span>Total TTC</span>
-          <span className="text-accent">{formatTND(totals.total)}</span>
         </div>
       </div>
     </div>

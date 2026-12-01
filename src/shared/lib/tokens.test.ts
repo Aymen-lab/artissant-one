@@ -69,27 +69,30 @@ function contrast(fg: string, bg: string) {
   return (a + 0.05) / (b + 0.05);
 }
 
-describe("design tokens (design-system.md §3)", () => {
-  // The approved hex values; OKLCH in styles.css must round-trip to them exactly.
+describe("design tokens (B+, D13: design/full-ui/app.css)", () => {
+  // The prototype hex values; OKLCH in styles.css must round-trip to them exactly.
   const SPEC: Record<string, string> = {
     paper: "#FFFFFF",
-    ground: "#F4F6F8",
-    grid: "#E9EDF1",
-    ink: "#1C2B39",
-    graphite: "#26333F",
-    "graphite-2": "#33424F",
-    "rail-text": "#C8D2DA",
-    "muted-foreground": "#5B6B78",
-    line: "#D5DCE2",
-    "line-strong": "#7F8D9A",
-    teal: "#0E7C66",
-    "teal-ink": "#0B6B58",
-    "teal-soft": "#E3F2EE",
-    amber: "#B7791F",
-    "amber-ink": "#7C5210",
-    "amber-soft": "#FBF1DE",
-    red: "#C0392B",
-    "red-soft": "#FBE7E4",
+    panel: "#FAFAFA",
+    ink: "#0D0D0D",
+    "ink-2": "#3D3D3D",
+    black: "#111111",
+    graphite: "#0F1F3D",
+    "graphite-2": "#22386A",
+    "rail-text": "#C7D1E3",
+    "rail-muted": "#8D9BB8",
+    "muted-foreground": "#737373",
+    line: "#EBEBEB",
+    "line-strong": "#DEDEDE",
+    teal: "#0A7D4F",
+    "teal-soft": "#E7F6EE",
+    amber: "#F2A93B",
+    "amber-ink": "#9A5B00",
+    "amber-soft": "#FFF4DE",
+    red: "#C22E2E",
+    "red-soft": "#FDECEC",
+    info: "#2F5FD0",
+    "info-soft": "#EAF0FC",
   };
   for (const [name, value] of Object.entries(SPEC)) {
     it(`--${name} is ${value}`, () => expect(hex(resolveColor(name))).toBe(value));
@@ -97,19 +100,22 @@ describe("design tokens (design-system.md §3)", () => {
 
   const TEXT: [string, string][] = [
     ["ink", "paper"],
-    ["ink", "ground"],
+    ["ink", "panel"],
+    ["ink-2", "neutral-soft"],
     ["muted-foreground", "paper"],
-    ["muted-foreground", "ground"],
+    ["muted-foreground", "panel"],
     ["rail-text", "graphite"],
     ["rail-text", "graphite-2"],
-    ["paper", "graphite"],
-    ["paper", "ink"],
+    ["rail-muted", "graphite"],
+    ["rail-ink", "rail-hover"],
+    ["paper", "black"],
     ["teal", "paper"],
-    ["teal-ink", "teal-soft"],
+    ["teal", "teal-soft"],
     ["amber-ink", "paper"],
     ["amber-ink", "amber-soft"],
     ["red", "paper"],
     ["red", "red-soft"],
+    ["info", "info-soft"],
     ["paper", "red"],
     // shadcn mappings used by the primitives
     ["primary-foreground", "primary"],
@@ -126,16 +132,16 @@ describe("design tokens (design-system.md §3)", () => {
       expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5));
   }
 
+  // Input borders (#DEDEDE) and the amber pending mark follow the approved prototype and stay
+  // below 3:1; fields are identified by their visible label, pending bars by their legend text.
   const UI: [string, string][] = [
-    ["line-strong", "paper"],
-    ["line-strong", "ground"],
-    ["input", "card"],
     ["teal", "paper"],
-    ["teal", "ground"],
+    ["teal", "panel"],
     ["ring", "background"],
-    ["amber", "paper"],
     ["red", "paper"],
+    ["info", "paper"],
     ["ink", "paper"],
+    ["rail-ink", "graphite"],
   ];
   for (const [fg, bg] of UI) {
     it(`UI --${fg} on --${bg} ≥ 3:1`, () => expect(contrast(fg, bg)).toBeGreaterThanOrEqual(3));

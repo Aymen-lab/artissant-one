@@ -3,40 +3,15 @@ import { resolveQuoteDetailTab } from "./quote-detail-tabs";
 
 describe("resolveQuoteDetailTab", () => {
   it("persists explicit URL tab selection", () => {
-    expect(
-      resolveQuoteDetailTab({
-        requestedTab: "finance",
-        quoteStatus: "draft",
-        hasInvoice: false,
-      }),
-    ).toBe("finance");
+    expect(resolveQuoteDetailTab({ requestedTab: "finance" })).toBe("finance");
   });
 
   it("opens Travaux entries on the work tab", () => {
-    expect(
-      resolveQuoteDetailTab({
-        entryPoint: "work",
-        quoteStatus: "accepted",
-        hasInvoice: false,
-      }),
-    ).toBe("work");
+    expect(resolveQuoteDetailTab({ entryPoint: "work" })).toBe("work");
   });
 
-  it("opens normal draft quotes on the commercial quote tab", () => {
-    expect(
-      resolveQuoteDetailTab({
-        quoteStatus: "draft",
-        hasInvoice: false,
-      }),
-    ).toBe("quote");
-  });
-
-  it("summarizes accepted invoiced quotes on overview by default", () => {
-    expect(
-      resolveQuoteDetailTab({
-        quoteStatus: "accepted",
-        hasInvoice: true,
-      }),
-    ).toBe("overview");
+  it("opens on the overview by default, like the prototype", () => {
+    expect(resolveQuoteDetailTab({})).toBe("overview");
+    expect(resolveQuoteDetailTab({ requestedTab: "bogus" })).toBe("overview");
   });
 });

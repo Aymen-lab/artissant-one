@@ -1,6 +1,6 @@
 import type { InvoiceListItem } from "./invoices.types";
 import { paymentState } from "@/features/payments/payment-states";
-import { sumTnd } from "@/shared/lib/money";
+import { roundTnd, subtractTnd, sumTnd } from "@/shared/lib/money";
 
 export type InvoicePaymentLike = {
   amount: number | string | null;
@@ -87,6 +87,95 @@ export const INVOICE_STATUS_META: Record<
     rowClass: "text-muted-foreground",
   },
 };
+
+/** Money of one invoice (prototype data.js invMoney): collected advances count as paid. */
+export type InvoiceMoney = {
+  total: number;
+  paid: number;
+  /** Cheques and traites not yet collected (advances and invoice payments). */
+  pending: number;
+  advances: number;
+  rest: number;
+  uncovered: number;
+};
+
+export function invoiceMoney({
+  total,
+  payments = [],
+  deposits = [],
+}: {
+  total: number;
+  payments?: InvoicePaymentLike[];
+  deposits?: InvoicePaymentLike[];
+}): InvoiceMoney {
+  // Deposits are counted from the quote; ignore them if they also carry the invoice id.
+  const own = payments.filter((p) => p.payment_type !== "deposit");
+  const amount = (items: InvoicePaymentLike[], state: string) =>
+    sumTnd(items.filter((p) => paymentState(p) === state).map((p) => p.amount ?? 0));
+  const advances = amount(deposits, "collected");
+  const paid = sumTnd([advances, amount(own, "collected")]);
+  const pending = sumTnd([amount(deposits, "pending"), amount(own, "pending")]);
+  const t = roundTnd(total);
+  return {
+    total: t,
+    paid,
+    pending,
+    advances,
+    rest: Math.max(0, subtractTnd(t, paid)),
+    uncovered: Math.max(0, subtractTnd(t, paid, pending)),
+  };
+}
+
+/** A draft shows the contract it will be issued for; an issued invoice its frozen total. */
+export function invoiceTotal(inv: {
+  issue_state?: string | null;
+  total?: number | null;
+  quotes?: { total?: number | null; current_contract_amount?: number | null } | null;
+}) {
+  if (inv.issue_state === "issued") return Number(inv.total || 0);
+  return Number(inv.quotes?.current_contract_amount ?? inv.quotes?.total ?? inv.total ?? 0);
+}
+
+/** Company fields `check_fiscal_readiness` requires to issue (completed in Paramètres). */
+export function companyMissing(
+  company: {
+    name?: string | null;
+    legal_name?: string | null;
+    tax_id?: string | null;
+    address?: string | null;
+    default_tax?: number | null;
+  } | null,
+) {
+  const blank = (v: string | null | undefined) => !v || !v.trim();
+  const missing: string[] = [];
+  if (blank(company?.legal_name) && blank(company?.name)) missing.push("company.legal_name");
+  if (blank(company?.tax_id)) missing.push("company.tax_id");
+  if (blank(company?.address)) missing.push("company.address");
+  if (company?.default_tax == null) missing.push("company.default_tax");
+  return missing;
+}
+
+export type InvoiceStatusKey =
+  | "draft"
+  | "cancelled"
+  | "paid"
+  | "overdue"
+  | "partially_paid"
+  | "sent";
+
+/** Prototype invStatus(): Brouillon, Annulée, Payée, En retard, Paiement partiel, Envoyée. */
+export function invoiceStatus(
+  invoice: { issue_state?: string | null; cancelled_at?: string | null; due_date?: string | null },
+  money: InvoiceMoney,
+  today: string,
+): InvoiceStatusKey {
+  if (invoice.cancelled_at) return "cancelled";
+  if (invoice.issue_state === "draft") return "draft";
+  if (money.rest <= 0.0005) return "paid";
+  if (invoice.due_date && invoice.due_date.slice(0, 10) < today) return "overdue";
+  if (money.paid > 0) return "partially_paid";
+  return "sent";
+}
 
 export function todayDateOnly(now = new Date()) {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());

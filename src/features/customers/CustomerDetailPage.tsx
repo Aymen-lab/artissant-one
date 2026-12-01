@@ -1,347 +1,656 @@
+import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useAuth } from "@/hooks/use-auth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { formatTND } from "@/shared/lib/format";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Phone,
-  MessageCircle,
+  Banknote,
+  CircleAlert,
+  CreditCard,
+  ExternalLink,
   FileText,
+  Info,
+  Landmark,
+  MessageCircle,
+  Pencil,
+  Phone,
+  Plus,
   Receipt,
   Wallet,
-  AlertCircle,
-  TrendingUp,
-  Plus,
-  ChevronRight,
+  type LucideIcon,
 } from "lucide-react";
-import { format } from "date-fns";
-import { useCustomerWorkspace } from "./customers.hooks";
+import { toast } from "sonner";
+
+import { useAuth } from "@/hooks/use-auth";
+import { Dialog } from "@/components/ui/dialog";
 import { StateChip } from "@/components/ui/state-chip";
-import { usePageHeader } from "@/shared/components";
+import { usePageHeader } from "@/shared/components/PageHeader";
+import { useShellActions } from "@/shared/components/ShellActions";
+import { BTabs, Kebab, Kpi, Logo, Money, dfmt, tnd } from "@/shared/bplus";
 import {
-  CUSTOMER_RISK_STATE,
-  CUSTOMER_STATE,
   INVOICE_STATE,
+  PAYMENT_STATE,
   QUOTE_STATE,
   stateToken,
+  type StateToken,
 } from "@/shared/lib/state-tokens";
+import { canRelanceInvoice, getOverdueDays } from "@/features/invoices/invoice-domain";
+import {
+  methodLabel,
+  normalizeMethod,
+  paymentState,
+  type PaymentMethod,
+} from "@/features/payments/payment-states";
+import { confirmPaymentCollection } from "@/features/payments/payments.api";
+import { WhatsAppRelanceComposer } from "@/features/follow-ups/WhatsAppRelanceComposer";
+import { CustomerFormDrawer } from "./CustomerFormDrawer";
+import {
+  contractAmount,
+  customerMoney,
+  invoiceMoney,
+  isRootQuote,
+  quoteStep,
+} from "./customer-money";
+import { useCustomerWorkspace } from "./customers.hooks";
+import type { Customer, CustomerPayment, CustomerWorkspace } from "./customers.types";
+import { CUSTOMERS_COPY as C } from "./customers.copy";
 
-const fmtD = (d: string | null | undefined) => (d ? format(new Date(d), "dd/MM/yyyy") : "—");
+export type CustomerTab = "devis" | "factures" | "paiements" | "infos";
 
-export function CustomerDetailPage({ id }: { id: string }) {
-  const { profile } = useAuth();
+const PICON: Record<PaymentMethod, LucideIcon> = {
+  cash: Banknote,
+  cheque: Receipt,
+  traite: FileText,
+  transfer: Landmark,
+  card: CreditCard,
+  other: Wallet,
+};
+
+const waHref = (n: string) => `https://wa.me/${n.replace(/\D/g, "")}`;
+
+type QuoteRow = CustomerWorkspace["quotes"][number];
+type InvoiceRow = CustomerWorkspace["invoices"][number];
+
+const typeLabel = (c: Customer) => (c.customer_type ? C.type[c.customer_type] : null);
+
+/** Client detail (prototype sales.js `#/clients/:id`), ported 1:1 on the customer workspace. */
+export function CustomerDetailPage({
+  id,
+  tab,
+  onTab,
+}: {
+  id: string;
+  tab: CustomerTab;
+  onTab: (tab: CustomerTab) => void;
+}) {
+  const { profile, can } = useAuth();
   const cid = profile?.company_id;
   const nav = useNavigate();
+  const qc = useQueryClient();
+  const { openPayAny } = useShellActions();
+  const [editOpen, setEditOpen] = useState(false);
+  const [relanceFor, setRelanceFor] = useState<InvoiceRow | null>(null);
 
-  const { data, isLoading } = useCustomerWorkspace(id, !!cid);
+  const { data, isLoading, error } = useCustomerWorkspace(id, !!cid);
+  const customer = data?.customer ?? null;
+
   usePageHeader({
-    title: data?.customer?.name ?? "Client",
-    back: { to: "/customers", label: "Clients" },
-    action: { label: "Nouveau devis", icon: Plus, to: "/quotes/new" },
+    title: customer?.name ?? C.notFound,
+    ownHead: true,
+    crumbs: [{ label: C.title, to: "/customers" }, { label: customer?.name ?? "…" }],
+    actions: customer
+      ? [
+          ...(can("customer.edit")
+            ? [{ label: C.editShort, icon: Pencil, onClick: () => setEditOpen(true) }]
+            : []),
+          ...(can("quote.draft")
+            ? [
+                {
+                  label: C.newQuote,
+                  icon: Plus,
+                  primary: true,
+                  to: "/quotes/new",
+                  search: { c: customer.id },
+                },
+              ]
+            : []),
+        ]
+      : [],
   });
 
-  if (isLoading)
+  const collect = useMutation({
+    mutationFn: (p: CustomerPayment) => confirmPaymentCollection(p.id),
+    onSuccess: (_, p) => {
+      toast(C.collectedToast(methodLabel(p.method), tnd(p.amount)));
+      void qc.invalidateQueries();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (isLoading || (!data && !error)) {
     return (
-      <div role="status" className="text-muted-foreground">
-        Chargement…
+      <div className="head">
+        <div>
+          <h1>{C.title}</h1>
+          <p className="sub">{C.loading}</p>
+        </div>
       </div>
     );
-  if (!data?.customer) return <div className="text-muted-foreground">Client introuvable.</div>;
+  }
+  if (error || !data || !customer) {
+    return (
+      <>
+        <h1>{C.notFound}</h1>
+        <p className="sub" style={error ? { color: "var(--late)" } : undefined}>
+          {error ? `${C.loadError} ` : ""}
+          <Link className="link" to="/customers">
+            {C.backToList}
+          </Link>
+        </p>
+      </>
+    );
+  }
 
-  const { customer, quotes, invoices, payments, deliveryNotes } = data;
+  const { quotes, invoices, payments } = data;
+  const roots = quotes.filter(isRootQuote);
+  const quoteNo = new Map(quotes.map((q) => [q.id, q.quote_number]));
+  const m = customerMoney({ quotes, invoices, payments });
+  const inv = invoices.map((f) => ({ f, ...invoiceMoney(f, payments) }));
+  const lateInv = inv.find((x) => x.status === "overdue");
+  const type = typeLabel(customer);
 
-  const totalQuoted = quotes.reduce((s: number, q: any) => s + Number(q.total || 0), 0);
-  const totalInvoiced = invoices.reduce((s: number, i: any) => s + Number(i.total || 0), 0);
-  const totalPaid = invoices.reduce((s: number, i: any) => s + Number(i.paid || 0), 0);
-  const totalBalance = invoices.reduce((s: number, i: any) => s + Number(i.balance || 0), 0);
-  const today = new Date(new Date().toDateString());
-  const overdueAmount = invoices
-    .filter((i: any) => i.status !== "paid" && i.due_date && new Date(i.due_date) < today)
-    .reduce((s: number, i: any) => s + Number(i.balance || 0), 0);
+  const relanceOk =
+    !!lateInv &&
+    can("followup.manage") &&
+    canRelanceInvoice({ invoice: lateInv.f, financialSummary: lateInv.summary, customer });
+  const reco: [string, ReactNode, "fault" | "info" | "warn"] | null = lateInv
+    ? [
+        C.recoLate(tnd(lateInv.summary.remainingBalance)),
+        <button
+          key="r"
+          type="button"
+          className="btn btn-dark"
+          disabled={!relanceOk}
+          onClick={() => setRelanceFor(lateInv.f)}
+        >
+          <MessageCircle className="i" aria-hidden="true" />
+          {C.relance}
+        </button>,
+        "fault",
+      ]
+    : m.rest > 0
+      ? [
+          C.recoCollect(tnd(m.rest)),
+          can("payment.record") ? (
+            <button key="p" type="button" className="btn btn-dark" onClick={() => openPayAny()}>
+              <Banknote className="i" aria-hidden="true" />
+              {C.collect}
+            </button>
+          ) : null,
+          "info",
+        ]
+      : !customer.customer_type
+        ? [
+            C.recoType,
+            can("customer.edit") ? (
+              <button key="t" type="button" className="btn" onClick={() => setEditOpen(true)}>
+                {C.completeRecord}
+              </button>
+            ) : null,
+            "warn",
+          ]
+        : null;
 
-  const pendingQuotes = quotes.filter((q: any) => ["sent", "follow_up"].includes(q.status)).length;
-  const acceptedNotInvoiced = quotes.filter(
-    (q: any) => q.status === "accepted" && !invoices.find((i: any) => i.quote_id === q.id),
-  ).length;
+  const rowNav = (go: () => void) => ({
+    className: "row",
+    tabIndex: 0,
+    onClick: (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest("button,a")) go();
+    },
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key === "Enter" && e.target === e.currentTarget) go();
+    },
+  });
 
-  // Recommended next action
-  let nextAction: string | null = null;
-  if (overdueAmount > 0) nextAction = `Relancer pour ${formatTND(overdueAmount)} en retard`;
-  else if (acceptedNotInvoiced > 0) nextAction = `Suivre ${acceptedNotInvoiced} devis accepté(s)`;
-  else if (pendingQuotes > 0) nextAction = `Faire un suivi sur ${pendingQuotes} devis en attente`;
-  else if (totalBalance > 0) nextAction = `Encaisser le solde de ${formatTND(totalBalance)}`;
+  const quoteState = (q: QuoteRow): StateToken =>
+    quotes.some(
+      (a) => a.parent_quote_id === q.id && a.quote_type === "amendment" && a.status === "sent",
+    )
+      ? { ...QUOTE_STATE.sent, label: C.amendmentSent }
+      : stateToken(QUOTE_STATE, q.status);
 
-  return (
-    <div className="space-y-5 max-w-5xl">
-      {/* Customer info card */}
-      <Card>
-        <CardContent className="p-5">
-          <div className="flex items-start gap-4 flex-wrap">
-            <div className="size-14 rounded-full bg-primary/10 grid place-items-center font-semibold text-primary text-xl shrink-0">
-              {customer.name.charAt(0).toUpperCase()}
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <p className="sr-only">{customer.name}</p>
-                <StateChip state={stateToken(CUSTOMER_STATE, customer.status)} />
-                <StateChip state={stateToken(CUSTOMER_RISK_STATE, customer.risk_level)} />
-              </div>
-              {customer.address && (
-                <div className="text-sm text-muted-foreground mt-1">{customer.address}</div>
-              )}
-              {customer.notes && (
-                <div className="text-sm text-muted-foreground mt-1 italic">{customer.notes}</div>
-              )}
-            </div>
-            {/* Contact actions */}
-            <div className="flex items-center gap-2">
-              {customer.phone && (
-                <a
-                  href={`tel:${customer.phone}`}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-sm border-[1.5px] border-ink bg-paper px-3 text-sm font-semibold hover:bg-hover md:h-10"
-                >
-                  <Phone className="size-4" />
-                  {customer.phone}
-                </a>
-              )}
-              {customer.whatsapp && (
-                <a
-                  href={`https://wa.me/${customer.whatsapp.replace(/\D/g, "")}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-11 items-center gap-1.5 rounded-sm border-[1.5px] border-ink bg-paper px-3 text-sm font-semibold hover:bg-hover md:h-10"
-                >
-                  <MessageCircle className="size-4" />
-                  WhatsApp
-                </a>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* KPI tiles */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-              <FileText className="size-3.5" />
-              Total devisé
-            </div>
-            <div className="text-lg font-semibold">{formatTND(totalQuoted)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-              <Receipt className="size-3.5" />
-              Total facturé
-            </div>
-            <div className="text-lg font-semibold">{formatTND(totalInvoiced)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-              <Wallet className="size-3.5" />
-              Total encaissé
-            </div>
-            <div className="text-lg font-semibold text-success">{formatTND(totalPaid)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-              <TrendingUp className="size-3.5" />
-              Solde restant
-            </div>
-            <div
-              className={`text-lg font-semibold ${totalBalance > 0 ? "text-warning" : "text-success"}`}
-            >
-              {formatTND(totalBalance)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-              <AlertCircle className="size-3.5" />
-              En retard
-            </div>
-            <div
-              className={`text-lg font-semibold ${overdueAmount > 0 ? "text-destructive" : "text-muted-foreground"}`}
-            >
-              {formatTND(overdueAmount)}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Next action banner */}
-      {nextAction && (
-        <div className="flex items-center gap-3 bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 text-sm">
-          <AlertCircle className="size-4 text-primary shrink-0" />
-          <span className="font-medium text-primary">Action recommandée :</span>
-          <span>{nextAction}</span>
-        </div>
-      )}
-
-      {/* Devis */}
-      <Card>
-        <CardHeader className="pb-2 flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Devis ({quotes.length})</CardTitle>
-          <Button size="sm" variant="outline" onClick={() => nav({ to: "/quotes/new" })}>
-            <Plus className="size-4 me-1" />
-            Nouveau devis
-          </Button>
-        </CardHeader>
-        <CardContent className="p-0">
-          {quotes.length === 0 ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">
-              Aucun devis pour ce client.
-            </div>
-          ) : (
-            <div className="divide-y">
-              {quotes.map((q: any) => {
-                const s = stateToken(QUOTE_STATE, q.status);
-                return (
+  const quoteTable = (
+    <table className="tbl">
+      <thead>
+        <tr>
+          <th>{C.quoteCols.quote}</th>
+          <th className="m-hide">{C.quoteCols.date}</th>
+          <th className="m-hide">{C.quoteCols.state}</th>
+          <th className="r">{C.quoteCols.amount}</th>
+          <th className="m-hide r">{C.quoteCols.action}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {roots.length === 0 ? (
+          <tr>
+            <td colSpan={5} className="empty">
+              {C.noQuotes}
+            </td>
+          </tr>
+        ) : (
+          roots.map((q) => {
+            const s = quoteState(q);
+            const act = quoteStep(q, quotes, invoices, payments, C.step);
+            return (
+              <tr
+                key={q.id}
+                {...rowNav(() => void nav({ to: "/quotes/$id", params: { id: q.id } }))}
+              >
+                <td>
+                  <div className="cust">
+                    <Logo name={customer.name} />
+                    <div>
+                      {q.project_name || q.project_label || q.quote_number}
+                      <small>
+                        {q.quote_number} · {customer.name}
+                      </small>
+                      <span className="m-only m-sub">
+                        {s.label} · {dfmt(q.created_at)}
+                      </span>
+                    </div>
+                  </div>
+                </td>
+                <td className="m-hide doc">{dfmt(q.created_at)}</td>
+                <td className="m-hide">
+                  <StateChip state={s} />
+                </td>
+                <td className="amt num">{tnd(contractAmount(q))}</td>
+                <td className="m-hide r">
                   <Link
-                    key={q.id}
+                    className="btn"
+                    style={{ height: 30 }}
                     to="/quotes/$id"
                     params={{ id: q.id }}
-                    className="flex items-center gap-3 p-4 hover:bg-muted/30"
+                    search={{ tab: act.tab } as never}
                   >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-sm">{q.quote_number}</span>
-                        <StateChip state={s} />
-                        {q.project_name && (
-                          <span className="text-xs text-muted-foreground">{q.project_name}</span>
-                        )}
-                      </div>
-                      <div className="text-xs text-muted-foreground">{fmtD(q.created_at)}</div>
-                    </div>
-                    <div className="text-end">
-                      <div className="font-semibold text-sm">{formatTND(q.total)}</div>
-                    </div>
-                    <ChevronRight
-                      className="rtl-flip size-4 text-muted-foreground shrink-0"
-                      aria-hidden="true"
-                    />
+                    {act.label}
                   </Link>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                </td>
+              </tr>
+            );
+          })
+        )}
+      </tbody>
+    </table>
+  );
 
-      {/* Factures */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">Factures ({invoices.length})</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          {invoices.length === 0 ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">
-              Aucune facture pour ce client.
-            </div>
-          ) : (
-            <div className="divide-y">
-              {invoices.map((inv: any) => {
-                const overdue =
-                  inv.status !== "paid" && inv.due_date && new Date(inv.due_date) < today;
-                const effectiveStatus = overdue ? "overdue" : inv.status;
-                const s = stateToken(INVOICE_STATE, effectiveStatus);
-                return (
-                  <Link
-                    key={inv.id}
-                    to="/invoices/$id"
-                    params={{ id: inv.id }}
-                    className="flex items-center gap-3 p-4 hover:bg-muted/30"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-sm">{inv.invoice_number}</span>
+  const invoiceTable = (
+    <table className="tbl">
+      <thead>
+        <tr>
+          <th>{C.invoiceCols.invoice}</th>
+          <th className="m-hide">{C.invoiceCols.date}</th>
+          <th className="m-hide">{C.invoiceCols.due}</th>
+          <th className="r m-hide">{C.invoiceCols.total}</th>
+          <th className="r m-hide">{C.invoiceCols.paid}</th>
+          <th className="r">{C.invoiceCols.balance}</th>
+          <th className="m-hide">{C.invoiceCols.state}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {inv.length === 0 ? (
+          <tr>
+            <td colSpan={7} className="empty">
+              {C.noInvoices}
+            </td>
+          </tr>
+        ) : (
+          inv.map(({ f, summary, status }) => {
+            const s = stateToken(INVOICE_STATE, status);
+            return (
+              <tr
+                key={f.id}
+                {...rowNav(() => void nav({ to: "/invoices/$id", params: { id: f.id } }))}
+              >
+                <td>
+                  <div className="cust">
+                    <Logo name={customer.name} />
+                    <div>
+                      {f.invoice_number || C.draftOf((f.quote_id && quoteNo.get(f.quote_id)) || "")}
+                      <small>{customer.name}</small>
+                      <span className="m-only m-sub">
                         <StateChip state={s} />
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        Émise {fmtD(inv.created_at)} • Échéance{" "}
-                        <span className={overdue ? "text-destructive font-medium" : ""}>
-                          {fmtD(inv.due_date)}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-end text-sm">
-                      <div className="font-semibold">{formatTND(inv.total)}</div>
-                      <div className="text-xs text-muted-foreground">
-                        Reste {formatTND(inv.balance)}
-                      </div>
-                    </div>
-                    <ChevronRight
-                      className="rtl-flip size-4 text-muted-foreground shrink-0"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Paiements */}
-      {payments.length > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Paiements reçus ({payments.length})</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="divide-y">
-              {payments.map((p: any) => (
-                <div key={p.id} className="flex items-center gap-3 p-4 text-sm">
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium">{formatTND(p.amount)}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {p.method ?? "—"} • {(p.invoices as any)?.invoice_number}
+                      </span>
                     </div>
                   </div>
-                  <div className="text-xs text-muted-foreground">{fmtD(p.paid_at)}</div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {deliveryNotes.length > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Bons de livraison ({deliveryNotes.length})</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="divide-y">
-              {deliveryNotes.map((note: any) => (
-                <Link
-                  key={note.id}
-                  to="/delivery-notes/$id"
-                  params={{ id: note.id }}
-                  className="flex items-center gap-3 p-4 text-sm hover:bg-muted/30"
+                </td>
+                <td className="m-hide doc">{dfmt(f.issued_at ?? f.created_at)}</td>
+                <td
+                  className="m-hide doc"
+                  style={status === "overdue" ? { color: "var(--late)" } : undefined}
                 >
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium">{note.delivery_number}</div>
-                    <div className="text-xs text-muted-foreground">
-                      Facture {note.invoices?.invoice_number ?? "-"} • {fmtD(note.delivery_date)}
+                  {dfmt(f.due_date)}
+                </td>
+                <td className="r m-hide num">{tnd(summary.invoiceTotal)}</td>
+                <td className="r m-hide num" style={{ color: "var(--in)" }}>
+                  {tnd(summary.paidTotal)}
+                </td>
+                <td className="amt num">
+                  {tnd(summary.remainingBalance)}
+                  {summary.pendingTotal > 0 && (
+                    <small className="muted" style={{ display: "block", fontWeight: 400 }}>
+                      {C.pendingPart(tnd(summary.pendingTotal))}
+                    </small>
+                  )}
+                </td>
+                <td className="m-hide">
+                  <StateChip state={s} />
+                </td>
+              </tr>
+            );
+          })
+        )}
+      </tbody>
+    </table>
+  );
+
+  const paymentTable = (
+    <table className="tbl">
+      <thead>
+        <tr>
+          <th>{C.paymentCols.payment}</th>
+          <th className="m-hide">{C.paymentCols.date}</th>
+          <th className="m-hide">{C.paymentCols.reference}</th>
+          <th className="m-hide">{C.paymentCols.state}</th>
+          <th className="r">{C.paymentCols.amount}</th>
+          <th className="m-hide">
+            <span className="sr">{C.paymentCols.actions}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {payments.length === 0 ? (
+          <tr>
+            <td colSpan={6} className="empty">
+              {C.noPayments}
+            </td>
+          </tr>
+        ) : (
+          payments.map((p) => {
+            const state = paymentState(p);
+            const Icon = PICON[normalizeMethod(p.method)];
+            const token = stateToken(PAYMENT_STATE, state);
+            const doc = p.invoice_id
+              ? {
+                  to: "/invoices/$id" as const,
+                  id: p.invoice_id,
+                  label: p.invoices?.invoice_number || C.draft,
+                }
+              : p.quote_id
+                ? {
+                    to: "/quotes/$id" as const,
+                    id: p.quote_id,
+                    label: p.quotes?.quote_number ?? "",
+                  }
+                : null;
+            const acts = (
+              <>
+                {state === "pending" && can("payment.confirm_collection") && (
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ height: 30 }}
+                    disabled={collect.isPending}
+                    onClick={() => collect.mutate(p)}
+                  >
+                    {C.confirmCollection}
+                  </button>
+                )}{" "}
+                {doc && (
+                  <Kebab
+                    items={[
+                      {
+                        label: p.invoice_id ? C.openInvoice : C.openQuote,
+                        icon: ExternalLink,
+                        onSelect: () => void nav({ to: doc.to, params: { id: doc.id } }),
+                      },
+                    ]}
+                  />
+                )}
+              </>
+            );
+            const struck = state === "rejected" || state === "voided" || state === "reversed";
+            return (
+              <tr key={p.id}>
+                <td>
+                  <div className="cust">
+                    <span className="logo" style={{ background: "#F1F1F1", color: "var(--ink-2)" }}>
+                      <Icon className="i" aria-hidden="true" />
+                    </span>
+                    <div>
+                      {methodLabel(p.method)} ·{" "}
+                      {p.payment_type === "deposit" ? C.advance : C.payment}
+                      <small>
+                        {doc ? (
+                          <Link to={doc.to} params={{ id: doc.id }}>
+                            {doc.label}
+                          </Link>
+                        ) : null}
+                      </small>
+                      <span className="m-only m-sub">
+                        <StateChip state={token} />
+                        {state === "pending" &&
+                          ` · ${C.expected(dfmt(p.expected_collection_date))}`}
+                      </span>
                     </div>
                   </div>
-                  <Badge variant="secondary">{note.status}</Badge>
-                </Link>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+                  {state === "pending" && <div className="m-acts">{acts}</div>}
+                </td>
+                <td className="m-hide doc">
+                  {dfmt(p.paid_at)}
+                  {state === "pending" && (
+                    <small className="muted" style={{ display: "block" }}>
+                      {C.expected(dfmt(p.expected_collection_date))}
+                    </small>
+                  )}
+                </td>
+                <td className="m-hide doc">
+                  {p.reference ? `${p.bank_name ?? ""} n° ${p.reference}`.trim() : "—"}
+                  {p.rejection_reason && (
+                    <small style={{ display: "block", color: "var(--late)" }}>
+                      {p.rejection_reason}
+                    </small>
+                  )}
+                </td>
+                <td className="m-hide">
+                  <StateChip state={token} />
+                </td>
+                <td
+                  className="amt num"
+                  style={
+                    struck
+                      ? { textDecoration: "line-through", color: "var(--muted-foreground)" }
+                      : undefined
+                  }
+                >
+                  {tnd(p.amount)}
+                  {state !== "pending" && doc && <span className="m-only m-kebab">{acts}</span>}
+                </td>
+                <td className="m-hide r">{acts}</td>
+              </tr>
+            );
+          })
+        )}
+      </tbody>
+    </table>
+  );
+
+  const infoTab = (
+    <div className="grid-2" style={{ marginTop: 16 }}>
+      <div className="mcard card-pad">
+        <dl className="dl">
+          <div>
+            <dt>{C.info.type}</dt>
+            <dd>{type ?? C.toConfirm}</dd>
+          </div>
+          <div>
+            <dt>{C.info.legalName}</dt>
+            <dd>{customer.legal_name || "—"}</dd>
+          </div>
+          <div>
+            <dt>{C.info.taxId}</dt>
+            <dd>{customer.tax_id || "—"}</dd>
+          </div>
+          <div>
+            <dt>{C.info.phone}</dt>
+            <dd>{customer.phone || "—"}</dd>
+          </div>
+          <div>
+            <dt>{C.info.whatsapp}</dt>
+            <dd>
+              {!customer.whatsapp
+                ? C.info.no
+                : customer.whatsapp.replace(/\D/g, "") === (customer.phone ?? "").replace(/\D/g, "")
+                  ? C.info.yes
+                  : customer.whatsapp}
+            </dd>
+          </div>
+          <div>
+            <dt>{C.info.address}</dt>
+            <dd>{customer.address || "—"}</dd>
+          </div>
+        </dl>
+      </div>
+      <div className="mcard card-pad">
+        <h2>{C.info.notes}</h2>
+        <p className={customer.notes ? "" : "muted"} style={{ margin: "10px 0 0" }}>
+          {customer.notes || C.info.noNotes}
+        </p>
+      </div>
     </div>
+  );
+
+  return (
+    <>
+      <div className="dhead">
+        <div className="dtitle">
+          <Logo name={customer.name} lg />
+          <div>
+            <h1>{customer.name}</h1>
+            <div className="meta">
+              {type ?? <span className="st pending">{C.typeToConfirm}</span>}
+              <span>·</span>
+              {customer.phone || "—"}
+              <span>·</span>
+              {customer.address || "—"}
+            </div>
+          </div>
+        </div>
+        <div className="head-actions">
+          {customer.phone ? (
+            <a className="btn" href={`tel:${customer.phone}`}>
+              <Phone className="i" aria-hidden="true" />
+              {C.callShort}
+            </a>
+          ) : (
+            <button type="button" className="btn" disabled>
+              <Phone className="i" aria-hidden="true" />
+              {C.callShort}
+            </button>
+          )}
+          {customer.whatsapp ? (
+            <a
+              className="btn"
+              href={waHref(customer.whatsapp)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <MessageCircle className="i" aria-hidden="true" />
+              {C.whatsappShort}
+            </a>
+          ) : (
+            <button type="button" className="btn" disabled>
+              <MessageCircle className="i" aria-hidden="true" />
+              {C.whatsappShort}
+            </button>
+          )}
+        </div>
+      </div>
+      <section className="kpis k5" aria-label={C.figures}>
+        <Kpi label={C.kpi.quoted} value={<Money value={m.quoted} />} color="var(--ink)" />
+        <Kpi label={C.kpi.invoiced} value={<Money value={m.invoiced} />} color="var(--info)" />
+        <Kpi label={C.kpi.collected} value={<Money value={m.collected} />} color="var(--in)" />
+        <Kpi label={C.kpi.balance} value={<Money value={m.rest} />} color="var(--pend-mark)" />
+        <Kpi label={C.kpi.late} value={<Money value={m.late} />} color="var(--late)" />
+      </section>
+      {reco && (
+        <div className={`banner ${reco[2]}`}>
+          {reco[2] === "fault" ? (
+            <CircleAlert className="i" aria-hidden="true" />
+          ) : (
+            <Info className="i" aria-hidden="true" />
+          )}
+          <div className="grow">
+            <b>{C.reco}</b>
+            {reco[0]}
+          </div>
+          {reco[1]}
+        </div>
+      )}
+      <BTabs<CustomerTab>
+        label={customer.name}
+        items={[
+          ["devis", C.tabs.quotes, roots.length],
+          ["factures", C.tabs.invoices, invoices.length],
+          ["paiements", C.tabs.payments, payments.length],
+          ["infos", C.tabs.info],
+        ]}
+        value={tab}
+        onChange={onTab}
+      />
+      <div style={{ marginTop: 6 }}>
+        {tab === "devis"
+          ? quoteTable
+          : tab === "factures"
+            ? invoiceTable
+            : tab === "paiements"
+              ? paymentTable
+              : infoTab}
+      </div>
+
+      <CustomerFormDrawer open={editOpen} onOpenChange={setEditOpen} customer={customer} />
+
+      <Dialog open={!!relanceFor} onOpenChange={(o) => !o && setRelanceFor(null)}>
+        {relanceFor && lateInv && cid && (
+          <WhatsAppRelanceComposer
+            companyId={cid}
+            target={{
+              kind: "invoice",
+              id: relanceFor.id,
+              ref: relanceFor.invoice_number ?? C.draft,
+              customer: {
+                id: customer.id,
+                name: customer.name,
+                phone: customer.phone,
+                whatsapp: customer.whatsapp,
+              },
+              amount: lateInv.summary.remainingBalance,
+              partialPaid: lateInv.summary.paidTotal,
+              date: relanceFor.due_date,
+              daysOverdue: getOverdueDays(relanceFor.due_date),
+              priority:
+                getOverdueDays(relanceFor.due_date) >= 30 || lateInv.summary.remainingBalance > 5000
+                  ? "high"
+                  : "medium",
+              suggested: C.relance,
+            }}
+            history={[]}
+            onSaved={() => {
+              void qc.invalidateQueries({ queryKey: ["follow_ups", cid] });
+              void qc.invalidateQueries({ queryKey: ["customer", id] });
+            }}
+            onClose={() => setRelanceFor(null)}
+          />
+        )}
+      </Dialog>
+    </>
   );
 }

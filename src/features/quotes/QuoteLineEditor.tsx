@@ -1,458 +1,400 @@
-import {
-  cloneElement,
-  isValidElement,
-  useEffect,
-  useId,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-} from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Segmented } from "@/components/ui/segmented";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { cn } from "@/lib/utils";
-import { ProductSelectorDialog } from "@/features/products/ProductSelectorDialog";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Package, Plus, Search, Trash2 } from "lucide-react";
+
+import { BDrawer } from "@/shared/components/BDrawer";
+import { tnd } from "@/shared/bplus";
+import { UNITS } from "@/shared/lib/format";
+import { fetchActiveProducts } from "@/features/products/products.api";
+import { filterProducts } from "@/features/products/products.helpers";
 import type { Product } from "@/features/products/products.types";
-import { CATEGORIES, PRODUCT_TYPES, UNITS, formatTND } from "@/shared/lib/format";
-import { ChevronDown, Copy, Pencil, Plus, Trash2 } from "lucide-react";
-import { DimensionInput } from "@/components/ui/dimension-input";
-import { getQuoteLineFormulaParts, lineMm, mmPatch } from "./quote-calculations";
+import { lineMm } from "./quote-calculations";
+import { QUOTE_EDITOR_COPY } from "./quote-editor.copy";
 import type { QuoteLineDraft } from "./quote.types";
+
+const C = QUOTE_EDITOR_COPY.lines;
+
+/** Decimal parse of the prototype (`num`): comma or point, empty is 0. */
+export const parseDecimal = (v: string) => parseFloat(v.replace(/\s/g, "").replace(",", ".")) || 0;
+
+/**
+ * Text input bound to a number (prototype `.inp num` with inputmode): keeps what is typed ("12,5")
+ * and only resyncs when the value changes from outside (undo, unit change).
+ */
+export function DecimalInput({
+  value,
+  onValue,
+  blankZero,
+  ...props
+}: Omit<ComponentProps<"input">, "value" | "onChange"> & {
+  value: number;
+  onValue: (value: number) => void;
+  /** Show an empty field for 0 (prices, dimensions). */
+  blankZero?: boolean;
+}) {
+  const shown = (n: number) => (blankZero && !n ? "" : String(n));
+  const [text, setText] = useState(() => shown(value));
+  useEffect(() => {
+    if (parseDecimal(text) !== (value || 0)) setText(shown(value));
+    // Only react to outside changes of the number.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return (
+    <input
+      {...props}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onValue(parseDecimal(e.target.value));
+      }}
+    />
+  );
+}
+
+const needW = (l: QuoteLineDraft) => l.unit === "m2" || l.unit === "ml";
+const needH = (l: QuoteLineDraft) => l.unit === "m2";
+/** Width shown in the first mm field: the length for `ml` lines. */
+const widthMm = (l: QuoteLineDraft) => (l.unit === "ml" ? lineMm(l, "length") : lineMm(l, "width"));
+
+/** Units offered on a line: `forfait` only on old lines that already use it (D11.4). */
+const unitsFor = (l: QuoteLineDraft) =>
+  Object.entries(UNITS).filter(([k]) => k !== "forfait" || l.unit === "forfait");
+
+/** First missing required value of a line (prototype save check), or null. */
+export function lineError(l: QuoteLineDraft): string | null {
+  if (needW(l) && !widthMm(l)) return C.errWidth;
+  if (needH(l) && !lineMm(l, "height")) return C.errHeight;
+  if (!(Number(l.quantity) > 0)) return C.errQuantity;
+  if (!l.unit_price) return C.errPrice;
+  if (!l.description.trim()) return C.errDescription;
+  return null;
+}
+
+/** Patch for a unit change: dimensions the new unit does not use are cleared (prototype). */
+function unitPatch(l: QuoteLineDraft, unit: string): Partial<QuoteLineDraft> {
+  const w = needW(l) ? widthMm(l) || null : null;
+  const h = needH(l) ? lineMm(l, "height") || null : null;
+  if (unit === "m2") {
+    return {
+      unit,
+      width_mm: w,
+      height_mm: h,
+      length_mm: null,
+      width: (w ?? 0) / 1000,
+      height: (h ?? 0) / 1000,
+    };
+  }
+  if (unit === "ml") {
+    return {
+      unit,
+      length_mm: w,
+      width_mm: null,
+      height_mm: null,
+      width: (w ?? 0) / 1000,
+      height: 0,
+    };
+  }
+  return { unit, width_mm: null, height_mm: null, length_mm: null, width: 0, height: 0 };
+}
+
+/** Patch for a mm edit: `ml` stores its length, `m2` keeps both mm values in step. */
+function mmChange(l: QuoteLineDraft, dim: "w" | "h", mm: number): Partial<QuoteLineDraft> {
+  const v = mm > 0 ? Math.round(mm) : null;
+  if (dim === "w" && l.unit === "ml") return { length_mm: v, width: (v ?? 0) / 1000 };
+  if (dim === "w")
+    return { width_mm: v, width: (v ?? 0) / 1000, height_mm: lineMm(l, "height") || null };
+  return { height_mm: v, height: (v ?? 0) / 1000, width_mm: lineMm(l, "width") || null };
+}
 
 type QuoteLineEditorProps = {
   companyId?: string | null;
   lines: QuoteLineDraft[];
   lineTotals: number[];
-  onAddLine: () => void;
-  onAddProductLine: (product: Product) => void;
-  onDuplicateLine: (index: number) => void;
-  onRemoveLine: (index: number) => void;
-  onSetLine: (index: number, patch: Partial<QuoteLineDraft>) => void;
-};
-
-type QuoteLineCardProps = {
-  line: QuoteLineDraft;
-  index: number;
-  total: number;
-  isOpen: boolean;
-  onOpenChange: (index: number | null) => void;
-  onDuplicate: (index: number) => void;
+  /** Messages shown under each line after a save attempt. */
+  errors: (string | null)[];
+  missingLines: boolean;
+  /** Increments when a line was added: focus the first field of the last line. */
+  focusToken: number;
+  onAddFree: () => void;
+  onAddProduct: (product: Product) => void;
   onRemove: (index: number) => void;
   onSetLine: (index: number, patch: Partial<QuoteLineDraft>) => void;
 };
 
+/** "Lignes du devis" card (prototype quoteEditor drawLines + catalogue drawer). */
 export function QuoteLineEditor({
   companyId,
   lines,
   lineTotals,
-  onAddLine,
-  onAddProductLine,
-  onDuplicateLine,
-  onRemoveLine,
+  errors,
+  missingLines,
+  focusToken,
+  onAddFree,
+  onAddProduct,
+  onRemove,
   onSetLine,
 }: QuoteLineEditorProps) {
-  const [openIndex, setOpenIndex] = useState<number | null>(lines.length ? 0 : null);
-  const [selectorOpen, setSelectorOpen] = useState(false);
+  const [catalogueOpen, setCatalogueOpen] = useState(false);
+  const body = useRef<HTMLTableSectionElement>(null);
 
   useEffect(() => {
-    if (!lines.length) {
-      setOpenIndex(null);
-    } else if (openIndex !== null && openIndex >= lines.length) {
-      setOpenIndex(lines.length - 1);
-    }
-  }, [lines.length, openIndex]);
-
-  const handleAddLine = () => {
-    setOpenIndex(lines.length);
-    onAddLine();
-  };
-
-  const handleDuplicateLine = (index: number) => {
-    setOpenIndex(index + 1);
-    onDuplicateLine(index);
-  };
-
-  const handleRemoveLine = (index: number) => {
-    setOpenIndex((current) => {
-      if (lines.length <= 1) return null;
-      if (current === index) return Math.min(index, lines.length - 2);
-      if (current !== null && current > index) return current - 1;
-      return current;
-    });
-    onRemoveLine(index);
-  };
+    if (!focusToken) return;
+    const timer = setTimeout(() => {
+      const rows = body.current?.querySelectorAll("tr");
+      rows?.[rows.length - 1]?.querySelector<HTMLInputElement>("input:not([disabled])")?.focus();
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [focusToken]);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="font-semibold text-base">Lignes du devis</div>
-          <div className="text-sm text-muted-foreground">
-            {lines.length} {lines.length > 1 ? "lignes" : "ligne"} configurée
-          </div>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setSelectorOpen(true)}
+    <div className="mcard card-pad">
+      <div className="card-h">
+        <h2>{C.title}</h2>
+        <div className="head-actions">
+          <button
+            type="button"
+            className="btn"
             disabled={!companyId}
+            onClick={() => setCatalogueOpen(true)}
           >
-            <Plus className="size-4" />
-            Ajouter depuis le catalogue
-          </Button>
-          <Button size="sm" onClick={handleAddLine}>
-            <Plus className="size-4" />
-            Ajouter une ligne libre
-          </Button>
+            <Package className="i" aria-hidden="true" />
+            {C.addCatalogue}
+          </button>
+          <button type="button" className="btn" onClick={onAddFree}>
+            <Plus className="i" aria-hidden="true" />
+            {C.addFree}
+          </button>
         </div>
       </div>
-
-      <div className="space-y-2">
-        {lines.map((line, index) => (
-          <QuoteLineCard
-            key={index}
-            line={line}
-            index={index}
-            total={lineTotals[index] ?? 0}
-            isOpen={openIndex === index}
-            onOpenChange={(nextIndex) =>
-              setOpenIndex((current) => (current === nextIndex ? null : nextIndex))
-            }
-            onDuplicate={handleDuplicateLine}
-            onRemove={handleRemoveLine}
-            onSetLine={onSetLine}
-          />
-        ))}
-      </div>
-      <ProductSelectorDialog
+      <table className="tbl editor">
+        <tbody ref={body}>
+          {lines.map((l, i) => (
+            <LineRow
+              key={i}
+              line={l}
+              index={i}
+              total={lineTotals[i] ?? 0}
+              error={errors[i] ?? null}
+              onRemove={onRemove}
+              onSetLine={onSetLine}
+            />
+          ))}
+        </tbody>
+      </table>
+      <p className="muted" hidden={lines.length > 0} style={{ margin: "14px 0 0" }}>
+        {C.empty}
+      </p>
+      <span
+        className="err"
+        hidden={!missingLines || lines.length > 0}
+        style={{ color: "var(--late)", fontSize: 12.5 }}
+      >
+        {C.required}
+      </span>
+      <CatalogueDrawer
         companyId={companyId}
-        open={selectorOpen}
-        onOpenChange={setSelectorOpen}
-        onSelect={(product) => {
-          setOpenIndex(lines.length);
-          onAddProductLine(product);
+        open={catalogueOpen}
+        onOpenChange={setCatalogueOpen}
+        onSelect={(p) => {
+          setCatalogueOpen(false);
+          onAddProduct(p);
         }}
       />
     </div>
   );
 }
 
-function QuoteLineCard({
-  line,
-  index,
+function LineRow({
+  line: l,
+  index: i,
   total,
-  isOpen,
-  onOpenChange,
-  onDuplicate,
+  error,
   onRemove,
   onSetLine,
-}: QuoteLineCardProps) {
-  return (
-    <Card className={cn("overflow-hidden transition-colors", isOpen && "border-primary/40")}>
-      <QuoteLineSummary
-        line={line}
-        index={index}
-        total={total}
-        isOpen={isOpen}
-        onToggle={() => onOpenChange(index)}
-      />
-
-      {isOpen && (
-        <div className="border-t bg-muted/20 p-4 space-y-4">
-          <QuoteLineFields line={line} index={index} onSetLine={onSetLine} />
-          <QuoteLineFormula line={line} total={total} />
-          <QuoteLineActions
-            index={index}
-            onDone={() => onOpenChange(null)}
-            onDuplicate={onDuplicate}
-            onRemove={onRemove}
-          />
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function QuoteLineSummary({
-  line,
-  index,
-  total,
-  isOpen,
-  onToggle,
 }: {
   line: QuoteLineDraft;
   index: number;
   total: number;
-  isOpen: boolean;
-  onToggle: () => void;
-}) {
-  const description = line.description.trim() || "Aucune description";
-
-  return (
-    <div className="grid gap-3 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center">
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        onClick={onToggle}
-        className="flex min-w-0 items-start gap-3 text-start sm:col-span-2"
-      >
-        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-muted text-sm font-semibold text-muted-foreground">
-          {index + 1}
-        </span>
-        <span className="min-w-0 space-y-1">
-          <span className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="secondary">{line.category}</Badge>
-            <Badge variant="outline">{PRODUCT_TYPES[line.product_type] ?? line.product_type}</Badge>
-            <Badge variant="outline">{UNITS[line.unit] ?? line.unit}</Badge>
-          </span>
-          <span className="block truncate text-sm text-muted-foreground">{description}</span>
-        </span>
-      </button>
-
-      <div className="flex items-center justify-between gap-3 sm:justify-end">
-        <span className="text-xs font-medium text-muted-foreground sm:hidden">Total ligne</span>
-        <span className="text-base font-semibold tabular-nums text-foreground">
-          {formatTND(total)}
-        </span>
-      </div>
-
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={onToggle}
-        className="w-full sm:w-auto"
-      >
-        <Pencil className="size-4" />
-        Modifier
-        <ChevronDown className={cn("size-4 transition-transform", isOpen && "rotate-180")} />
-      </Button>
-    </div>
-  );
-}
-
-function QuoteLineFields({
-  line,
-  index,
-  onSetLine,
-}: {
-  line: QuoteLineDraft;
-  index: number;
+  error: string | null;
+  onRemove: (index: number) => void;
   onSetLine: (index: number, patch: Partial<QuoteLineDraft>) => void;
 }) {
-  const isArea = line.unit === "m2";
-  const isPiece = line.unit === "piece";
-
+  const lbl = (t: string) => <span className="lbl">{t}</span>;
+  const w = needW(l);
+  const h = needH(l);
   return (
-    <div className="space-y-4">
-      <div className="grid gap-1.5">
-        <Label>Facturé au</Label>
-        <Segmented
-          label="Unité de facturation"
-          block
-          value={line.unit}
-          onChange={(value) => onSetLine(index, { unit: value })}
-          options={Object.entries(UNITS).map(([value, label]) => ({ value, label }))}
+    <tr data-i={i}>
+      <td className="unit-td">
+        {lbl(C.unit)}
+        <div className="segc unit" role="group" aria-label={C.unit}>
+          {unitsFor(l).map(([k, v]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={k === l.unit}
+              onClick={() => k !== l.unit && onSetLine(i, unitPatch(l, k))}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      </td>
+      <td>
+        {lbl(C.width)}
+        <DecimalInput
+          className="inp num"
+          value={w ? widthMm(l) : 0}
+          onValue={(v) => onSetLine(i, mmChange(l, "w", v))}
+          blankZero
+          disabled={!w}
+          inputMode="numeric"
+          aria-label={C.widthAria}
+          placeholder={w ? "mm" : "—"}
         />
-      </div>
-
-      <Field label="Description / référence">
-        <Input
-          placeholder="Ex: Alu blanc RAL 9016, double vitrage 4/16/4..."
-          value={line.description}
-          onChange={(event) => onSetLine(index, { description: event.target.value })}
+      </td>
+      <td>
+        {lbl(C.height)}
+        <DecimalInput
+          className="inp num"
+          value={h ? lineMm(l, "height") : 0}
+          onValue={(v) => onSetLine(i, mmChange(l, "h", v))}
+          blankZero
+          disabled={!h}
+          inputMode="numeric"
+          aria-label={C.heightAria}
+          placeholder={h ? "mm" : "—"}
         />
-      </Field>
-
-      {isArea && (
-        <DimensionInput
-          id={`line-${index}-dim`}
-          width={mmText(lineMm(line, "width"))}
-          height={mmText(lineMm(line, "height"))}
-          onWidthChange={(value) => onSetLine(index, mmPatch(line, "width", value))}
-          onHeightChange={(value) => onSetLine(index, mmPatch(line, "height", value))}
+      </td>
+      <td>
+        {lbl(C.quantity)}
+        <DecimalInput
+          className="inp num"
+          value={Number(l.quantity) || 0}
+          onValue={(v) => onSetLine(i, { quantity: v })}
+          inputMode="decimal"
+          aria-label={C.quantity}
         />
-      )}
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {!isArea && !isPiece && (
-          <Field label="Longueur (mm)">
-            <Input
-              inputMode="numeric"
-              value={mmText(lineMm(line, "length"))}
-              placeholder="0"
-              onChange={(event) => onSetLine(index, mmPatch(line, "length", event.target.value))}
-            />
-          </Field>
-        )}
-
-        <Field label="Quantité">
-          <NumberInput
-            step="1"
-            min={1}
-            value={line.quantity}
-            onChange={(value) => onSetLine(index, { quantity: value })}
-          />
-        </Field>
-
-        <Field label={`Prix unitaire (TND / ${UNITS[line.unit] ?? line.unit})`}>
-          <NumberInput
-            step="0.001"
-            min={0}
-            value={line.unit_price}
-            placeholder="0.000"
-            onChange={(value) => onSetLine(index, { unit_price: value })}
-          />
-        </Field>
-      </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        <Field label="Catégorie">
-          <Select
-            value={line.category}
-            onValueChange={(value) => onSetLine(index, { category: value })}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CATEGORIES.map((category) => (
-                <SelectItem key={category} value={category}>
-                  {category}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-
-        <Field label="Type de produit">
-          <Select
-            value={line.product_type}
-            onValueChange={(value) => onSetLine(index, { product_type: value })}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(PRODUCT_TYPES).map(([key, value]) => (
-                <SelectItem key={key} value={key}>
-                  {value}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-      </div>
-    </div>
-  );
-}
-
-function QuoteLineFormula({ line, total }: { line: QuoteLineDraft; total: number }) {
-  const parts = getQuoteLineFormulaParts(line);
-
-  return (
-    <div className="rounded-md border bg-background p-3">
-      <div className="mb-2 text-xs font-medium text-muted-foreground">Calcul ligne</div>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {parts.map((part, index) => (
-          <div key={`${part.label}-${index}`} className="flex items-center gap-2">
-            {index > 0 && <span className="text-muted-foreground">x</span>}
-            <span className="rounded-md bg-muted px-2 py-1">
-              <span className="me-1 text-xs text-muted-foreground">{part.label}</span>
-              <span className="font-medium tabular-nums">
-                {formatFormulaValue(part.value)} {part.suffix}
-              </span>
-            </span>
-          </div>
-        ))}
-        <span className="text-muted-foreground">=</span>
-        <span className="rounded-md bg-primary/10 px-2 py-1 font-semibold tabular-nums text-primary">
-          {formatTND(total)}
+      </td>
+      <td>
+        {lbl(C.price)}
+        <DecimalInput
+          className="inp num"
+          value={Number(l.unit_price) || 0}
+          onValue={(v) => onSetLine(i, { unit_price: v })}
+          blankZero
+          inputMode="decimal"
+          aria-label={C.price}
+        />
+      </td>
+      <td className="amt num" data-tot="">
+        {tnd(total)}
+      </td>
+      <td style={{ alignSelf: "end" }}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-icon"
+          aria-label={C.remove}
+          onClick={() => onRemove(i)}
+        >
+          <Trash2 className="i" aria-hidden="true" />
+        </button>
+      </td>
+      <td className="desc">
+        {lbl(C.description)}
+        <input
+          className="inp"
+          value={l.description}
+          onChange={(e) => onSetLine(i, { description: e.target.value })}
+          aria-label={C.descriptionAria}
+          aria-invalid={error ? true : undefined}
+          placeholder={C.descriptionPlaceholder}
+        />
+        <span className="err" hidden={!error}>
+          {error}
         </span>
-      </div>
-    </div>
+      </td>
+    </tr>
   );
 }
 
-function QuoteLineActions({
-  index,
-  onDone,
-  onDuplicate,
-  onRemove,
+const CC = QUOTE_EDITOR_COPY.catalogue;
+
+/** Prototype "#addCat" drawer: search and pick an active catalogue product. */
+function CatalogueDrawer({
+  companyId,
+  open,
+  onOpenChange,
+  onSelect,
 }: {
-  index: number;
-  onDone: () => void;
-  onDuplicate: (index: number) => void;
-  onRemove: (index: number) => void;
+  companyId?: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSelect: (product: Product) => void;
 }) {
-  return (
-    <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="button" variant="secondary" size="sm" onClick={() => onDuplicate(index)}>
-          <Copy className="size-4" />
-          Dupliquer
-        </Button>
-        <Button type="button" variant="destructive" size="sm" onClick={() => onRemove(index)}>
-          <Trash2 className="size-4" />
-          Supprimer
-        </Button>
-      </div>
-      <Button type="button" size="sm" onClick={onDone}>
-        Terminer la ligne
-      </Button>
-    </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  const id = useId();
-  const child = isValidElement<{ id?: string }>(children)
-    ? cloneElement(children, { id: children.props.id ?? id })
-    : children;
-  const htmlFor = isValidElement<{ id?: string }>(children) ? (children.props.id ?? id) : undefined;
-  return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={htmlFor}>{label}</Label>
-      {child}
-    </div>
-  );
-}
-
-function NumberInput({
-  value,
-  onChange,
-  ...props
-}: Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type"> & {
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <Input
-      id="quote-line-editor-field"
-      {...props}
-      type="number"
-      value={value || ""}
-      onChange={(event) => onChange(Number(event.target.value))}
-    />
-  );
-}
-
-function formatFormulaValue(value: number) {
-  return Number(value || 0).toLocaleString("fr-FR", {
-    maximumFractionDigits: 3,
+  const [search, setSearch] = useState("");
+  const {
+    data: products = [],
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ["active-products", companyId],
+    enabled: open && !!companyId,
+    queryFn: () => fetchActiveProducts(companyId!),
   });
-}
+  const list = filterProducts(products, search, "active");
 
-function mmText(value: number) {
-  return value > 0 ? String(value) : "";
+  useEffect(() => {
+    if (open) setSearch("");
+  }, [open]);
+
+  return (
+    <BDrawer open={open} onOpenChange={onOpenChange} title={CC.title}>
+      <div className="search" style={{ height: 44, marginBottom: 10 }}>
+        <Search className="i" aria-hidden="true" />
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={CC.search}
+          aria-label={CC.search}
+          data-autofocus=""
+        />
+      </div>
+      <div>
+        {isLoading ? (
+          <p className="muted" role="status">
+            {CC.loading}
+          </p>
+        ) : error ? (
+          <p style={{ color: "var(--late)" }}>{CC.error}</p>
+        ) : list.length === 0 ? (
+          <p className="muted">{CC.empty}</p>
+        ) : (
+          list.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className="btn"
+              style={{
+                width: "100%",
+                justifyContent: "space-between",
+                height: "auto",
+                minHeight: 48,
+                marginBottom: 6,
+                textAlign: "start",
+              }}
+              onClick={() => onSelect(p)}
+            >
+              <span>
+                {p.name}
+                <small className="muted" style={{ display: "block" }}>
+                  {p.product_type} · {UNITS[p.unit] ?? p.unit}
+                </small>
+              </span>
+              <span className="num">{tnd(p.base_price)}</span>
+            </button>
+          ))
+        )}
+      </div>
+    </BDrawer>
+  );
 }

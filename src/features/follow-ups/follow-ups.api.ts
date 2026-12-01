@@ -1,32 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { FollowUpInsert, FollowUpRow } from "./follow-ups.types";
 
-/** Open (unpaid) invoices that may need a follow-up. */
-export async function fetchFollowUpInvoices(companyId: string) {
-  const { data, error } = await supabase
-    .from("invoices")
-    .select(
-      "id, invoice_number, total, balance, paid, due_date, status, customers(id,name,phone,whatsapp)",
-    )
-    .eq("company_id", companyId)
-    .is("cancelled_at", null)
-    .neq("status", "paid");
-  if (error) throw error;
-  return data ?? [];
-}
-
-/** Sent quotes awaiting a client response. */
-export async function fetchFollowUpQuotes(companyId: string) {
-  const { data, error } = await supabase
-    .from("quotes")
-    .select("id, quote_number, total, status, created_at, customers(id,name,phone,whatsapp)")
-    .eq("company_id", companyId)
-    .is("archived_at", null)
-    .eq("status", "sent");
-  if (error) throw error;
-  return data ?? [];
-}
-
 /** All logged follow-ups for a company, newest first. */
 export async function fetchFollowUps(companyId: string): Promise<FollowUpRow[]> {
   const { data, error } = await supabase
@@ -59,6 +33,17 @@ export async function createFollowUp(payload: FollowUpInsert) {
   if (error) throw error;
   if (!data) throw new Error("Failed to create follow-up");
   return data;
+}
+
+/**
+ * Records a contact the user confirmed ("Contact effectué ? Oui"): a follow-up row, then its
+ * sent time (create_follow_up has no sent_at argument).
+ */
+export async function recordContact(payload: FollowUpInsert) {
+  const row = await createFollowUp(payload);
+  const id = (row as { id?: string }).id;
+  if (id) await updateFollowUp(id, { sent_at: new Date().toISOString() });
+  return row;
 }
 
 /** Update an existing follow-up using secure RPC. */

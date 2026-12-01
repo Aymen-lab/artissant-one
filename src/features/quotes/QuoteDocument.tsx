@@ -1,149 +1,283 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { formatDate, formatTND, PRODUCT_TYPES, UNITS } from "@/shared/lib/format";
-import { QUOTE_STATUSES, type QuoteStatus } from "./quote-status";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { useQuery } from "@tanstack/react-query";
+import { UNITS } from "@/shared/lib/format";
+import { tnd } from "@/shared/bplus";
+import {
+  a4Props,
+  fromCompany,
+  fromSnapshot,
+  partyFromCompany,
+  partyFromSnapshot,
+  type DocSettings,
+} from "@/shared/documents/doc-settings";
+import { DocBrand, DocFooter, DocStamp } from "@/shared/documents/DocParts";
+import { amountWords } from "./amount-words";
+import { lineDims, lineLabel } from "./quote-line-format";
+import { fetchRevisionLayout } from "./quote-revisions.api";
 
-type QuoteDocumentProps = {
-  quote: any;
-  lines: any[];
-  company: any;
-  status: QuoteStatus;
+// The A4 quote (prototype docs.js docModel("q") + docHTML), on the stored quote, lines and company.
+// A quote whose current revision was offered or accepted prints that revision's frozen letterhead;
+// a draft prints the current company settings.
+
+type Row = Record<string, any>;
+
+export type QuoteDocumentProps = {
+  quote: Row;
+  lines: Row[];
+  company: Row | null | undefined;
+  /** Revision shown after the number ("· R2"); omitted for the first version. */
+  revisionNo?: number | null;
+  /** Root quote number for an amendment ("Avenant au devis …"). */
+  parentNumber?: string | null;
+  /** Overrides the letterhead (settings page preview). */
+  settings?: DocSettings;
+  /** One h1 per page: an on-screen preview demotes the document title. */
+  heading?: 1 | 2;
 };
 
-export function QuoteDocument({ quote: q, lines, company, status }: QuoteDocumentProps) {
+/** Letterhead and issuer: the current revision's snapshot once offered/accepted, else current. */
+function useQuoteLayout(q: Row, company: Row | null | undefined, override?: DocSettings) {
+  const revisionId: string | null = override ? null : (q.current_revision_id ?? null);
+  const { data: rev } = useQuery({
+    queryKey: ["quote-revision-layout", revisionId],
+    enabled: !!revisionId,
+    queryFn: () => fetchRevisionLayout(revisionId!),
+  });
+  const frozen =
+    rev && ["offered", "accepted"].includes(rev.status) && rev.layout_snapshot
+      ? rev.layout_snapshot
+      : null;
+  return {
+    s: override ?? (frozen ? fromSnapshot(frozen) : fromCompany(company)),
+    party: (frozen && partyFromSnapshot(frozen)) || partyFromCompany(company),
+  };
+}
+
+const ddate = (d: string | null | undefined) =>
+  d ? d.slice(0, 10).split("-").reverse().join("/") : "—";
+
+const qty = (v: unknown) => Number(v ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: 3 });
+
+export function QuoteDocument({
+  quote: q,
+  lines,
+  company,
+  revisionNo,
+  parentNumber,
+  settings,
+  heading = 1,
+}: QuoteDocumentProps) {
+  const { s, party: C } = useQuoteLayout(q, company, settings);
+  const c = q.customers ?? {};
+  const amendment = q.quote_type === "amendment";
+  const no = `${q.quote_number}${revisionNo && revisionNo > 1 ? ` · R${revisionNo}` : ""}`;
+  const discount = Number(q.discount || 0);
+  const transport = Number(q.transport || 0);
+  const pose = Number(q.installation || 0);
+  const sub = Number(q.subtotal || 0);
+  const ht = q.tax_base != null ? Number(q.tax_base) : sub - discount + transport + pose;
+  const ttc = Number(q.total || 0);
+  const advReq = Number(q.advance_request_amount || 0);
+  const unit = (l: Row) =>
+    (UNITS[l.unit] ?? l.unit) +
+    (Number(l.quantity) > 1 && (l.unit === "piece" || l.unit === "forfait") ? "s" : "");
+  const minor: [string, number][] = [
+    ["Total brut HT", sub],
+    ...(discount ? [["Remise", -discount] as [string, number]] : []),
+    ...(transport ? [["Transport", transport] as [string, number]] : []),
+    ...(pose ? [["Pose", pose] as [string, number]] : []),
+    ["Total HT", ht],
+    [`TVA ${Number(q.tax_rate ?? 0)} %`, Number(q.tax_amount || 0)],
+  ];
+  const terms = [q.customer_notes, q.conditions || C.terms].filter(Boolean).join(" ");
+
   return (
-    <Card className="print-area">
-      <CardContent className="p-8 space-y-6">
-        <div className="flex justify-between items-start gap-6 flex-wrap">
-          <div>
-            <div className="text-2xl font-display font-semibold text-primary">{company?.name}</div>
-            <div className="text-xs text-muted-foreground whitespace-pre-line">
-              {company?.address}
+    <article {...a4Props(s)}>
+      {q.status === "draft" && (
+        <div className="d-wm" aria-hidden="true">
+          BROUILLON
+        </div>
+      )}
+      <header className="d-hd">
+        <DocBrand settings={s} party={C} />
+        <div className="d-title">
+          <h1 aria-level={heading}>{amendment ? "Avenant" : "Devis"}</h1>
+          <dl className="d-meta">
+            <dt>N°</dt>
+            <dd>
+              <b>{no}</b>
+            </dd>
+            <dt>Date</dt>
+            <dd>{ddate(q.created_at)}</dd>
+            <dt>Valable jusqu'au</dt>
+            <dd>{ddate(q.valid_until)}</dd>
+            {amendment && parentNumber && (
+              <>
+                <dt>Référence</dt>
+                <dd>Avenant au devis {parentNumber}</dd>
+              </>
+            )}
+          </dl>
+        </div>
+      </header>
+      <section className="d-parties">
+        <div>
+          <span className="d-lab">Client</span>
+          <b>{c.legal_name || c.name}</b>
+          <br />
+          {c.address}
+          {c.tax_id && (
+            <>
               <br />
-              {company?.phone}
-              {company?.email ? ` • ${company.email}` : ""}
-            </div>
-          </div>
-          <div className="text-end">
-            <div className="font-display font-semibold text-xl">DEVIS</div>
-            <div className="text-sm">{q.quote_number}</div>
-            <div className="text-xs text-muted-foreground">{formatDate(q.created_at)}</div>
-            <Badge className="mt-2">{QUOTE_STATUSES[status]}</Badge>
-          </div>
+              MF {c.tax_id}
+            </>
+          )}
+          <br />
+          Tél. {c.phone}
         </div>
-
-        <div className="grid sm:grid-cols-2 gap-4 text-sm">
-          <div className="bg-muted/40 rounded-lg p-3">
-            <div className="text-xs uppercase text-muted-foreground mb-1">Client</div>
-            <div className="font-semibold">{q.customers?.name}</div>
-            <div className="text-xs">
-              {q.customers?.phone}
-              {q.customers?.whatsapp ? ` • ${q.customers.whatsapp}` : ""}
-            </div>
-            <div className="text-xs">{q.customers?.address}</div>
-          </div>
-          <div className="bg-muted/40 rounded-lg p-3">
-            <div className="text-xs uppercase text-muted-foreground mb-1">Projet</div>
-            <div className="font-semibold">{q.project_name || "—"}</div>
-          </div>
+        <div>
+          <span className="d-lab">Chantier</span>
+          <b>{q.project_name}</b>
+          <br />
+          {q.installation_address || ""}
         </div>
-
-        <table className="w-full text-sm">
-          <thead className="bg-primary text-primary-foreground">
-            <tr>
-              <th className="p-2 text-start">Désignation</th>
-              <th className="p-2 text-end">Dim.</th>
-              <th className="p-2 text-end">Qté</th>
-              <th className="p-2 text-end">PU</th>
-              <th className="p-2 text-end">Total</th>
+      </section>
+      <table className="d-tbl">
+        <thead>
+          <tr>
+            <th className="d-n">N°</th>
+            <th>Désignation</th>
+            <th>Dimensions</th>
+            <th className="r">Quantité</th>
+            <th className="r">P.U. HT</th>
+            <th className="r">Total HT</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l, i) => (
+            <tr key={l.id ?? i}>
+              <td className="d-n">{i + 1}</td>
+              <td>
+                <b>{lineLabel(l)}</b>
+              </td>
+              <td>{lineDims(l)}</td>
+              <td className="r">
+                {qty(l.quantity)} {unit(l)}
+              </td>
+              <td className="r">{tnd(l.unit_price)}</td>
+              <td className="r">{tnd(l.total)}</td>
             </tr>
-          </thead>
-          <tbody>
-            {lines.map((l: any) => (
-              <tr key={l.id} className="border-b">
-                <td className="p-2">
-                  <div className="font-medium">
-                    {PRODUCT_TYPES[l.product_type] ?? l.product_type} — {l.category}
-                  </div>
-                  <div className="text-xs text-muted-foreground">{l.description}</div>
-                </td>
-                <td className="p-2 text-end text-xs">
-                  {l.unit === "m2"
-                    ? `${l.width}×${l.height}`
-                    : l.unit === "ml"
-                      ? `${l.width}m`
-                      : "—"}
-                </td>
-                <td className="p-2 text-end">
-                  {l.quantity} {UNITS[l.unit] ?? l.unit}
-                </td>
-                <td className="p-2 text-end">{formatTND(l.unit_price)}</td>
-                <td className="p-2 text-end font-medium">{formatTND(l.total)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <div className="flex justify-end">
-          <div className="w-full sm:w-72 text-sm space-y-1">
-            <div className="flex justify-between">
-              <span>Sous-total HT</span>
-              <span>{formatTND(q.subtotal)}</span>
-            </div>
-            {!!q.discount && (
-              <div className="flex justify-between text-muted-foreground">
-                <span>Remise</span>
-                <span>-{formatTND(q.discount)}</span>
-              </div>
-            )}
-            {!!q.transport && (
-              <div className="flex justify-between text-muted-foreground">
-                <span>Transport</span>
-                <span>{formatTND(q.transport)}</span>
-              </div>
-            )}
-            {!!q.installation && (
-              <div className="flex justify-between text-muted-foreground">
-                <span>Pose</span>
-                <span>{formatTND(q.installation)}</span>
-              </div>
-            )}
-            <div className="flex justify-between text-muted-foreground">
-              <span>TVA ({q.tax_rate}%)</span>
-              <span>{formatTND(q.tax_amount)}</span>
-            </div>
-            <div className="flex justify-between text-lg font-semibold font-display pt-2 border-t">
-              <span>Total TTC</span>
-              <span className="text-accent">{formatTND(q.total)}</span>
-            </div>
-          </div>
+          ))}
+        </tbody>
+      </table>
+      <div className="d-sum">
+        <div className="d-words">
+          {s.words && (
+            <>
+              <span className="d-lab">Arrêté le présent devis à la somme de</span>
+              {amountWords(ttc)} toutes taxes comprises.
+            </>
+          )}
         </div>
+        <div>
+          <table className="d-tot">
+            <tbody>
+              {minor.map(([k, v]) => (
+                <tr key={k} className={k === "Total HT" ? "d-strong" : undefined}>
+                  <td>{k}</td>
+                  <td className="r">{v < 0 ? `− ${tnd(-v)}` : tnd(v)}</td>
+                </tr>
+              ))}
+              <tr className="d-final">
+                <td>Total TTC</td>
+                <td className="r">{tnd(ttc)} TND</td>
+              </tr>
+              {advReq > 0 && (
+                <tr>
+                  <td>
+                    Acompte demandé
+                    {q.advance_request_mode === "percent"
+                      ? ` (${Number(q.advance_request_value ?? 0)} %)`
+                      : ""}
+                  </td>
+                  <td className="r">{tnd(advReq)}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          <p className="d-due">Offre valable jusqu'au {ddate(q.valid_until)}</p>
+        </div>
+      </div>
+      {terms && (
+        <div className="d-terms">
+          <span className="d-lab">Conditions</span>
+          {terms}
+        </div>
+      )}
+      <div className="d-sign">
+        <DocStamp settings={s} />
+        <div>
+          <span className="d-lab">Bon pour accord · date et signature du client</span>
+        </div>
+      </div>
+      <DocFooter settings={s} party={C} />
+    </article>
+  );
+}
 
-        {(q.customer_notes || q.conditions || q.valid_until || q.advance_request_amount) && (
-          <div className="text-xs text-muted-foreground space-y-2 pt-4 border-t">
-            {q.customer_notes && (
-              <div className="whitespace-pre-line">
-                <b>Notes :</b> {q.customer_notes}
-              </div>
-            )}
-            {q.advance_request_amount != null && Number(q.advance_request_amount) > 0 && (
-              <div>
-                <b>Acompte demandé à la commande :</b> {formatTND(q.advance_request_amount)}
-              </div>
-            )}
-            {q.valid_until && (
-              <div>
-                <b>Valable jusqu'au :</b> {new Date(q.valid_until).toLocaleDateString("fr-FR")}
-              </div>
-            )}
-            {q.conditions && (
-              <div>
-                <b>Conditions :</b> {q.conditions}
-              </div>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+/** Prototype docSheet() + fitSheets(): the A4 scaled down to the available width. */
+export function DocSheet(props: QuoteDocumentProps) {
+  const wrap = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const w = wrap.current;
+    if (!w) return;
+    const fit = () => {
+      const a = w.firstElementChild as HTMLElement | null;
+      if (!a) return;
+      a.style.transform = "";
+      const k = Math.min(1, w.clientWidth / a.offsetWidth);
+      a.style.transform = `scale(${k})`;
+      w.style.height = `${a.offsetHeight * k}px`;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(w);
+    return () => ro.disconnect();
+  });
+  return (
+    <div className="sheet-wrap" ref={wrap}>
+      <QuoteDocument {...props} />
+    </div>
+  );
+}
+
+/**
+ * Prototype printDoc(): while `open`, the A4 alone in #printArea and the browser print dialog;
+ * `onDone` runs after printing.
+ */
+export function QuotePrintArea({
+  open,
+  onDone,
+  ...props
+}: QuoteDocumentProps & { open: boolean; onDone: () => void }) {
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    if (!open) return;
+    const after = () => done.current();
+    window.addEventListener("afterprint", after);
+    const timer = setTimeout(() => window.print(), 50);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("afterprint", after);
+    };
+  }, [open]);
+  if (!open) return null;
+  return createPortal(
+    <div id="printArea" className="print-area">
+      <QuoteDocument {...props} />
+    </div>,
+    document.body,
   );
 }

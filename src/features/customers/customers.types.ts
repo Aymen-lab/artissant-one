@@ -62,13 +62,38 @@ type InvoiceRow = Database["public"]["Tables"]["invoices"]["Row"];
 type PaymentRow = Database["public"]["Tables"]["payments"]["Row"];
 
 export type CustomerPayment = PaymentRow & {
-  invoices: { customer_id: string; invoice_number: string } | null;
+  invoices: { invoice_number: string | null } | null;
+  quotes: { quote_number: string | null } | null;
 };
 
 export type CustomerWorkspace = {
   customer: Customer | null;
+  /** Root quotes and their amendments (archived excluded). */
   quotes: QuoteRow[];
   invoices: InvoiceRow[];
+  /** Every payment of the customer, whatever its state (the tab shows rejected and corrected too). */
   payments: CustomerPayment[];
-  deliveryNotes: any[];
 };
+
+/** Quote fields used for the list figures (prototype custQuotes / custMoney). */
+export type CustomerQuoteFigures = Pick<
+  QuoteRow,
+  "customer_id" | "status" | "total" | "current_contract_amount" | "parent_quote_id"
+>;
+
+/** Invoice fields used for the list figures. */
+export type CustomerInvoiceFigures = Pick<
+  InvoiceRow,
+  | "customer_id"
+  | "status"
+  | "total"
+  | "paid"
+  | "balance"
+  | "due_date"
+  | "cancelled_at"
+  | "created_at"
+  | "issue_state"
+>;
+
+/** Per-customer figures of the Clients list: root quote count, balance and late balance. */
+export type CustomerListFigures = { quotes: number; rest: number; late: number };

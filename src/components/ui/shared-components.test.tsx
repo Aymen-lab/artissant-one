@@ -45,25 +45,28 @@ afterEach(() => {
 });
 
 describe("StateChip", () => {
-  it("shows the label and an icon on a neutral outline for commercial states", () => {
+  it("shows the label as a tinted status (prototype .st), accepted in green", () => {
     render(<StateChip state={QUOTE_STATE.accepted} />);
     const chip = screen.getByText("Accepté").parentElement!;
-    expect(chip.className).toContain("border-line-strong");
-    expect(chip.querySelector("svg")).not.toBeNull();
+    expect(chip.className).toBe("st ok");
+    expect(chip.querySelector("svg")).toBeNull();
   });
 
   it("uses the fault tone only for faults and prefixes the dimension", () => {
     render(<StateChip state={INVOICE_STATE.overdue} kind="Facture" />);
     const chip = screen.getByText("En retard").parentElement!;
-    expect(chip.className).toContain("border-red");
+    expect(chip.className).toBe("st fault");
     expect(within(chip).getByText("Facture")).toBeTruthy();
   });
 
-  it("strikes through reversed money", () => {
+  it('shows corrected money as a neutral "Corrigé"', () => {
     render(<StateChip state={PAYMENT_STATE.reversed} />);
-    expect(screen.getByText("Annulé (correction)").parentElement!.className).toContain(
-      "line-through",
-    );
+    expect(screen.getByText("Corrigé").parentElement!.className).toBe("st neutral");
+  });
+
+  it("draws drafts as a dashed ghost", () => {
+    render(<StateChip state={QUOTE_STATE.draft} />);
+    expect(screen.getByText("Brouillon").parentElement!.className).toBe("st ghost");
   });
 });
 
@@ -160,12 +163,12 @@ describe("MoneyCard", () => {
     expect(card.textContent).toMatch(/3\s?040,000/);
   });
 
-  it("draws no rejected segment: only collected and pending fill the line", () => {
+  it("splits the contract into collected, pending and uncovered; a rejection is uncovered", () => {
     const { container } = render(<SettlementLine contract={100} collected={25} pending={50} />);
-    const segments = container.firstElementChild!.children;
-    expect(segments.length).toBe(2);
-    expect((segments[0] as HTMLElement).style.width).toBe("25%");
-    expect((segments[1] as HTMLElement).className).toContain("hatch-pending");
+    const segments = [...container.firstElementChild!.children] as HTMLElement[];
+    expect(segments.length).toBe(3);
+    expect(segments.map((s) => s.style.flex.split(" ")[0])).toEqual(["25", "50", "25"]);
+    expect(segments[1].className).toContain("hatch-pending");
   });
 });
 
@@ -215,15 +218,18 @@ describe("SheetForm", () => {
     expect(within(dialog).getByRole("button", { name: "Enregistrer" })).toBeTruthy();
   });
 
-  it("opens as a bottom sheet below 768 px", () => {
+  it("uses the prototype drawer markup (side panel, bottom sheet up to 860 px via CSS)", () => {
     setViewport(390);
     render(
-      <SheetForm open onOpenChange={() => {}} title="Nouveau client">
+      <SheetForm open onOpenChange={() => {}} title="Nouveau client" footer={<button>OK</button>}>
         <p>Corps</p>
       </SheetForm>,
     );
     const dialog = screen.getByRole("dialog", { name: "Nouveau client" });
-    expect(dialog.hasAttribute("data-vaul-drawer")).toBe(true);
+    expect(dialog.classList.contains("drawer")).toBe(true);
+    expect(dialog.querySelector(".d-head h2")?.textContent).toBe("Nouveau client");
+    expect(dialog.querySelector(".d-body .form")).not.toBeNull();
+    expect(dialog.querySelector(".d-foot button")?.textContent).toBe("OK");
   });
 
   it("renders nothing focusable while closed", () => {

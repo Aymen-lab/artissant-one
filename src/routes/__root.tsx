@@ -78,17 +78,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      // Two faces carry first paint: body text and condensed titles/figures (T129).
+      // One variable Inter face carries first paint (T129, D13.1).
       {
         rel: "preload",
-        href: "/fonts/barlow-400-latin.woff2",
-        as: "font",
-        type: "font/woff2",
-        crossOrigin: "anonymous",
-      },
-      {
-        rel: "preload",
-        href: "/fonts/barlow-semi-condensed-600-latin.woff2",
+        href: "/fonts/inter-latin.woff2",
         as: "font",
         type: "font/woff2",
         crossOrigin: "anonymous",
@@ -121,7 +114,11 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <Outlet />
-        <Toaster position="top-center" />
+        <Toaster
+          position="bottom-center"
+          offset={22}
+          mobileOffset={{ bottom: "calc(76px + env(safe-area-inset-bottom))" }}
+        />
       </AuthProvider>
     </QueryClientProvider>
   );

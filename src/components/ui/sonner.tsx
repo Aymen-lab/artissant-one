@@ -27,13 +27,14 @@ const Toaster = ({ ...props }: ToasterProps) => {
         containerAriaLabel="Notifications"
         toastOptions={{
           classNames: {
+            // Prototype `.toast`: black at the bottom; "Annuler" in light blue (see toastUndo).
             toast:
-              "group toast group-[.toaster]:rounded-sm group-[.toaster]:border-[1.5px] group-[.toaster]:border-ink group-[.toaster]:bg-paper group-[.toaster]:text-ink group-[.toaster]:font-sans group-[.toaster]:shadow-overlay",
-            description: "group-[.toast]:text-muted-foreground",
-            actionButton: "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-            cancelButton: "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
-            error: "group-[.toaster]:border-red",
-            success: "group-[.toaster]:border-teal",
+              "group toast group-[.toaster]:gap-2 group-[.toaster]:rounded-[9px] group-[.toaster]:border-0 group-[.toaster]:bg-black group-[.toaster]:px-3.5 group-[.toaster]:py-2.5 group-[.toaster]:font-sans group-[.toaster]:text-sm group-[.toaster]:font-medium group-[.toaster]:text-paper group-[.toaster]:shadow-overlay",
+            description: "group-[.toast]:text-rail-text",
+            actionButton:
+              "group-[.toast]:!h-8 group-[.toast]:!bg-transparent group-[.toast]:!px-2 group-[.toast]:!text-sm group-[.toast]:!font-semibold group-[.toast]:!text-[#9DB8FF]",
+            cancelButton: "group-[.toast]:bg-transparent group-[.toast]:text-rail-text",
+            icon: "group-[.toast]:hidden",
           },
         }}
         {...props}

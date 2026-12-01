@@ -5,7 +5,7 @@ import { horizontalOverflow } from "./fixtures/no-overflow";
 import { settled } from "./fixtures/page-ready";
 import { expect, test } from "./fixtures/tap-counter";
 
-// T140 (UXR-001, UXR-012, UXR-013, UXR-014): Phase 1B experience acceptance on the shell.
+// T140 (UXR-001, UXR-012, UXR-013, UXR-014): experience acceptance on the B+ shell (D13.2).
 test.use({ storageState: storageStateFor("atlas-owner") });
 test.describe.configure({ timeout: 90_000 });
 
@@ -13,7 +13,9 @@ const LIST_ROUTES = [
   "/dashboard",
   "/customers",
   "/quotes",
+  "/work",
   "/invoices",
+  "/payments",
   "/follow-ups",
   "/delivery-notes",
   "/settings/catalogue",
@@ -26,14 +28,27 @@ const BOTTOM: { label: string; path: RegExp }[] = [
 ];
 const MORE: { label: string; path: RegExp }[] = [
   { label: "Actions", path: /\/follow-ups$/ },
+  { label: "Travaux", path: /\/work$/ },
+  { label: "Paiements", path: /\/payments$/ },
+  { label: "Bons de livraison", path: /\/delivery-notes$/ },
   { label: "Catalogue", path: /\/settings\/catalogue$/ },
-  { label: "Documents", path: /\/delivery-notes$/ },
   { label: "Paramètres", path: /\/settings$/ },
 ];
+// D13.2 sidebar, in prototype order.
+const SIDEBAR = [
+  "Accueil",
+  "Actions",
+  "Clients",
+  "Devis",
+  "Travaux",
+  "Factures",
+  "Paiements",
+  "Bons de livraison",
+  "Catalogue",
+  "Paramètres",
+];
 
-const isMobile = (name: string) => name.startsWith("mobile");
-const bottomBar = (page: Page) =>
-  page.getByRole("navigation", { name: "Navigation principale" }).last();
+const bottomBar = (page: Page) => page.getByRole("navigation", { name: "Navigation", exact: true });
 
 test.describe("mobile shell", () => {
   test.skip(({ isMobile }) => !isMobile, "bottom bar is mobile only");
@@ -109,18 +124,13 @@ test.describe("mobile shell", () => {
 test.describe("desktop shell", () => {
   test.skip(({ isMobile }) => isMobile, "rail is desktop only");
 
-  test("the rail holds the six modules and marks the current one", async ({ page }) => {
+  test("the sidebar holds the ten modules in order and marks the current one", async ({ page }) => {
     await page.goto("/quotes");
     await settled(page);
-    const rail = page.getByRole("navigation", { name: "Navigation principale" }).first();
-    for (const label of ["Accueil", "Clients", "Devis", "Factures", "Actions"]) {
-      await expect(rail.getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible();
-    }
-    await expect(page.getByRole("link", { name: "Paramètres", exact: true })).toBeVisible();
-    await expect(rail.getByRole("link", { name: "Devis", exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    const side = page.getByRole("complementary", { name: "Navigation principale" });
+    const labels = await side.locator("nav a").allInnerTexts();
+    expect(labels.map((l) => l.split("\n")[0].trim())).toEqual(SIDEBAR);
+    await expect(side.locator('nav a[aria-current="page"]')).toHaveText(/^Devis/);
   });
 });
 
@@ -151,6 +161,9 @@ test.describe("every width", () => {
       await settled(page);
       const result = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+        // Customer initials tiles are decorative (aria-hidden) and the name text sits next to
+        // them: WCAG 1.4.3 exempts pure decoration from contrast.
+        .exclude('.logo[aria-hidden="true"]')
         .analyze();
       const blocking = result.violations.filter((v) =>
         [
@@ -171,9 +184,7 @@ test.describe("every width", () => {
     }
   });
 
-  test("quickstart gate: Tab shows the 2 px teal focus ring and no PVALUX remains", async ({
-    page,
-  }) => {
+  test("quickstart gate: Tab shows the 2 px focus ring and no PVALUX remains", async ({ page }) => {
     test.setTimeout(180_000);
     for (const route of LIST_ROUTES) {
       await page.goto(route);
@@ -197,14 +208,16 @@ test.describe("every width", () => {
       expect(ring, `Tab ${i + 1}`).not.toBeNull();
       expect(ring!.style).toBe("solid");
       expect(ring!.width).toBe("2px");
-      // --teal (#0E7C66), reported in its OKLCH source form.
-      expect(ring!.color).toMatch(/^(oklch\(0\.5246 0\.0966 174\.06\)|rgb\(14, 124, 102\))$/);
+      // B+ (D13): --black (#111111) on light surfaces, --rail-ink (#F3F6FB) in the navy sidebar,
+      // reported in OKLCH source form or as rgb().
+      expect(ring!.color).toMatch(
+        /^(oklch\(0\.1776 0 0\)|rgb\(17, 17, 17\)|oklch\(0\.9723 0\.0074 260\.73\)|rgb\(243, 246, 251\))$/,
+      );
     }
   });
 
   test("redirects keep old links working", async ({ page }) => {
     for (const [from, to] of [
-      ["/work", /\/quotes\?filter=accepted$/],
       ["/products", /\/settings\/catalogue$/],
       ["/home", /\/dashboard$/],
       ["/actions", /\/follow-ups$/],
@@ -215,41 +228,48 @@ test.describe("every width", () => {
   });
 
   test("list filters survive opening a record and coming back", async ({ page }) => {
+    const accepted = page.getByRole("tab", { name: /^Acceptés/ });
     await page.goto("/quotes?filter=accepted");
     await settled(page);
-    await expect(page.getByRole("button", { name: /^Acceptés/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await page.locator('section[aria-label="Liste des devis"] li a').first().click();
+    await expect(accepted).toHaveAttribute("aria-selected", "true");
+    // Rows open the quote on click at every width (the "Action" link is desktop only).
+    await page.locator("table.tbl tbody tr.row").first().click();
     await expect(page).toHaveURL(/\/quotes\/[0-9a-f-]{36}/);
     await settled(page);
     await page.goBack();
     await expect(page).toHaveURL(/filter=accepted/);
-    await expect(page.getByRole("button", { name: /^Acceptés/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(accepted).toHaveAttribute("aria-selected", "true");
   });
 
-  test("quote header: the primary action and the next step agree", async ({ page }) => {
+  test("quote header: one primary action, and it is the list's next step", async ({ page }) => {
     await page.goto("/quotes");
     await settled(page);
-    const links = page.locator('section[aria-label="Liste des devis"] li a[href^="/quotes/"]');
-    const count = Math.min(await links.count(), 4);
+    // Prototype rule: the "Action" column and the detail's single black button share one next step.
+    // The column is hidden on phones; its links are still in the DOM.
+    const actions = page.locator('table.tbl tbody tr.row a[href^="/quotes/"]');
+    const count = Math.min(await actions.count(), 4);
     expect(count).toBeGreaterThan(0);
+    const steps: { href: string; label: string }[] = [];
     for (let i = 0; i < count; i++) {
-      await page.goto("/quotes");
+      const link = actions.nth(i);
+      steps.push({
+        href: (await link.getAttribute("href"))!,
+        label: (await link.textContent())!.trim(),
+      });
+    }
+    for (const { href, label } of steps) {
+      await page.goto(href);
       await settled(page);
-      await links.nth(i).click();
-      await settled(page);
-      const summary = page.getByRole("region", { name: "Synthèse du devis" });
-      const step = (await summary.getByTestId("next-step").innerText()).trim();
-      const primary = summary.getByTestId("primary-action");
-      // One primary at most; when present, the next-step text is its label (T135).
-      expect(await primary.count()).toBeLessThanOrEqual(1);
-      if ((await primary.count()) === 1) expect((await primary.innerText()).trim()).toBe(step);
-      else expect(step.length).toBeGreaterThan(0);
+      const primary = page
+        .locator("header.bar .btn-dark, .dhead .btn-dark")
+        .filter({ visible: true });
+      if (label === "Voir le devis") {
+        // Nothing to do on this quote (archived or invoiced and paid): no primary at all.
+        await expect(primary, href).toHaveCount(0);
+        continue;
+      }
+      await expect(primary, href).toHaveCount(1);
+      await expect(primary, href).toHaveText(label);
     }
   });
 });

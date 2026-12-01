@@ -90,7 +90,42 @@ Scores are from 1 to 5. They are my synthesis after the fixes, and §6 records t
 
 ## 6. Independent final challenge
 
-*Added when the final challenger reports.*
+The challenger was an isolated design director. Its image reader returned placeholders, so it measured the live DOM with Playwright instead.
+
+**Verdict: "not yet".** Heuristics 27/40 (Good band). Its criterion scores are lower than my §5 synthesis, and they take precedence:
+
+| Criterion | Score |
+|---|---|
+| Workflow | 4 |
+| Hierarchy | 3 |
+| Density | 3 |
+| Colour and brand | 3 |
+| Typography | 3 |
+| Mobile | 3 |
+| Financial consistency | 4 |
+| Accessibility | 3 |
+| Premium quality | 3 |
+
+**Professional**: yes. **Undecorated**: mostly. **Distinctive**: partly, because the signature is drawn too small. **Compact on the phone**: no.
+
+Open P1 items (must be fixed before the design is called final):
+1. **Mobile density.** Home rows are about 190 px tall, so only one urgent row shows on the first screen at 390×844, and titles are doubled (top bar plus h1). Target: 2-line rows, compact KPI cells, the title in the top bar, and three urgent rows visible.
+2. **Money legibility.** Some legends are swatches only. The rejected cheque is missing from its settlement line. The KPIs carry no money-state swatch.
+3. **Colour leaks.** Red lock icon for "blocked" (should be neutral dashed). Amber used for counts and for the "À venir" time group (amber means pending money).
+
+Open P2/P3 items:
+- The mobile editor opens on paperwork instead of measurements.
+- Conditions and Notes look like dead ends.
+- Faux bold (`<b>` at 700 with no 700 face shipped).
+- The badge is 11 px.
+- Mobile button copy is not verb + object.
+- Three competing large figure sizes (28, 30 and 32 px).
+- Empty or duplicate cotes in two places; the window drawing is not data-driven.
+- Money card first only visually (CSS order), not in the DOM reading order.
+- KPI figures have zero spare width at 360 px.
+- Invoice timeline label "depuis l'émission" contradicts its 6 Oct entry.
+
+The challenger confirmed every cross-screen figure reconciles (§4) and that no new direction is needed.
 
 ## 6a. Final refinement round (r4 → `shots/final/`, 2026-11-30)
 

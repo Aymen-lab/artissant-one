@@ -35,6 +35,17 @@ export type Database = {
           currency: string;
           default_quote_validity_days: number;
           default_tax: number | null;
+          doc_accent: string;
+          doc_amount_in_words: boolean;
+          doc_bank_name: string | null;
+          doc_logo_path: string | null;
+          doc_margin_bottom_mm: number;
+          doc_margin_top_mm: number;
+          doc_preprinted: boolean;
+          doc_rc: string | null;
+          doc_rib: string | null;
+          doc_stamp_path: string | null;
+          doc_template: string;
           email: string | null;
           fiscal_profile_confirmed_at: string | null;
           id: string;
@@ -54,6 +65,17 @@ export type Database = {
           currency?: string;
           default_quote_validity_days?: number;
           default_tax?: number | null;
+          doc_accent?: string;
+          doc_amount_in_words?: boolean;
+          doc_bank_name?: string | null;
+          doc_logo_path?: string | null;
+          doc_margin_bottom_mm?: number;
+          doc_margin_top_mm?: number;
+          doc_preprinted?: boolean;
+          doc_rc?: string | null;
+          doc_rib?: string | null;
+          doc_stamp_path?: string | null;
+          doc_template?: string;
           email?: string | null;
           fiscal_profile_confirmed_at?: string | null;
           id?: string;
@@ -72,6 +94,17 @@ export type Database = {
           currency?: string;
           default_quote_validity_days?: number;
           default_tax?: number | null;
+          doc_accent?: string;
+          doc_amount_in_words?: boolean;
+          doc_bank_name?: string | null;
+          doc_logo_path?: string | null;
+          doc_margin_bottom_mm?: number;
+          doc_margin_top_mm?: number;
+          doc_preprinted?: boolean;
+          doc_rc?: string | null;
+          doc_rib?: string | null;
+          doc_stamp_path?: string | null;
+          doc_template?: string;
           email?: string | null;
           fiscal_profile_confirmed_at?: string | null;
           id?: string;
@@ -253,6 +286,7 @@ export type Database = {
           delivery_number: string;
           id: string;
           invoice_id: string | null;
+          layout_snapshot: Json | null;
           notes: string | null;
           quote_id: string | null;
           received_by: string | null;
@@ -275,6 +309,7 @@ export type Database = {
           delivery_number: string;
           id?: string;
           invoice_id?: string | null;
+          layout_snapshot?: Json | null;
           notes?: string | null;
           quote_id?: string | null;
           received_by?: string | null;
@@ -296,6 +331,7 @@ export type Database = {
           delivery_number?: string;
           id?: string;
           invoice_id?: string | null;
+          layout_snapshot?: Json | null;
           notes?: string | null;
           quote_id?: string | null;
           received_by?: string | null;
@@ -819,6 +855,59 @@ export type Database = {
           },
         ];
       };
+      payment_collection_reversals: {
+        Row: {
+          collected_at: string | null;
+          company_id: string;
+          id: string;
+          payment_id: string;
+          reason: string;
+          reverted_at: string;
+          reverted_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          collected_at?: string | null;
+          company_id: string;
+          id?: string;
+          payment_id: string;
+          reason: string;
+          reverted_at?: string;
+          reverted_by?: string | null;
+        };
+        Update: {
+          collected_at?: string | null;
+          company_id?: string;
+          id?: string;
+          payment_id?: string;
+          reason?: string;
+          reverted_at?: string;
+          reverted_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payment_collection_reversals_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_collection_reversals_payment_id_fkey";
+            columns: ["payment_id"];
+            isOneToOne: false;
+            referencedRelation: "payments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "payment_collection_reversals_payment_id_fkey";
+            columns: ["payment_id"];
+            isOneToOne: false;
+            referencedRelation: "v_payment_effects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       payment_corrections: {
         Row: {
           company_id: string;
@@ -910,6 +999,9 @@ export type Database = {
           recorded_by: string | null;
           reference: string | null;
           rejected_at: string | null;
+          rejection_handled_at: string | null;
+          rejection_handled_by: string | null;
+          rejection_handling_note: string | null;
           rejection_reason: string | null;
           replacement_of_payment_id: string | null;
           reversal_of_payment_id: string | null;
@@ -939,6 +1031,9 @@ export type Database = {
           recorded_by?: string | null;
           reference?: string | null;
           rejected_at?: string | null;
+          rejection_handled_at?: string | null;
+          rejection_handled_by?: string | null;
+          rejection_handling_note?: string | null;
           rejection_reason?: string | null;
           replacement_of_payment_id?: string | null;
           reversal_of_payment_id?: string | null;
@@ -967,6 +1062,9 @@ export type Database = {
           recorded_by?: string | null;
           reference?: string | null;
           rejected_at?: string | null;
+          rejection_handled_at?: string | null;
+          rejection_handled_by?: string | null;
+          rejection_handling_note?: string | null;
           rejection_reason?: string | null;
           replacement_of_payment_id?: string | null;
           reversal_of_payment_id?: string | null;
@@ -1357,6 +1455,7 @@ export type Database = {
           diff: Json | null;
           id: string;
           kind: string;
+          layout_snapshot: Json | null;
           quote_id: string;
           recorded_at: string;
           revision_no: number;
@@ -1381,6 +1480,7 @@ export type Database = {
           diff?: Json | null;
           id?: string;
           kind?: string;
+          layout_snapshot?: Json | null;
           quote_id: string;
           recorded_at?: string;
           revision_no: number;
@@ -1404,6 +1504,7 @@ export type Database = {
           diff?: Json | null;
           id?: string;
           kind?: string;
+          layout_snapshot?: Json | null;
           quote_id?: string;
           recorded_at?: string;
           revision_no?: number;
@@ -1861,6 +1962,7 @@ export type Database = {
           delivery_number: string;
           id: string;
           invoice_id: string | null;
+          layout_snapshot: Json | null;
           notes: string | null;
           quote_id: string | null;
           received_by: string | null;
@@ -1914,6 +2016,8 @@ export type Database = {
         };
       };
       check_fiscal_readiness: { Args: { p_customer_id: string }; Returns: string[] };
+      company_asset_in_use: { Args: { p_path: string }; Returns: boolean };
+      company_doc_snapshot: { Args: { p_company_id: string }; Returns: Json };
       confirm_customer_type: {
         Args: { p_customer_id: string; p_customer_type: string };
         Returns: {
@@ -1969,6 +2073,9 @@ export type Database = {
           recorded_by: string | null;
           reference: string | null;
           rejected_at: string | null;
+          rejection_handled_at: string | null;
+          rejection_handled_by: string | null;
+          rejection_handling_note: string | null;
           rejection_reason: string | null;
           replacement_of_payment_id: string | null;
           reversal_of_payment_id: string | null;
@@ -2177,6 +2284,9 @@ export type Database = {
           recorded_by: string | null;
           reference: string | null;
           rejected_at: string | null;
+          rejection_handled_at: string | null;
+          rejection_handled_by: string | null;
+          rejection_handling_note: string | null;
           rejection_reason: string | null;
           replacement_of_payment_id: string | null;
           reversal_of_payment_id: string | null;
@@ -2399,6 +2509,9 @@ export type Database = {
           recorded_by: string | null;
           reference: string | null;
           rejected_at: string | null;
+          rejection_handled_at: string | null;
+          rejection_handled_by: string | null;
+          rejection_handling_note: string | null;
           rejection_reason: string | null;
           replacement_of_payment_id: string | null;
           reversal_of_payment_id: string | null;
@@ -2480,6 +2593,9 @@ export type Database = {
           recorded_by: string | null;
           reference: string | null;
           rejected_at: string | null;
+          rejection_handled_at: string | null;
+          rejection_handled_by: string | null;
+          rejection_handling_note: string | null;
           rejection_reason: string | null;
           replacement_of_payment_id: string | null;
           reversal_of_payment_id: string | null;
@@ -2523,6 +2639,7 @@ export type Database = {
           delivery_number: string;
           id: string;
           invoice_id: string | null;
+          layout_snapshot: Json | null;
           notes: string | null;
           quote_id: string | null;
           received_by: string | null;
@@ -2532,6 +2649,46 @@ export type Database = {
         SetofOptions: {
           from: "*";
           to: "delivery_notes";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      mark_rejected_payment_handled: {
+        Args: { p_note?: string; p_payment_id: string };
+        Returns: {
+          amount: number;
+          bank_name: string | null;
+          collected_at: string | null;
+          company_id: string;
+          created_at: string;
+          customer_id: string;
+          expected_collection_date: string | null;
+          id: string;
+          invoice_id: string | null;
+          method: string;
+          method_legacy: string | null;
+          notes: string | null;
+          paid_at: string;
+          payment_type: string;
+          quote_id: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          rejected_at: string | null;
+          rejection_handled_at: string | null;
+          rejection_handled_by: string | null;
+          rejection_handling_note: string | null;
+          rejection_reason: string | null;
+          replacement_of_payment_id: string | null;
+          reversal_of_payment_id: string | null;
+          status: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "payments";
           isOneToOne: true;
           isSetofReturn: false;
         };
@@ -2553,6 +2710,7 @@ export type Database = {
           diff: Json | null;
           id: string;
           kind: string;
+          layout_snapshot: Json | null;
           quote_id: string;
           recorded_at: string;
           revision_no: number;
@@ -2667,6 +2825,7 @@ export type Database = {
           diff: Json | null;
           id: string;
           kind: string;
+          layout_snapshot: Json | null;
           quote_id: string;
           recorded_at: string;
           revision_no: number;
@@ -2709,6 +2868,9 @@ export type Database = {
           recorded_by: string | null;
           reference: string | null;
           rejected_at: string | null;
+          rejection_handled_at: string | null;
+          rejection_handled_by: string | null;
+          rejection_handling_note: string | null;
           rejection_reason: string | null;
           replacement_of_payment_id: string | null;
           reversal_of_payment_id: string | null;
@@ -2748,6 +2910,49 @@ export type Database = {
           recorded_by: string | null;
           reference: string | null;
           rejected_at: string | null;
+          rejection_handled_at: string | null;
+          rejection_handled_by: string | null;
+          rejection_handling_note: string | null;
+          rejection_reason: string | null;
+          replacement_of_payment_id: string | null;
+          reversal_of_payment_id: string | null;
+          status: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "payments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      revert_payment_collection: {
+        Args: { p_payment_id: string; p_reason: string };
+        Returns: {
+          amount: number;
+          bank_name: string | null;
+          collected_at: string | null;
+          company_id: string;
+          created_at: string;
+          customer_id: string;
+          expected_collection_date: string | null;
+          id: string;
+          invoice_id: string | null;
+          method: string;
+          method_legacy: string | null;
+          notes: string | null;
+          paid_at: string;
+          payment_type: string;
+          quote_id: string | null;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          rejected_at: string | null;
+          rejection_handled_at: string | null;
+          rejection_handled_by: string | null;
+          rejection_handling_note: string | null;
           rejection_reason: string | null;
           replacement_of_payment_id: string | null;
           reversal_of_payment_id: string | null;
@@ -2935,6 +3140,7 @@ export type Database = {
         Args: { p_allow_duplicate?: boolean; p_customer_id: string; p_payload: Json };
         Returns: Json;
       };
+      update_document_settings: { Args: { p_payload: Json }; Returns: string };
       update_follow_up: {
         Args: {
           p_followup_id: string;
@@ -3001,6 +3207,9 @@ export type Database = {
           recorded_by: string | null;
           reference: string | null;
           rejected_at: string | null;
+          rejection_handled_at: string | null;
+          rejection_handled_by: string | null;
+          rejection_handling_note: string | null;
           rejection_reason: string | null;
           replacement_of_payment_id: string | null;
           reversal_of_payment_id: string | null;
@@ -3114,6 +3323,9 @@ export type Database = {
           recorded_by: string | null;
           reference: string | null;
           rejected_at: string | null;
+          rejection_handled_at: string | null;
+          rejection_handled_by: string | null;
+          rejection_handling_note: string | null;
           rejection_reason: string | null;
           replacement_of_payment_id: string | null;
           reversal_of_payment_id: string | null;

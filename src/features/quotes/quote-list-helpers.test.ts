@@ -1,31 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { getPrimaryQuoteListAction, matchesQuoteListFilter } from "./quote-list-helpers";
+import { matchesQuoteListFilter } from "./quote-list-helpers";
 
 describe("quote list helpers", () => {
-  it("keeps accepted quotes visible in Devis and routes their work action to the work tab", () => {
-    const quote = { status: "accepted", work_status: "in_production" };
-
-    expect(matchesQuoteListFilter(quote, "accepted")).toBe(true);
-    expect(getPrimaryQuoteListAction(quote)).toEqual({
-      label: "Suivre le travail",
-      tab: "work",
-    });
+  it("keeps accepted quotes visible in Devis", () => {
+    expect(matchesQuoteListFilter({ status: "accepted" }, "accepted")).toBe(true);
+    expect(matchesQuoteListFilter({ status: "accepted" }, "all")).toBe(true);
   });
 
-  it("opens normal draft quote action on the quote tab", () => {
-    expect(getPrimaryQuoteListAction({ status: "draft" })).toEqual({
-      label: "Continuer",
-      tab: "quote",
-    });
-  });
-
-  it("uses finance as primary action when an invoice exists", () => {
-    expect(
-      getPrimaryQuoteListAction({
-        status: "accepted",
-        invoices: [{ id: "invoice-1", status: "partial", cancelled_at: null }],
-      }),
-    ).toEqual({ label: "Voir la facture", tab: "finance" });
+  it("counts follow-up quotes as sent", () => {
+    expect(matchesQuoteListFilter({ status: "follow_up" }, "sent")).toBe(true);
   });
 
   it("separates archived quotes from active filters", () => {

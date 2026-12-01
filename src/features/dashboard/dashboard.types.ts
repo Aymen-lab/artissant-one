@@ -1,18 +1,4 @@
-export type DashboardStats = {
-  activeCustomers: number;
-  activeQuotes: number;
-  monthQuotes: number;
-  accepted: number;
-  sentFollowUp: number;
-  openCount: number;
-  openAmount: number;
-  overdueAmt: number;
-  overdueCount: number;
-  paidCount: number;
-  partialCount: number;
-  unpaidCount: number;
-  cash: number;
-};
+import type { ContactCustomer, FollowUpRow } from "@/features/follow-ups/follow-ups.types";
 
 export type OverdueInvoiceItem = {
   id: string;
@@ -53,6 +39,7 @@ export type PendingInstrumentItem = {
   customers: { name: string } | null;
 };
 
+/** Legacy cockpit shape, still read by the shell sidebar count (see useActionList for Actions). */
 export type DashboardActions = {
   overdueInvoices: OverdueInvoiceItem[];
   acceptedQuotes: QuoteActionItem[];
@@ -61,4 +48,73 @@ export type DashboardActions = {
   partiallyDeliveredInvoices: DeliveryInvoiceActionItem[];
   draftDeliveryNotes: DeliveryNoteActionItem[];
   pendingInstruments?: PendingInstrumentItem[];
+};
+
+// ---- Home and Actions (prototype D.money() / D.actions()) -------------------------------
+
+export type HomeCustomer = ContactCustomer;
+
+export type HomeInvoice = {
+  id: string;
+  number: string | null;
+  quoteId: string | null;
+  quoteNumber: string | null;
+  customer: HomeCustomer | null;
+  total: number;
+  /** Remaining amount: total minus collected money only (FR-037). */
+  balance: number;
+  dueDate: string | null;
+  issueState: string;
+  issuedAt: string | null;
+};
+
+export type HomePayment = {
+  id: string;
+  amount: number;
+  method: string | null;
+  status: string;
+  paymentType: string | null;
+  paidAt: string | null;
+  expectedAt: string | null;
+  reference: string | null;
+  bank: string | null;
+  rejectionReason: string | null;
+  /** The "rejet" action was closed ("Marquer comme traité"); the debt stays open. */
+  handledAt: string | null;
+  invoiceId: string | null;
+  quoteId: string | null;
+  customer: HomeCustomer | null;
+  /** A later payment was recorded as the replacement of this rejected instrument. */
+  replaced: boolean;
+};
+
+export type HomeQuote = {
+  id: string;
+  number: string;
+  status: string;
+  type: string;
+  parentId: string | null;
+  total: number;
+  contract: number;
+  workStatus: string;
+  createdAt: string;
+  customer: HomeCustomer | null;
+  /** Latest offered revision (when and how it was sent). */
+  revision: { no: number; on: string | null; method: string | null } | null;
+  /** Latest recorded fulfilment (Retiré / Livré / Posé). */
+  fulfilment: { kind: string; date: string } | null;
+  /** A non-cancelled invoice (draft or issued) exists for this quote. */
+  invoiced: boolean;
+  /** Collected money on this quote (advances), for "À facturer". */
+  collected: number;
+};
+
+export type HomeData = {
+  invoices: HomeInvoice[];
+  /** Pending and rejected instruments. */
+  payments: HomePayment[];
+  /** Collected money of the last six months, dated by collection. */
+  collected: { amount: number; at: string }[];
+  quotes: HomeQuote[];
+  followUps: FollowUpRow[];
 };

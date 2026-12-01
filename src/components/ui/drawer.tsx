@@ -23,7 +23,7 @@ const DrawerOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DrawerPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-ink/30", className)}
+    className={cn("fixed inset-0 z-50 bg-black/[0.22]", className)}
     {...props}
   />
 ));
@@ -38,7 +38,7 @@ const DrawerContent = React.forwardRef<
     <DrawerPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[86dvh] flex-col rounded-t-sm border-t-[1.5px] border-ink bg-paper pb-[env(safe-area-inset-bottom)] shadow-overlay outline-none",
+        "fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[90dvh] flex-col rounded-t-2xl border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] shadow-overlay outline-none",
         className,
       )}
       {...props}
@@ -51,13 +51,16 @@ const DrawerContent = React.forwardRef<
 DrawerContent.displayName = "DrawerContent";
 
 const DrawerHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("grid gap-1 px-4 pb-3 pt-2.5 text-start", className)} {...props} />
+  <div
+    className={cn("grid gap-1 border-b border-line px-5 pb-3 pt-2.5 text-start", className)}
+    {...props}
+  />
 );
 DrawerHeader.displayName = "DrawerHeader";
 
 const DrawerFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("mt-auto flex flex-col gap-2 border-t border-line px-4 py-3", className)}
+    className={cn("mt-auto flex gap-2 border-t border-line px-5 py-3.5 [&>*]:flex-1", className)}
     {...props}
   />
 );
@@ -69,7 +72,7 @@ const DrawerTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DrawerPrimitive.Title
     ref={ref}
-    className={cn("font-display text-xl font-semibold leading-6", className)}
+    className={cn("text-base font-[650] leading-6 tracking-[-0.01em]", className)}
     {...props}
   />
 ));

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchCustomers, fetchCustomerWorkspace } from "./customers.api";
+import { fetchCustomerListFigures, fetchCustomers, fetchCustomerWorkspace } from "./customers.api";
 
 /** Customers list for a company. */
 export function useCustomers(companyId: string | null | undefined) {
@@ -7,6 +7,15 @@ export function useCustomers(companyId: string | null | undefined) {
     queryKey: ["customers", companyId],
     enabled: !!companyId,
     queryFn: () => fetchCustomers(companyId!),
+  });
+}
+
+/** Quote and invoice figures for the Clients list columns. */
+export function useCustomerListFigures(companyId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["customers", companyId, "figures"],
+    enabled: !!companyId,
+    queryFn: () => fetchCustomerListFigures(companyId!),
   });
 }
 

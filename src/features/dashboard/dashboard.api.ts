@@ -1,90 +1,249 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchFollowUps } from "@/features/follow-ups/follow-ups.api";
 import type {
   DashboardActions,
   DeliveryInvoiceActionItem,
   DeliveryNoteActionItem,
+  HomeCustomer,
+  HomeData,
+  HomeInvoice,
+  HomePayment,
+  HomeQuote,
   PendingInstrumentItem,
-  DashboardStats,
   OverdueInvoiceItem,
   QuoteActionItem,
 } from "./dashboard.types";
 
-/** KPI tile metrics for the current month + open/overdue totals. */
-export async function fetchDashboardStats(companyId: string): Promise<DashboardStats> {
-  const start = new Date();
-  start.setDate(1);
-  start.setHours(0, 0, 0, 0);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayDate = toLocalDate(today);
+const CUSTOMER = "customers(id, name, address, phone, whatsapp)";
 
-  const [customersRes, quotesAllRes, quotesMonthRes, invoicesRes, paymentsRes] = await Promise.all([
-    supabase
-      .from("customers")
-      .select("id", { count: "exact", head: true })
-      .eq("company_id", companyId)
-      .is("archived_at", null),
-    supabase.from("quotes").select("id,status").eq("company_id", companyId).is("archived_at", null),
-    supabase
-      .from("quotes")
-      .select("id")
-      .eq("company_id", companyId)
-      .is("archived_at", null)
-      .gte("created_at", start.toISOString()),
-    supabase
-      .from("invoices")
-      .select("id,status,total,balance,due_date")
-      .eq("company_id", companyId)
-      .is("cancelled_at", null),
-    (supabase as any)
+type RawCustomer = {
+  id: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+} | null;
+
+const customerOf = (c: RawCustomer): HomeCustomer | null =>
+  c
+    ? {
+        id: c.id,
+        name: c.name,
+        address: c.address,
+        phone: c.phone,
+        whatsapp: c.whatsapp,
+      }
+    : null;
+
+/**
+ * Everything Home and Actions derive their money block and ranked actions from (prototype
+ * data.js D.money() / D.actions()): open invoices, pending and rejected instruments, six months of
+ * collected money, quotes awaiting a decision or an invoice, and the follow-up log. Read-only.
+ */
+export async function fetchHomeData(companyId: string): Promise<HomeData> {
+  const now = new Date();
+  const since = toLocalDate(new Date(now.getFullYear(), now.getMonth() - 5, 1));
+
+  const [invoicesRes, openRes, replacedRes, collectedRes, quotesRes, followUps] = await Promise.all(
+    [
+      supabase
+        .from("invoices")
+        .select(
+          `id, invoice_number, quote_id, total, balance, due_date, issue_state, issued_at, ${CUSTOMER}, quotes!invoices_quote_id_fkey(quote_number)`,
+        )
+        .eq("company_id", companyId)
+        .is("cancelled_at", null)
+        .or("issue_state.eq.draft,balance.gt.0"),
+      supabase
+        .from("payments")
+        .select(
+          `id, amount, method, status, payment_type, paid_at, expected_collection_date, reference, bank_name, rejection_reason, rejection_handled_at, invoice_id, quote_id, ${CUSTOMER}`,
+        )
+        .eq("company_id", companyId)
+        .in("status", ["pending", "rejected"])
+        .order("expected_collection_date", { ascending: true, nullsFirst: false }),
+      supabase
+        .from("payments")
+        .select("replacement_of_payment_id")
+        .eq("company_id", companyId)
+        .not("replacement_of_payment_id", "is", null),
+      // Collected money is dated by its collection (cheques and traites), else by its receipt.
+      supabase
+        .from("payments")
+        .select("amount, collected_at, paid_at")
+        .eq("company_id", companyId)
+        .eq("status", "collected")
+        .or(`collected_at.gte.${since},and(collected_at.is.null,paid_at.gte.${since})`),
+      supabase
+        .from("quotes")
+        .select(
+          `id, quote_number, status, quote_type, parent_quote_id, total, current_contract_amount, work_status, created_at, ${CUSTOMER}, invoices!invoices_quote_id_fkey(id, cancelled_at), quote_revisions!quote_revisions_quote_id_fkey(revision_no, status, communicated_on, communicated_method), quote_fulfilments(kind, business_date, voided_at)`,
+        )
+        .eq("company_id", companyId)
+        .is("archived_at", null)
+        .or("status.in.(sent,follow_up),and(status.eq.accepted,work_status.eq.completed)"),
+      fetchFollowUps(companyId),
+    ],
+  );
+
+  for (const res of [invoicesRes, openRes, replacedRes, collectedRes, quotesRes]) {
+    if (res.error) throw res.error;
+  }
+
+  type RawInvoice = {
+    id: string;
+    invoice_number: string | null;
+    quote_id: string | null;
+    total: number;
+    balance: number;
+    due_date: string | null;
+    issue_state: string;
+    issued_at: string | null;
+    customers: RawCustomer;
+    quotes: { quote_number: string | null } | null;
+  };
+  const invoices: HomeInvoice[] = ((invoicesRes.data ?? []) as unknown as RawInvoice[]).map(
+    (f) => ({
+      id: f.id,
+      number: f.invoice_number,
+      quoteId: f.quote_id,
+      quoteNumber: f.quotes?.quote_number ?? null,
+      customer: customerOf(f.customers),
+      total: Number(f.total || 0),
+      balance: Number(f.balance || 0),
+      dueDate: f.due_date,
+      issueState: f.issue_state,
+      issuedAt: f.issued_at,
+    }),
+  );
+
+  const replaced = new Set(
+    ((replacedRes.data ?? []) as { replacement_of_payment_id: string | null }[]).map(
+      (r) => r.replacement_of_payment_id,
+    ),
+  );
+  type RawPayment = {
+    id: string;
+    amount: number;
+    method: string | null;
+    status: string;
+    payment_type: string | null;
+    paid_at: string | null;
+    expected_collection_date: string | null;
+    reference: string | null;
+    bank_name: string | null;
+    rejection_reason: string | null;
+    rejection_handled_at: string | null;
+    invoice_id: string | null;
+    quote_id: string | null;
+    customers: RawCustomer;
+  };
+  const payments: HomePayment[] = ((openRes.data ?? []) as unknown as RawPayment[]).map((p) => ({
+    id: p.id,
+    amount: Number(p.amount || 0),
+    method: p.method,
+    status: p.status,
+    paymentType: p.payment_type,
+    paidAt: p.paid_at,
+    expectedAt: p.expected_collection_date,
+    reference: p.reference,
+    bank: p.bank_name,
+    rejectionReason: p.rejection_reason,
+    handledAt: p.rejection_handled_at,
+    invoiceId: p.invoice_id,
+    quoteId: p.quote_id,
+    customer: customerOf(p.customers),
+    replaced: replaced.has(p.id),
+  }));
+
+  const collected = (
+    (collectedRes.data ?? []) as {
+      amount: number;
+      collected_at: string | null;
+      paid_at: string | null;
+    }[]
+  ).map((p) => ({
+    amount: Number(p.amount || 0),
+    at: (p.collected_at ?? p.paid_at ?? "").slice(0, 10),
+  }));
+
+  type RawQuote = {
+    id: string;
+    quote_number: string;
+    status: string;
+    quote_type: string | null;
+    parent_quote_id: string | null;
+    total: number;
+    current_contract_amount: number | null;
+    work_status: string;
+    created_at: string;
+    customers: RawCustomer;
+    invoices: { id: string; cancelled_at: string | null }[] | null;
+    quote_revisions:
+      | {
+          revision_no: number;
+          status: string;
+          communicated_on: string | null;
+          communicated_method: string | null;
+        }[]
+      | null;
+    quote_fulfilments: { kind: string; business_date: string; voided_at: string | null }[] | null;
+  };
+  const rawQuotes = (quotesRes.data ?? []) as unknown as RawQuote[];
+
+  // "À facturer": collected advances on the realised, not yet invoiced root quotes.
+  const doneIds = rawQuotes
+    .filter((q) => q.status === "accepted" && q.quote_type !== "amendment")
+    .map((q) => q.id);
+  const advances = new Map<string, number>();
+  if (doneIds.length) {
+    const { data, error } = await supabase
       .from("payments")
-      .select("amount, paid_at, company_id")
+      .select("quote_id, amount")
       .eq("company_id", companyId)
       .eq("status", "collected")
-      .gte("paid_at", toLocalDate(start)),
-  ]);
+      .in("quote_id", doneIds);
+    if (error) throw error;
+    for (const p of data ?? []) {
+      if (p.quote_id) advances.set(p.quote_id, (advances.get(p.quote_id) ?? 0) + Number(p.amount));
+    }
+  }
 
-  if (customersRes.error) throw customersRes.error;
-  if (quotesAllRes.error) throw quotesAllRes.error;
-  if (quotesMonthRes.error) throw quotesMonthRes.error;
-  if (invoicesRes.error) throw invoicesRes.error;
-  if (paymentsRes.error) throw paymentsRes.error;
+  const quotes: HomeQuote[] = rawQuotes.map((q) => {
+    const revision = [...(q.quote_revisions ?? [])].sort(
+      (a, b) => b.revision_no - a.revision_no,
+    )[0];
+    const fulfilment = (q.quote_fulfilments ?? [])
+      .filter((x) => !x.voided_at)
+      .sort((a, b) => (a.business_date < b.business_date ? 1 : -1))[0];
+    return {
+      id: q.id,
+      number: q.quote_number,
+      status: q.status,
+      type: q.quote_type ?? "initial",
+      parentId: q.parent_quote_id,
+      total: Number(q.total || 0),
+      contract: Number(q.current_contract_amount ?? q.total ?? 0),
+      workStatus: q.work_status,
+      createdAt: q.created_at,
+      customer: customerOf(q.customers),
+      revision: revision
+        ? {
+            no: revision.revision_no,
+            on: revision.communicated_on,
+            method: revision.communicated_method,
+          }
+        : null,
+      fulfilment: fulfilment ? { kind: fulfilment.kind, date: fulfilment.business_date } : null,
+      invoiced: (q.invoices ?? []).some((i) => !i.cancelled_at),
+      collected: advances.get(q.id) ?? 0,
+    };
+  });
 
-  const quotesAll = quotesAllRes.data ?? [];
-  const quotesMonth = quotesMonthRes.data ?? [];
-  const invoices = invoicesRes.data ?? [];
-  const payments = paymentsRes.data ?? [];
-
-  const accepted = quotesAll.filter((q: any) => q.status === "accepted").length;
-  const sentFollowUp = quotesAll.filter((q: any) =>
-    ["sent", "follow_up"].includes(q.status),
-  ).length;
-  const openInv = invoices.filter((i: any) => i.status !== "paid");
-  const overdueInv = invoices.filter(
-    (i: any) => i.due_date && new Date(i.due_date) < today && i.status !== "paid",
-  );
-  const overdueAmt = overdueInv.reduce((s, i) => s + Number(i.balance || 0), 0);
-  const cash = payments.reduce((s: number, p: any) => s + Number(p.amount), 0);
-
-  return {
-    activeCustomers: customersRes.count ?? 0,
-    activeQuotes: quotesAll.length,
-    monthQuotes: quotesMonth.length,
-    accepted,
-    sentFollowUp,
-    openCount: openInv.length,
-    openAmount: openInv.reduce((s, i) => s + Number(i.balance || 0), 0),
-    overdueAmt,
-    overdueCount: overdueInv.length,
-    paidCount: invoices.filter((i: any) => i.status === "paid").length,
-    partialCount: invoices.filter((i: any) => i.status === "partial").length,
-    unpaidCount: invoices.filter((i: any) => i.status === "unpaid" || i.status === "overdue")
-      .length,
-    cash,
-  };
+  return { invoices, payments, collected, quotes, followUps };
 }
 
-/** Actionable items for the "À traiter aujourd'hui" cockpit. */
+/** Legacy cockpit items; the shell sidebar still counts them (use `useActionList` instead). */
 export async function fetchDashboardActions(companyId: string): Promise<DashboardActions> {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
