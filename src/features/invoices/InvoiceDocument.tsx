@@ -1,8 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import { tnd } from "@/shared/bplus";
-import { UNITS } from "@/shared/lib/format";
+import { tnd, UNITS } from "@/shared/lib/format";
 import { a4Props, type DocSettings } from "@/shared/documents/doc-settings";
 import { DocBrand, DocFooter, DocStamp } from "@/shared/documents/DocParts";
 import { amountWords } from "./amount-words";

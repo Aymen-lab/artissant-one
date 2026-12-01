@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatTND, formatDate } from "@/shared/lib/format";
 import { generateFollowupMessage } from "@/lib/ai.functions";
@@ -156,7 +155,7 @@ export function WhatsAppRelanceComposer({ target, history, onClose, onSaved, com
           <select
             id="whats-app-relance-composer-ton"
             value={tone}
-            onChange={(e) => setTone(e.target.value as any)}
+            onChange={(e) => setTone(e.target.value as "friendly" | "firm" | "final")}
             className="h-10 w-full rounded-md border bg-background px-3 text-sm"
           >
             <option value="friendly">Amical</option>
@@ -169,7 +168,7 @@ export function WhatsAppRelanceComposer({ target, history, onClose, onSaved, com
           <select
             id="whats-app-relance-composer-langue"
             value={lang}
-            onChange={(e) => setLang(e.target.value as any)}
+            onChange={(e) => setLang(e.target.value as "fr" | "ar_tn" | "ar" | "en")}
             className="h-10 w-full rounded-md border bg-background px-3 text-sm"
           >
             <option value="fr">Francais</option>

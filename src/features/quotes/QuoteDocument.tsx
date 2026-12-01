@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { UNITS } from "@/shared/lib/format";
-import { tnd } from "@/shared/bplus";
+import { tnd, UNITS } from "@/shared/lib/format";
 import {
   a4Props,
   fromCompany,

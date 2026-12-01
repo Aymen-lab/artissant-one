@@ -1,7 +1,7 @@
 // Home money block and ranked actions, a pure mirror of the prototype selectors
 // (design/full-ui/data.js `money()` and `actions()`) over real rows. Only collected money is paid;
 // pending cheques and traites cover an amount without being cash (FR-037, FR-039).
-import { days, dfmt } from "@/shared/bplus";
+import { days, dfmt } from "@/shared/lib/format";
 import { methodLabel, normalizeMethod } from "@/features/payments/payment-states";
 import { roundTnd, subtractTnd, sumTnd } from "@/shared/lib/money";
 import { FULFILMENT_STATE } from "@/shared/lib/state-tokens";
@@ -76,7 +76,7 @@ const FULFILMENT_KIND: Record<string, keyof typeof FULFILMENT_STATE | undefined>
 const isTraite = (method: string | null) => normalizeMethod(method) === "traite";
 
 /** "Chèque BIAT n° 0912337" (prototype `${p.method} ${p.bank} n° ${p.ref}`). */
-export function instrumentLabel(p: Pick<HomePayment, "method" | "bank" | "reference">) {
+function instrumentLabel(p: Pick<HomePayment, "method" | "bank" | "reference">) {
   return [methodLabel(p.method), p.bank, p.reference ? `n° ${p.reference}` : null]
     .filter(Boolean)
     .join(" ");

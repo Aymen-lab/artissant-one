@@ -36,7 +36,7 @@ type PaymentLike = {
 export const contractAmount = (q: QuoteLike) => Number(q.current_contract_amount ?? q.total ?? 0);
 
 /** A final invoice that was issued and not cancelled (prototype `state === "issued"`). */
-export const isIssued = (f: InvoiceLike) => !f.cancelled_at && f.issue_state !== "draft";
+const isIssued = (f: InvoiceLike) => !f.cancelled_at && f.issue_state !== "draft";
 
 /** Root quotes only (amendments hang off their parent, prototype `!q.parent`). */
 export const isRootQuote = (q: QuoteLike) => !q.parent_quote_id;

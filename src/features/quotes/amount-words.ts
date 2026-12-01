@@ -56,7 +56,7 @@ function below1000(n: number, final: boolean): string {
   return s;
 }
 
-export function frWords(n: number): string {
+function frWords(n: number): string {
   if (n === 0) return "zéro";
   const m = Math.floor(n / 1e6);
   const k = Math.floor(n / 1000) % 1000;

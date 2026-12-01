@@ -25,7 +25,7 @@ export async function fetchCustomers(companyId: string): Promise<Customer[]> {
 }
 
 /** Raised by saveCustomer() when likely duplicates exist and the caller did not ask for the result. */
-export class CustomerDuplicateError extends Error {
+class CustomerDuplicateError extends Error {
   constructor(readonly duplicates: CustomerDuplicate[]) {
     super(
       `Un client semblable existe déjà (${duplicates.map((d) => d.name).join(", ")}). ` +
@@ -113,20 +113,6 @@ export async function restoreCustomer(customerId: string): Promise<string> {
   const { data, error } = await supabase.rpc("restore_customer", { p_customer_id: customerId });
   if (error) throwRpcError(error);
   return data as string;
-}
-
-/** Delete a customer that was never used; a customer with history fails with invalid_state (FR-006). */
-export async function deleteUnusedCustomer(customerId: string): Promise<string> {
-  const { data, error } = await supabase.rpc("delete_unused_customer", {
-    p_customer_id: customerId,
-  });
-  if (error) throwRpcError(error);
-  return data as string;
-}
-
-/** @deprecated Use archiveCustomer() or deleteUnusedCustomer() instead. */
-export async function deleteCustomer(customerId: string) {
-  throw new Error("Use archiveCustomer() or deleteUnusedCustomer() instead of deleteCustomer()");
 }
 
 /** Quote and invoice fields behind the Clients list columns (Devis, Reste à payer). */

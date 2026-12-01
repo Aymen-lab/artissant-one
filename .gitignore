@@ -43,3 +43,16 @@ e2e/.report/
 
 # Design tool runtime (Taste skill)
 .taste-skill/
+
+# Local agent and tool state
+.claude/
+.cortex/
+.playwright-mcp/
+.impeccable/research/
+.impeccable/surfaces/
+
+# Superseded local design explorations (the approved prototype is design/full-ui/)
+mockups/
+prototype/
+design/home-directions/
+design/full-ui/shots/

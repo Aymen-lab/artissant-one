@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import {
-  fetchCustomerDeliveryNotes,
   fetchDeliveryCandidates,
   fetchDeliveryNote,
   fetchDeliveryNotes,
-  fetchInvoiceDeliveryNotes,
   fetchQuoteDeliveryCandidates,
   fetchQuoteDeliveryNotes,
 } from "./delivery-notes.api";
@@ -24,25 +22,11 @@ export function useDeliveryNote(id: string) {
   });
 }
 
-export function useInvoiceDeliveryNotes(invoiceId: string) {
-  return useQuery({
-    queryKey: ["delivery-notes", "invoice", invoiceId],
-    queryFn: () => fetchInvoiceDeliveryNotes(invoiceId),
-  });
-}
-
 export function useQuoteDeliveryNotes(quoteId: string, enabled = true) {
   return useQuery({
     queryKey: ["delivery-notes", "quote", quoteId],
     enabled,
     queryFn: () => fetchQuoteDeliveryNotes(quoteId),
-  });
-}
-
-export function useCustomerDeliveryNotes(customerId: string) {
-  return useQuery({
-    queryKey: ["delivery-notes", "customer", customerId],
-    queryFn: () => fetchCustomerDeliveryNotes(customerId),
   });
 }
 

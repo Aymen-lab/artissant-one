@@ -3,19 +3,18 @@ import { useQuery } from "@tanstack/react-query";
 import { Package, Plus, Search, Trash2 } from "lucide-react";
 
 import { BDrawer } from "@/shared/components/BDrawer";
-import { tnd } from "@/shared/bplus";
-import { UNITS } from "@/shared/lib/format";
+import { tnd, UNITS } from "@/shared/lib/format";
 import { fetchActiveProducts } from "@/features/products/products.api";
 import { filterProducts } from "@/features/products/products.helpers";
 import type { Product } from "@/features/products/products.types";
-import { lineMm } from "./quote-calculations";
+import { lineMm, needH, needW, widthMm } from "./quote-calculations";
 import { QUOTE_EDITOR_COPY } from "./quote-editor.copy";
 import type { QuoteLineDraft } from "./quote.types";
 
 const C = QUOTE_EDITOR_COPY.lines;
 
 /** Decimal parse of the prototype (`num`): comma or point, empty is 0. */
-export const parseDecimal = (v: string) => parseFloat(v.replace(/\s/g, "").replace(",", ".")) || 0;
+const parseDecimal = (v: string) => parseFloat(v.replace(/\s/g, "").replace(",", ".")) || 0;
 
 /**
  * Text input bound to a number (prototype `.inp num` with inputmode): keeps what is typed ("12,5")
@@ -51,24 +50,9 @@ export function DecimalInput({
   );
 }
 
-const needW = (l: QuoteLineDraft) => l.unit === "m2" || l.unit === "ml";
-const needH = (l: QuoteLineDraft) => l.unit === "m2";
-/** Width shown in the first mm field: the length for `ml` lines. */
-const widthMm = (l: QuoteLineDraft) => (l.unit === "ml" ? lineMm(l, "length") : lineMm(l, "width"));
-
 /** Units offered on a line: `forfait` only on old lines that already use it (D11.4). */
 const unitsFor = (l: QuoteLineDraft) =>
   Object.entries(UNITS).filter(([k]) => k !== "forfait" || l.unit === "forfait");
-
-/** First missing required value of a line (prototype save check), or null. */
-export function lineError(l: QuoteLineDraft): string | null {
-  if (needW(l) && !widthMm(l)) return C.errWidth;
-  if (needH(l) && !lineMm(l, "height")) return C.errHeight;
-  if (!(Number(l.quantity) > 0)) return C.errQuantity;
-  if (!l.unit_price) return C.errPrice;
-  if (!l.description.trim()) return C.errDescription;
-  return null;
-}
 
 /** Patch for a unit change: dimensions the new unit does not use are cleared (prototype). */
 function unitPatch(l: QuoteLineDraft, unit: string): Partial<QuoteLineDraft> {

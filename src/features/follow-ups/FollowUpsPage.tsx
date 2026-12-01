@@ -4,7 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "@/hooks/use-auth";
 import { usePageHeader } from "@/shared/components/PageHeader";
-import { BTabs, CustCell, Kpi, Money, dfmt, tnd, todayIso } from "@/shared/bplus";
+import { BTabs, CustCell, Kpi, Money } from "@/shared/bplus";
+import { dfmt, tnd, todayIso } from "@/shared/lib/format";
 import { fetchCompany } from "@/features/settings/settings.api";
 import { useHomeData } from "@/features/dashboard/dashboard.hooks";
 import { buildActions, buildMoney, type HomeAction } from "@/features/dashboard/home-model";

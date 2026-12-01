@@ -1,4 +1,5 @@
 import { calcQuoteTotals, metresToMm } from "@/shared/lib/money";
+import { QUOTE_EDITOR_COPY } from "./quote-editor.copy";
 import type { QuoteLineDraft, QuoteTotals } from "./quote.types";
 
 export type QuoteLineFormulaPart = {
@@ -80,20 +81,18 @@ export function lineMm(line: QuoteLineDraft, dim: "width" | "height" | "length")
   return Number(line.height_mm ?? metresToMm(line.height || 0) ?? 0);
 }
 
-/**
- * Patch for a millimetre edit. Fills every mm field from the line so a legacy (metre) line is not sent
- * with one mm value and the others null, and keeps the legacy metre columns in step.
- */
-export function mmPatch(
-  line: QuoteLineDraft,
-  dim: "width" | "height" | "length",
-  raw: string,
-): Partial<QuoteLineDraft> {
-  const mm = Number(raw.replace(/\s/g, "").replace(",", "."));
-  const value = Number.isFinite(mm) && mm > 0 ? Math.round(mm) : null;
-  const metres = value ? value / 1000 : 0;
-  const current = (d: "width" | "height" | "length") => lineMm(line, d) || null;
-  if (dim === "length") return { length_mm: value, width: metres };
-  if (dim === "width") return { width_mm: value, width: metres, height_mm: current("height") };
-  return { height_mm: value, height: metres, width_mm: current("width") };
+export const needW = (l: QuoteLineDraft) => l.unit === "m2" || l.unit === "ml";
+export const needH = (l: QuoteLineDraft) => l.unit === "m2";
+/** Width shown in the first mm field: the length for `ml` lines. */
+export const widthMm = (l: QuoteLineDraft) =>
+  l.unit === "ml" ? lineMm(l, "length") : lineMm(l, "width");
+
+/** First missing required value of a line (prototype save check), or null. */
+export function lineError(l: QuoteLineDraft): string | null {
+  if (needW(l) && !widthMm(l)) return QUOTE_EDITOR_COPY.lines.errWidth;
+  if (needH(l) && !lineMm(l, "height")) return QUOTE_EDITOR_COPY.lines.errHeight;
+  if (!(Number(l.quantity) > 0)) return QUOTE_EDITOR_COPY.lines.errQuantity;
+  if (!l.unit_price) return QUOTE_EDITOR_COPY.lines.errPrice;
+  if (!l.description.trim()) return QUOTE_EDITOR_COPY.lines.errDescription;
+  return null;
 }

@@ -1,5 +1,3 @@
-import * as React from "react";
-
 import { cn } from "@/lib/utils";
 import { fieldClasses, numericInputProps } from "./input";
 import { Cote } from "./cote";

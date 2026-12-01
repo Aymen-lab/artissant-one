@@ -4,7 +4,8 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { BDrawer } from "@/shared/components/BDrawer";
-import { Logo, tnd, todayIso } from "@/shared/bplus";
+import { Logo } from "@/shared/bplus";
+import { tnd, todayIso } from "@/shared/lib/format";
 import { roundTnd, subtractTnd, sumTnd } from "@/shared/lib/money";
 import {
   createPayment,

@@ -75,7 +75,23 @@ const logicalDirection = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist", ".output", ".vinxi", "e2e/.report", "e2e/.results"] },
+  {
+    // Build output, generated reports, design references and local artifacts are not maintained source.
+    ignores: [
+      "dist",
+      ".output",
+      ".vinxi",
+      ".nitro",
+      ".wrangler",
+      "e2e/.report",
+      "e2e/.results",
+      "src/routeTree.gen.ts",
+      "design/**",
+      "mockups/**",
+      "prototype/**",
+      "Artissant-One-Specification/**",
+    ],
+  },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],
@@ -101,7 +117,20 @@ export default tseslint.config(
           ],
         },
       ],
-      "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+      "react-refresh/only-export-components": [
+        "warn",
+        {
+          allowConstantExport: true,
+          // shadcn variant helpers and hooks that live beside their provider component.
+          allowExportNames: [
+            "buttonVariants",
+            "numericInputProps",
+            "useAuth",
+            "usePageHeader",
+            "useDeclaredPageHeader",
+          ],
+        },
+      ],
       "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-unused-vars": "off",
     },

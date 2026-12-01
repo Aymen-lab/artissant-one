@@ -6,7 +6,8 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/hooks/use-auth";
 import { BDrawer } from "@/shared/components/BDrawer";
-import { Logo, tnd, tndParts } from "@/shared/bplus";
+import { Logo } from "@/shared/bplus";
+import { tnd, tndParts } from "@/shared/lib/format";
 import { toastUndo } from "@/shared/lib/toast";
 import {
   confirmPaymentCollection,

@@ -47,7 +47,7 @@ export async function recordContact(payload: FollowUpInsert) {
 }
 
 /** Update an existing follow-up using secure RPC. */
-export async function updateFollowUp(
+async function updateFollowUp(
   followUpId: string,
   updates: Partial<Omit<FollowUpInsert, "company_id" | "customer_id">>,
 ) {
@@ -65,13 +65,4 @@ export async function updateFollowUp(
   if (error) throw error;
   if (!data) throw new Error("Failed to update follow-up");
   return data;
-}
-
-/** Delete a follow-up using secure RPC. */
-export async function deleteFollowUp(followUpId: string) {
-  const { error } = await supabase.rpc("delete_follow_up", {
-    p_followup_id: followUpId,
-  });
-
-  if (error) throw error;
 }

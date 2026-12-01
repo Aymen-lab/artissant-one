@@ -33,7 +33,7 @@ const SQLSTATE_MESSAGES: Record<string, string> = {
 
 const looksFrench = (text: string | undefined) => !!text && /[éèêàâçùûôî]/i.test(text);
 
-export function rpcErrorCode(error: RpcErrorLike): string | null {
+function rpcErrorCode(error: RpcErrorLike): string | null {
   const detail = error?.details?.trim();
   if (detail && detail in MESSAGES) return detail;
   return null;

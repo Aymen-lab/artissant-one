@@ -5,7 +5,8 @@ import { Plus, Search } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
 import { usePageHeader } from "@/shared/components/PageHeader";
-import { BTabs, Kpi, Logo, Money, dfmt, tnd } from "@/shared/bplus";
+import { BTabs, Kpi, Logo, Money } from "@/shared/bplus";
+import { dfmt, tnd } from "@/shared/lib/format";
 import { StateChip } from "@/components/ui/state-chip";
 import { paymentState } from "@/features/payments/payment-states";
 import { fetchQuotes, isOpenAmendment } from "./quotes.api";

@@ -1,18 +1,14 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - tanstackStart, viteReact, tailwindcss, tsConfigPaths, nitro (build-only using cloudflare as a default target),
-//     componentTagger (dev-only), VITE_* env injection, @ path alias, React/TanStack dedupe,
-//     error logger plugins, and sandbox detection (port/host/strictPort).
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
 import { existsSync, readFileSync } from "node:fs";
-import { loadEnv, type Plugin } from "vite";
-import { configDefaults } from "vitest/config";
+import { loadEnv, type Plugin, type PluginOption } from "vite";
+import tsConfigPaths from "vite-tsconfig-paths";
+import { configDefaults, defineConfig } from "vitest/config";
 import { assertTestTarget, loadEnvironments } from "./scripts/supabase-env-guard.mjs";
 
 // T153: a local `.env.local` pointing at production must not be used by a routine `npm run dev`.
-// The Lovable sandbox has no `.env.local`, so it is unaffected. Opt in explicitly with
-// ALLOW_PRODUCTION_DEV=1 when production really is intended.
+// Opt in explicitly with ALLOW_PRODUCTION_DEV=1 when production really is intended.
 function productionDevGuard(): Plugin {
   return {
     name: "artissant:production-dev-guard",
@@ -51,22 +47,63 @@ function supabaseTestEnvGuard(): Plugin {
       // Server functions read process.env, which may already hold production values from .env.
       process.env.SUPABASE_URL = env.SUPABASE_URL;
       process.env.SUPABASE_PUBLISHABLE_KEY = env.SUPABASE_PUBLISHABLE_KEY;
-      if (env.SUPABASE_SERVICE_ROLE_KEY)
-        process.env.SUPABASE_SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
-      else delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      // No server code uses the service-role key; never carry one from .env into a QA run.
+      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     },
   };
 }
 
-export default defineConfig({
-  plugins: [productionDevGuard(), supabaseTestEnvGuard()],
-  vite: {
-    // Playwright specs in e2e/ run through `npx playwright test`, not Vitest.
-    test: { exclude: [...configDefaults.exclude, "e2e/**"] },
+// A plain `vite build` emits TanStack Start's own client and server bundles in dist/. Set
+// NITRO_PRESET (e.g. `cloudflare-module`, `node-server`) to package them for a hosting target.
+async function deployPlugin(command: string): Promise<PluginOption[]> {
+  const preset = process.env.NITRO_PRESET;
+  if (command !== "build" || !preset) return [];
+  const { nitro } = await import("nitro/vite");
+  return [
+    nitro({
+      preset,
+      output: { dir: "dist", serverDir: "dist/server", publicDir: "dist/client" },
+      ...(preset === "cloudflare-module"
+        ? { cloudflare: { nodeCompat: true, deployConfig: true } }
+        : {}),
+    }),
+  ];
+}
+
+export default defineConfig(async ({ command }) => ({
+  plugins: [
+    productionDevGuard(),
+    supabaseTestEnvGuard(),
+    tailwindcss(),
+    tsConfigPaths({ projects: ["./tsconfig.json"] }),
+    tanstackStart({
+      // src/server.ts wraps the bundled server entry with the SSR error page.
+      server: { entry: "server" },
+      // Server-only code must never reach the client bundle.
+      importProtection: {
+        behavior: "error",
+        client: { files: ["**/server/**"], specifiers: ["server-only"] },
+      },
+    }),
+    ...(await deployPlugin(command)),
+    viteReact(),
+  ],
+  resolve: {
+    dedupe: [
+      "react",
+      "react-dom",
+      "react/jsx-runtime",
+      "react/jsx-dev-runtime",
+      "@tanstack/react-query",
+      "@tanstack/query-core",
+    ],
   },
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
+  server: {
+    host: "::",
+    port: 8080,
+    // The repository lives in a synced folder; wait for writes to settle before reloading.
+    watch: { awaitWriteFinish: { stabilityThreshold: 1000, pollInterval: 100 } },
   },
-});
+  // Playwright specs in e2e/ run through `npx playwright test`, not Vitest.
+  test: { exclude: [...configDefaults.exclude, "e2e/**"] },
+}));

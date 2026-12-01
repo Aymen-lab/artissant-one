@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { PRODUCT_UNITS, type ProductDraft } from "./products.types";
 
-export const productSchema = z.object({
+const productSchema = z.object({
   name: z.string().trim().min(1, "La désignation est obligatoire").max(140),
   product_type: z.string().trim().min(1, "Le type de produit est obligatoire").max(80),
   unit: z.enum(PRODUCT_UNITS),

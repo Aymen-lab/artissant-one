@@ -23,11 +23,13 @@ This phase completes the production-ready safety layer by implementing:
 ## Migration: 20260611150000_complete_production_safety_pass.sql
 
 ### File Location
+
 `supabase/migrations/20260611150000_complete_production_safety_pass.sql`
 
 ### Schema Changes
 
 #### Payments Table
+
 ```sql
 ALTER TABLE public.payments ADD COLUMN:
   voided_at timestamptz NULL
@@ -36,6 +38,7 @@ ALTER TABLE public.payments ADD COLUMN:
 ```
 
 #### Customers Table
+
 ```sql
 ALTER TABLE public.customers ADD COLUMN:
   archived_at timestamptz NULL
@@ -44,6 +47,7 @@ ALTER TABLE public.customers ADD COLUMN:
 ```
 
 #### Indexes Created
+
 - `idx_payments_voided_at` - For efficient voided payment filtering
 - `idx_customers_archived_at` - For efficient archived customer filtering
 - `invoices_quote_id_unique` - New: Only one non-cancelled per quote
@@ -51,6 +55,7 @@ ALTER TABLE public.customers ADD COLUMN:
 ### New RPC Functions
 
 #### `void_payment(payment_id uuid, reason text DEFAULT NULL) → payments`
+
 - **Purpose**: Marks payment as voided instead of deleting it
 - **Access**: Authenticated users; scoped to their company
 - **Behavior**:
@@ -63,6 +68,7 @@ ALTER TABLE public.customers ADD COLUMN:
 - **Errors**: Throws if not found, already voided, or not authorized
 
 #### `archive_customer(customer_id uuid, reason text DEFAULT NULL) → customers`
+
 - **Purpose**: Marks customer as archived instead of deleting it
 - **Access**: Authenticated users; scoped to their company
 - **Behavior**:
@@ -76,18 +82,19 @@ ALTER TABLE public.customers ADD COLUMN:
 
 ### New Triggers
 
-| Trigger | Table | Event | Purpose |
-|---------|-------|-------|---------|
-| `trg_prevent_customer_delete` | customers | DELETE | Raises error; use archive_customer() RPC |
-| `trg_prevent_payment_delete` | payments | DELETE | Raises error; use void_payment() RPC |
-| `trg_prevent_direct_invoice_state_change` | invoices | UPDATE | Prevents toggling cancelled_at directly; use cancel_invoice() RPC |
-| `trg_prevent_profile_company_change` | profiles | UPDATE | Prevents changing company_id after initial set |
-| `trg_prevent_self_role_assignment` | user_roles | INSERT/UPDATE | Prevents users self-assigning roles |
+| Trigger                                   | Table      | Event         | Purpose                                                           |
+| ----------------------------------------- | ---------- | ------------- | ----------------------------------------------------------------- |
+| `trg_prevent_customer_delete`             | customers  | DELETE        | Raises error; use archive_customer() RPC                          |
+| `trg_prevent_payment_delete`              | payments   | DELETE        | Raises error; use void_payment() RPC                              |
+| `trg_prevent_direct_invoice_state_change` | invoices   | UPDATE        | Prevents toggling cancelled_at directly; use cancel_invoice() RPC |
+| `trg_prevent_profile_company_change`      | profiles   | UPDATE        | Prevents changing company_id after initial set                    |
+| `trg_prevent_self_role_assignment`        | user_roles | INSERT/UPDATE | Prevents users self-assigning roles                               |
 
 ### RLS Policy Changes
 
 **Before**: Permissive INSERT/UPDATE/DELETE on all financial tables  
-**After**: 
+**After**:
+
 - Customers: UPDATE only for non-archived; DELETE blocked
 - Quotes: UPDATE only for non-archived; mutations via RPC
 - Quote Lines: SELECT only; mutations via RPC
@@ -101,6 +108,7 @@ ALTER TABLE public.customers ADD COLUMN:
 ### 1. API Layer (6 Files)
 
 #### `src/features/payments/payments.api.ts`
+
 ```typescript
 // NEW
 export async function voidPayment(paymentId: string, reason?: string)
@@ -116,6 +124,7 @@ export async function createPayment(input)
 ```
 
 #### `src/features/customers/customers.api.ts`
+
 ```typescript
 // NEW
 export async function archiveCustomer(customerId: string, reason?: string)
@@ -134,6 +143,7 @@ export async function fetchCustomerWorkspace(customerId)
 ```
 
 #### `src/features/invoices/invoices.api.ts`
+
 ```typescript
 // UPDATED - Error handling and voided payment filtering
 export async function fetchInvoiceDetail(invoiceId, companyId)
@@ -142,6 +152,7 @@ export async function fetchInvoiceDetail(invoiceId, companyId)
 ```
 
 #### `src/features/dashboard/dashboard.api.ts`
+
 ```typescript
 // UPDATED - Error handling and voided payment filtering
 export async function fetchDashboardStats(companyId)
@@ -154,6 +165,7 @@ export async function fetchDashboardActions(companyId)
 ```
 
 #### `src/features/quotes/quotes.api.ts`
+
 ```typescript
 // Already compliant - no changes needed
 export async function archiveQuote(id, reason)
@@ -161,6 +173,7 @@ export async function archiveQuote(id, reason)
 ```
 
 #### `src/features/follow-ups/follow-ups.api.ts`
+
 ```typescript
 // UPDATED - Proper error handling
 export async function fetchFollowUpInvoices(companyId)
@@ -172,36 +185,39 @@ export async function fetchFollowUps(companyId)
 ### 2. Hook Layer
 
 #### `src/features/payments/useInvoicePayments.ts`
+
 ```typescript
 // UPDATED - Uses voidPayment() RPC
 export function useInvoicePayments(invoiceId: string) {
   const deletePayment = async (paymentId: string) => {
-    await voidPayment(paymentId)  // Uses RPC
+    await voidPayment(paymentId); // Uses RPC
     // Invalidates dashboard cache keys
-    qc.invalidateQueries({ queryKey: ["dashboard"] })
-    qc.invalidateQueries({ queryKey: ["dashboard-actions"] })
-  }
+    qc.invalidateQueries({ queryKey: ["dashboard"] });
+    qc.invalidateQueries({ queryKey: ["dashboard-actions"] });
+  };
 }
 ```
 
 ### 3. UI Components
 
 #### `src/features/customers/CustomersPage.tsx`
+
 ```typescript
 // UPDATED - Uses archiveCustomer() RPC with proper error handling
 const confirmDelete = async () => {
   try {
-    await archiveCustomer(deleteTarget.id)
+    await archiveCustomer(deleteTarget.id);
     // Invalidates dashboard cache keys
-    qc.invalidateQueries({ queryKey: ["dashboard"] })
-    qc.invalidateQueries({ queryKey: ["dashboard-actions"] })
+    qc.invalidateQueries({ queryKey: ["dashboard"] });
+    qc.invalidateQueries({ queryKey: ["dashboard-actions"] });
   } catch (error) {
     // Proper error display
   }
-}
+};
 ```
 
 #### `src/features/payments/PaymentDialog.tsx`
+
 ```typescript
 // UPDATED - Try-catch pattern for error handling
 const save = async () => {
@@ -224,6 +240,7 @@ const save = async () => {
 ## Cache Invalidation Pattern
 
 ### Before
+
 ```
 ["customers"]
 ["invoices"]
@@ -233,6 +250,7 @@ const save = async () => {
 ```
 
 ### After
+
 ```
 ["customers"]
 ["invoices"]
@@ -268,11 +286,13 @@ const save = async () => {
 ### If Issues Occur During Deployment
 
 1. **Don't apply migration** - If not yet applied:
+
    ```bash
    # Simply skip the migration; no action needed
    ```
 
 2. **If migration already applied** - Rollback to prior state:
+
    ```bash
    # Revert client code to prior version
    git revert HEAD~1
@@ -297,47 +317,51 @@ const save = async () => {
 ## Security Notes
 
 ### What's Protected
+
 ✅ Payments cannot be deleted directly; must use void_payment() RPC  
 ✅ Customers cannot be deleted directly; must use archive_customer() RPC  
 ✅ Invoice cancelled_at cannot be toggled directly; must use cancel_invoice() RPC  
 ✅ Quotes cannot be updated directly; must use update_quote_with_lines() RPC  
 ✅ User company_id cannot be changed after initial assignment  
 ✅ Users cannot self-assign roles  
-✅ All mutations logged to document_events with actor_id and reason  
+✅ All mutations logged to document_events with actor_id and reason
 
 ### What's Still Expected
+
 ⚠️ Administrators must use migrations for schema changes  
 ⚠️ RPCs can be called by any authenticated user in company  
-⚠️ No row-level permission differentiation (owner vs. member access)  
+⚠️ No row-level permission differentiation (owner vs. member access)
 
 ---
 
 ## Testing
 
 ### Unit Tests to Add
+
 ```typescript
 test("void_payment marks payment voided", async () => {
-  const payment = await voidPayment(paymentId)
-  expect(payment.voided_at).toBeTruthy()
-  expect(payment.voided_by).toBe(currentUserId)
-})
+  const payment = await voidPayment(paymentId);
+  expect(payment.voided_at).toBeTruthy();
+  expect(payment.voided_by).toBe(currentUserId);
+});
 
 test("archive_customer marks customer archived", async () => {
-  const customer = await archiveCustomer(customerId)
-  expect(customer.archived_at).toBeTruthy()
-})
+  const customer = await archiveCustomer(customerId);
+  expect(customer.archived_at).toBeTruthy();
+});
 
 test("fetchCustomers excludes archived", async () => {
-  const customers = await fetchCustomers(companyId)
-  expect(customers.every(c => !c.archived_at)).toBeTruthy()
-})
+  const customers = await fetchCustomers(companyId);
+  expect(customers.every((c) => !c.archived_at)).toBeTruthy();
+});
 
 test("deletePayment throws error", async () => {
-  expect(() => deletePayment(paymentId)).toThrow()
-})
+  expect(() => deletePayment(paymentId)).toThrow();
+});
 ```
 
 ### Integration Tests
+
 - Create quote → Accept quote → Create invoice → Record payment → Void payment → Verify recalculation
 - Create customer → Create quote → Archive customer → Verify cannot create new quote
 - Attempt direct INSERT on payments table → Verify RLS blocks
@@ -348,17 +372,18 @@ test("deletePayment throws error", async () => {
 ## Monitoring
 
 ### Queries to Monitor
+
 ```sql
 -- Find voided payments per day
-SELECT voided_at::date, COUNT(*) 
-FROM public.payments 
-WHERE voided_at IS NOT NULL 
+SELECT voided_at::date, COUNT(*)
+FROM public.payments
+WHERE voided_at IS NOT NULL
 GROUP BY voided_at::date;
 
 -- Find archived customers per day
-SELECT archived_at::date, COUNT(*) 
-FROM public.customers 
-WHERE archived_at IS NOT NULL 
+SELECT archived_at::date, COUNT(*)
+FROM public.customers
+WHERE archived_at IS NOT NULL
 GROUP BY archived_at::date;
 
 -- Verify audit completeness
@@ -387,6 +412,7 @@ A: The `recalc_invoice()` function excludes voided payments when calculating bal
 ---
 
 ## Related Documentation
+
 - [Production Safety Summary](./PRODUCTION_SAFETY_SUMMARY.md) - High-level overview
 - [Migrations README](./MIGRATIONS_README.md) - Developer guide
 - [Phase 1 Hardening](./PHASE_1_HARDENING.md) - Initial safety pass

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { BDrawer } from "@/shared/components/BDrawer";
 import { PageHeader } from "@/shared/components/PageHeader";
-import { tnd } from "@/shared/bplus";
+import { tnd } from "@/shared/lib/format";
 import { QuoteForm } from "./QuoteForm";
 import { QUOTE_EDITOR_COPY as C } from "./quote-editor.copy";
 import { startQuoteRevision } from "./quote-revisions.api";

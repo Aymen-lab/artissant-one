@@ -20,7 +20,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { StateChip } from "@/components/ui/state-chip";
 import { usePageHeader } from "@/shared/components/PageHeader";
 import { BDrawer } from "@/shared/components/BDrawer";
-import { BTabs, Logo, Money, dfmt, days, tnd, todayIso } from "@/shared/bplus";
+import { BTabs, Logo, Money } from "@/shared/bplus";
+import { dfmt, days, tnd, todayIso } from "@/shared/lib/format";
 import {
   DELIVERY_NOTE_STATE,
   FOLLOW_UP_STATE,

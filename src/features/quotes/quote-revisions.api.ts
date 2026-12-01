@@ -143,7 +143,7 @@ export async function fetchQuoteRevisionHistory(quoteId: string): Promise<{
   };
 }
 
-export const ACCEPTANCE_EVIDENCE_BUCKET = "acceptance-evidence";
+const ACCEPTANCE_EVIDENCE_BUCKET = "acceptance-evidence";
 
 /** Status and frozen letterhead (set once offered or accepted) of one revision. */
 export async function fetchRevisionLayout(

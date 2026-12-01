@@ -37,7 +37,7 @@ import { useDashboardActions } from "@/features/dashboard/dashboard.hooks";
 import { BDrawer } from "@/shared/components/BDrawer";
 import { AuthFrame } from "@/features/auth/AuthFrame";
 import { ShellActionsContext } from "@/shared/components/ShellActions";
-import { initials } from "@/shared/bplus";
+import { initials } from "@/shared/lib/format";
 import {
   PageHeaderProvider,
   useDeclaredPageHeader,

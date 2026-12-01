@@ -24,7 +24,7 @@ export type Obligation = {
 
 export type ActionGroup = "urgent" | "upcoming" | "routine";
 
-export const UPCOMING_WINDOW_DAYS = 7;
+const UPCOMING_WINDOW_DAYS = 7;
 
 const FINANCIAL: readonly ObligationKind[] = [
   "invoice_uncovered",
@@ -56,7 +56,7 @@ export function actionGroup(obligation: Obligation, today: string): ActionGroup 
 }
 
 /** Within a group: blockers first, then higher financial impact, then earlier due dates. */
-export function compareActions(a: Obligation, b: Obligation): number {
+function compareActions(a: Obligation, b: Obligation): number {
   if (a.isBlocker !== b.isBlocker) return a.isBlocker ? -1 : 1;
   if (a.amount !== b.amount) return b.amount - a.amount;
   if (a.dueDate !== b.dueDate) {

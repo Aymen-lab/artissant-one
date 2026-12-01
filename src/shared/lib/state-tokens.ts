@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Circle,
   Clock,
-  FilePen,
   FileText,
   Hammer,
   Lock,
@@ -33,28 +32,6 @@ export type StateToken = {
   icon: LucideIcon;
 };
 
-/** Status classes per tone (prototype `.st`): borderless tint, 6 px radius. */
-export const TONE_CLASSES: Record<StateTone, string> = {
-  neutral: "border-transparent bg-neutral-soft text-ink-2",
-  info: "border-transparent bg-info-soft text-info",
-  collected: "border-transparent bg-teal-soft text-teal",
-  pending: "border-transparent bg-amber-soft text-amber-ink",
-  fault: "border-transparent bg-red-soft text-red",
-  blocked: "border-dashed border-[#D4D4D4] bg-transparent text-muted-foreground",
-  void: "border-transparent bg-neutral-soft text-muted-foreground",
-};
-
-/** Icon tile classes per tone (the leading state tile on rows and timelines). */
-export const TONE_TILE_CLASSES: Record<StateTone, string> = {
-  neutral: "bg-neutral-soft text-ink-2",
-  info: "bg-info-soft text-info",
-  collected: "bg-teal-soft text-teal",
-  pending: "bg-amber-soft text-amber-ink",
-  fault: "bg-red-soft text-red",
-  blocked: "border border-dashed border-[#D4D4D4] bg-paper text-muted-foreground",
-  void: "bg-neutral-soft text-muted-foreground",
-};
-
 const t = (label: string, tone: StateTone, icon: LucideIcon): StateToken => ({ label, tone, icon });
 
 export const QUOTE_STATE = {
@@ -65,11 +42,6 @@ export const QUOTE_STATE = {
   rejected: t("Refusé", "neutral", XCircle),
   superseded: t("Remplacé", "neutral", RotateCcw),
   archived: t("Archivé", "neutral", Package),
-} as const satisfies Record<string, StateToken>;
-
-export const QUOTE_TYPE_STATE = {
-  amendment: t("Avenant", "neutral", FilePen),
-  duplicate: t("Copie", "neutral", FileText),
 } as const satisfies Record<string, StateToken>;
 
 /** Display states of `getInvoiceDisplayStatus` (invoice-domain.ts). */
@@ -140,12 +112,6 @@ export const CUSTOMER_STATE = {
   inactive: t("Inactif", "void", Ban),
 } as const satisfies Record<string, StateToken>;
 
-export const CUSTOMER_RISK_STATE = {
-  low: t("Risque faible", "neutral", Circle),
-  medium: t("Risque moyen", "neutral", Clock),
-  high: t("Risque élevé", "neutral", AlertTriangle),
-} as const satisfies Record<string, StateToken>;
-
 const UNKNOWN: StateToken = t("Inconnu", "neutral", Circle);
 
 /** Look up a state token with a neutral fallback that still shows the raw value. */
@@ -155,11 +121,4 @@ export function stateToken<M extends Record<string, StateToken>>(
 ): StateToken {
   if (key && key in map) return map[key as keyof M];
   return key ? { ...UNKNOWN, label: key } : UNKNOWN;
-}
-
-/** Labels only, for selects and filters. */
-export function stateLabels<M extends Record<string, StateToken>>(map: M) {
-  return Object.fromEntries(Object.entries(map).map(([key, token]) => [key, token.label])) as {
-    [K in keyof M]: string;
-  };
 }

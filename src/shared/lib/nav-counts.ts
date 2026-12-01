@@ -20,7 +20,7 @@ function today() {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
-export async function fetchNavCounts(companyId: string): Promise<NavCounts> {
+async function fetchNavCounts(companyId: string): Promise<NavCounts> {
   const head = { count: "exact" as const, head: true };
   const [customers, quotes, accepted, invoices, late, pending, notes] = await Promise.all([
     supabase

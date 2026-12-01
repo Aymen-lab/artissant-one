@@ -8,17 +8,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { BDrawer } from "@/shared/components/BDrawer";
 import { usePageHeader, type HeaderCrumb } from "@/shared/components/PageHeader";
-import { todayIso } from "@/shared/bplus";
+import { todayIso } from "@/shared/lib/format";
 import { rpcErrorMessage } from "@/shared/lib/rpc-errors";
 import { toastUndo } from "@/shared/lib/toast";
 import { advanceRequestAmount } from "@/features/payments/payment-states";
 import { CustomerFormDrawer } from "@/features/customers/CustomerFormDrawer";
 import { productToQuoteLine } from "@/features/products/products.helpers";
 import type { Product } from "@/features/products/products.types";
-import { calculateQuoteTotals, emptyQuoteLine } from "./quote-calculations";
+import { calculateQuoteTotals, emptyQuoteLine, lineError } from "./quote-calculations";
 import { QUOTE_EDITOR_COPY as C } from "./quote-editor.copy";
 import { createQuoteWithLines } from "./quotes.api";
-import { QuoteLineEditor, lineError } from "./QuoteLineEditor";
+import { QuoteLineEditor } from "./QuoteLineEditor";
 import { QuoteTotalsCard } from "./QuoteTotalsCard";
 import type {
   AdvanceRequestMode,

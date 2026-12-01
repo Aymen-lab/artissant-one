@@ -47,47 +47,6 @@ export type InvoiceRecommendedAction =
   | "open"
   | "none";
 
-export const INVOICE_STATUS_META: Record<
-  InvoiceDisplayStatus,
-  { label: string; badgeClass: string; rowClass: string }
-> = {
-  draft: {
-    label: "Brouillon",
-    badgeClass: "border-slate-300 bg-slate-100 text-slate-700",
-    rowClass: "text-slate-700",
-  },
-  issued: {
-    label: "Emise",
-    badgeClass: "border-blue-200 bg-blue-50 text-blue-700",
-    rowClass: "text-blue-700",
-  },
-  sent: {
-    label: "Envoyee",
-    badgeClass: "border-primary/25 bg-primary/10 text-primary",
-    rowClass: "text-primary",
-  },
-  partially_paid: {
-    label: "Partiellement payee",
-    badgeClass: "border-warning/30 bg-warning/15 text-warning",
-    rowClass: "text-warning",
-  },
-  paid: {
-    label: "Payee",
-    badgeClass: "border-success/30 bg-success/15 text-success",
-    rowClass: "text-success",
-  },
-  overdue: {
-    label: "En retard",
-    badgeClass: "border-destructive/30 bg-destructive/10 text-destructive",
-    rowClass: "text-destructive",
-  },
-  cancelled: {
-    label: "Annulee",
-    badgeClass: "border-muted bg-muted text-muted-foreground",
-    rowClass: "text-muted-foreground",
-  },
-};
-
 /** Money of one invoice (prototype data.js invMoney): collected advances count as paid. */
 export type InvoiceMoney = {
   total: number;
@@ -177,7 +136,7 @@ export function invoiceStatus(
   return "sent";
 }
 
-export function todayDateOnly(now = new Date()) {
+function todayDateOnly(now = new Date()) {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
@@ -239,7 +198,7 @@ export function getInvoiceDisplayStatus(
   return "draft";
 }
 
-export function getInvoiceRecommendedAction(status: InvoiceDisplayStatus): {
+function getInvoiceRecommendedAction(status: InvoiceDisplayStatus): {
   action: InvoiceRecommendedAction;
   label: string;
   buttonLabel?: string;

@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { usePageHeader } from "@/shared/components/PageHeader";
 import { useShellActions } from "@/shared/components/ShellActions";
 import { SHELL_COPY } from "@/routes/-shell.copy";
-import { dfmt, tnd } from "@/shared/bplus";
+import { dfmt, tnd } from "@/shared/lib/format";
 import { fetchWorkJobs, type WorkJob } from "./work.api";
 import {
   WORK_COLUMNS,

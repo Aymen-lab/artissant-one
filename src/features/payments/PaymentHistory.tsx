@@ -17,7 +17,8 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { StateChip } from "@/components/ui/state-chip";
 import { BDrawer } from "@/shared/components/BDrawer";
-import { Kebab, dfmt, tnd, todayIso, type KebabItem } from "@/shared/bplus";
+import { Kebab, type KebabItem } from "@/shared/bplus";
+import { dfmt, tnd, todayIso } from "@/shared/lib/format";
 import { PAYMENT_STATE, stateToken } from "@/shared/lib/state-tokens";
 import { roundTnd } from "@/shared/lib/money";
 import { toastUndo } from "@/shared/lib/toast";
@@ -324,7 +325,7 @@ export function PaymentRows<T extends PaymentTableRow>({
 }
 
 /** "Annuler l'encaissement": a collected cheque or traite goes back to "En attente". */
-export function RevertCollectionDrawer({
+function RevertCollectionDrawer({
   payment,
   onClose,
   onDone,
@@ -416,7 +417,7 @@ export function RevertCollectionDrawer({
 }
 
 /** Prototype ACT.reject: "Marquer le chèque comme rejeté" / "Marquer la traite comme rejetée". */
-export function RejectPaymentDrawer({
+function RejectPaymentDrawer({
   payment,
   onClose,
   onDone,
@@ -493,7 +494,7 @@ export function RejectPaymentDrawer({
  * with another amount, method or date. The replacement keeps the original state unless the method
  * changes the rule (a cheque or traite stays pending; a collected one stays collected).
  */
-export function CorrectPaymentDrawer({
+function CorrectPaymentDrawer({
   payment,
   onClose,
   onDone,

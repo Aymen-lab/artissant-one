@@ -24,7 +24,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { StateChip } from "@/components/ui/state-chip";
 import { usePageHeader } from "@/shared/components/PageHeader";
 import { useShellActions } from "@/shared/components/ShellActions";
-import { BTabs, Kebab, Kpi, Logo, Money, dfmt, tnd } from "@/shared/bplus";
+import { BTabs, Kebab, Kpi, Logo, Money } from "@/shared/bplus";
+import { dfmt, tnd } from "@/shared/lib/format";
 import {
   INVOICE_STATE,
   PAYMENT_STATE,

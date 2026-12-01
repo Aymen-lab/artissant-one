@@ -11,7 +11,7 @@ export const QUOTE_WORK_STATUSES = [
 
 export type QuoteWorkStatus = (typeof QUOTE_WORK_STATUSES)[number];
 
-export const QUOTE_WORK_STATUS_LABELS: Record<QuoteWorkStatus, string> = {
+const QUOTE_WORK_STATUS_LABELS: Record<QuoteWorkStatus, string> = {
   not_started: "A demarrer",
   materials_purchase: "Achat des materiaux",
   in_production: "En production",
@@ -20,10 +20,6 @@ export const QUOTE_WORK_STATUS_LABELS: Record<QuoteWorkStatus, string> = {
   completed: "Termine",
   cancelled: "Annule",
 };
-
-export const ACTIVE_QUOTE_WORK_STATUSES = QUOTE_WORK_STATUSES.filter(
-  (status) => status !== "completed" && status !== "cancelled",
-);
 
 export type WorkflowMilestoneState = "pending" | "active" | "partial" | "complete" | "skipped";
 

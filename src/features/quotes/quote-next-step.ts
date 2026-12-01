@@ -29,16 +29,6 @@ export function quoteListState(
 /** Prototype work stages of an accepted quote (D.STAGES). */
 export type QuoteStage = "start" | "prod" | "ready" | "planned" | "done" | "invoiced";
 
-export const STAGE_WORK_STATUS: Record<
-  Exclude<QuoteStage, "done" | "invoiced">,
-  QuoteWorkStatus
-> = {
-  start: "not_started",
-  prod: "in_production",
-  ready: "ready",
-  planned: "installation_scheduled",
-};
-
 export function quoteStage(input: {
   status: string;
   workStatus?: string | null;
@@ -68,7 +58,7 @@ export type QuoteStepId =
   | "prepare-invoice"
   | "none";
 
-export const QUOTE_STEP_LABEL: Record<QuoteStepId, string> = {
+const QUOTE_STEP_LABEL: Record<QuoteStepId, string> = {
   edit: "Continuer le devis",
   accept: "Enregistrer l'acceptation",
   duplicate: "Dupliquer le devis",

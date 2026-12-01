@@ -23,14 +23,6 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   other: "Autre",
 };
 
-export const PAYMENT_STATE_LABELS: Record<PaymentState, string> = {
-  pending: "En attente",
-  collected: "Encaissé",
-  rejected: "Rejeté",
-  voided: "Annulé",
-  reversed: "Corrigé",
-};
-
 export function methodLabel(method: string | null | undefined) {
   return PAYMENT_METHOD_LABELS[normalizeMethod(method)];
 }

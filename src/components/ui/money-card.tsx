@@ -6,7 +6,7 @@ import { Cote } from "./cote";
 const TND = new Intl.NumberFormat("fr-TN", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
 /** An amount in condensed tabular figures with the muted "TND" unit (design-system §4). */
-export function Amount({
+function Amount({
   value,
   className,
   currency = "TND",

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { COMMON_COPY } from "./copy";
 
 /** Undo window of the prototype toast (design/full-ui/app.js `toast(t, undo)`). */
-export const UNDO_DURATION_MS = 6000;
+const UNDO_DURATION_MS = 6000;
 
 /**
  * Confirmation toast with an "Annuler" action, kept for 6 s so the user can take the step back.

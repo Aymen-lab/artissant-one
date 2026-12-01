@@ -1,4 +1,4 @@
-import { tnd } from "@/shared/bplus";
+import { tnd } from "@/shared/lib/format";
 import { DecimalInput } from "./QuoteLineEditor";
 import { QUOTE_EDITOR_COPY } from "./quote-editor.copy";
 import type { AdvanceRequestMode, QuoteTotals } from "./quote.types";

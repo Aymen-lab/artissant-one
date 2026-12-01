@@ -18,7 +18,7 @@ export type QuoteActionItem = {
 
 export type DeliveryInvoiceActionItem = {
   id: string;
-  invoice_number: string;
+  invoice_number: string | null;
   customers: { name: string | null } | null;
 };
 
@@ -39,7 +39,7 @@ export type PendingInstrumentItem = {
   customers: { name: string } | null;
 };
 
-/** Legacy cockpit shape, still read by the shell sidebar count (see useActionList for Actions). */
+/** Legacy cockpit shape, still read by the shell sidebar count (Home and Actions use useHomeData). */
 export type DashboardActions = {
   overdueInvoices: OverdueInvoiceItem[];
   acceptedQuotes: QuoteActionItem[];

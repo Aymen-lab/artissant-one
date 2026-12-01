@@ -3,7 +3,8 @@ import { MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { BDrawer } from "@/shared/components/BDrawer";
-import { Logo, days, dfmt, tnd, todayIso } from "@/shared/bplus";
+import { Logo } from "@/shared/bplus";
+import { days, dfmt, tnd, todayIso } from "@/shared/lib/format";
 import { ContactBody, ContactFooter, CONTACT_TITLE } from "./ContactStep";
 import { openWhatsApp, waPhone } from "./follow-ups.helpers";
 import { createFollowUp, recordContact } from "./follow-ups.api";

@@ -2,7 +2,20 @@ node_modules
 dist
 .output
 .vinxi
-pnpm-lock.yaml
+.nitro
+.wrangler
 package-lock.json
-bun.lock
 routeTree.gen.ts
+src/integrations/supabase/types.ts
+e2e/.report
+e2e/.results
+supabase/.temp
+# Design references and local artifacts (not maintained source)
+design
+mockups
+prototype
+Artissant-One-Specification
+.impeccable
+.cortex
+.claude
+.playwright-mcp

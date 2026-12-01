@@ -2,54 +2,11 @@ import * as React from "react";
 import { Ellipsis, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { initials, tnd } from "@/shared/lib/format";
 
-// React versions of the prototype helpers (design/full-ui/app.js, sales.js, data.js) so ported
-// screens render the same markup and classes as the prototype (bplus.css).
-
-const FMT = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
-const MONTHS = [
-  "janv.",
-  "févr.",
-  "mars",
-  "avr.",
-  "mai",
-  "juin",
-  "juil.",
-  "août",
-  "sept.",
-  "oct.",
-  "nov.",
-  "déc.",
-];
-
-/** "12 345,678" (prototype D.tnd). */
-export const tnd = (v: number | string | null | undefined) =>
-  FMT.format(Math.round(Number(v ?? 0) * 1000) / 1000);
-
-/** Integer and decimal parts for the large Home figure (prototype D.tndParts). */
-export function tndParts(v: number) {
-  const s = tnd(v);
-  const i = s.lastIndexOf(",");
-  return { int: s.slice(0, i), dec: s.slice(i + 1) };
-}
-
-/** "1 déc." or "1 déc. 2025" outside the current year (prototype D.dfmt). */
-export function dfmt(d: string | null | undefined) {
-  if (!d) return "—";
-  const [y, m, j] = d.slice(0, 10).split("-").map(Number);
-  return `${j} ${MONTHS[m - 1]}${y !== new Date().getFullYear() ? ` ${y}` : ""}`;
-}
-
-/** Local ISO date (YYYY-MM-DD) for "today" comparisons. */
-export function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/** Days from `a` to `b` (default today), as in prototype D.days. */
-export function days(a: string, b = todayIso()) {
-  return Math.round((new Date(b).getTime() - new Date(a.slice(0, 10)).getTime()) / 864e5);
-}
+// React versions of the prototype components (design/full-ui/app.js, sales.js, data.js) so ported
+// screens render the same markup and classes as the prototype (bplus.css). Plain formatting
+// helpers live in shared/lib/format.ts.
 
 /** `12 345,678 <small>TND</small>` (prototype money()). */
 export function Money({ value }: { value: number | string | null | undefined }) {
@@ -62,18 +19,7 @@ export function Money({ value }: { value: number | string | null | undefined }) 
 
 const COLORS = ["#3E6AE1", "#E07A2E", "#1A9AA0", "#1F9D61", "#D64545", "#5B6676"];
 
-export function initials(name: string) {
-  return name
-    .replace(/^(Société|Hôtel|Clinique)\s+/, "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
-}
-
-export const colorFor = (name: string) =>
+const colorFor = (name: string) =>
   COLORS[[...name].reduce((s, ch) => s + ch.charCodeAt(0), 0) % COLORS.length];
 
 /** Customer logo tile (prototype logo()). */

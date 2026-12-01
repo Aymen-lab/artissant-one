@@ -4,7 +4,8 @@ import { MessageCircle, Pencil, Phone, Plus, Search } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
 import { usePageHeader } from "@/shared/components/PageHeader";
-import { CustCell, tnd } from "@/shared/bplus";
+import { CustCell } from "@/shared/bplus";
+import { tnd } from "@/shared/lib/format";
 import { CustomerFormDrawer } from "./CustomerFormDrawer";
 import { listFigures } from "./customer-money";
 import { useCustomerListFigures, useCustomers } from "./customers.hooks";

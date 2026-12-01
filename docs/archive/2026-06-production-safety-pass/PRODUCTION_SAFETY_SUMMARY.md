@@ -1,6 +1,7 @@
 # Production Safety Hardening Summary
 
 ## Overview
+
 This document summarizes the production-safety improvements made to the PVALUX Business OS (aluminium/PVC workshop management system). The app core flow is: Customer → Quote → Accepted Quote → Invoice → Payments → Follow-ups.
 
 **Status**: ✅ Build verified successful. Migrations ready for deployment.
@@ -10,10 +11,12 @@ This document summarizes the production-safety improvements made to the PVALUX B
 ## 1. Schema Integrity Fixes
 
 ### Added Missing Columns
+
 - **`companies.owner_id`** (UUID): Foreign key to `auth.users`, references the owner of the company. Backfilled from existing owner roles.
 - **Created indexes** on `owner_id` for fast owner lookups.
 
 ### Constraint Validation
+
 - All `NOT VALID` check constraints were preserved for backward compatibility with legacy data
 - Triggers added to validate future mutations without rejecting existing rows
 - Constraints enforced on:
@@ -24,6 +27,7 @@ This document summarizes the production-safety improvements made to the PVALUX B
   - Document counters: valid offsets and last_number values
 
 ### Foreign Key Hardening
+
 - Orphan references cleared before adding NOT VALID foreign keys
 - Follow-ups now have proper foreign key constraints for:
   - `company_id` (cascade delete)
@@ -37,6 +41,7 @@ This document summarizes the production-safety improvements made to the PVALUX B
 ## 2. Business Logic Enforcement
 
 ### Quote State Machine
+
 - **Valid transitions**:
   - draft → sent, rejected
   - sent → follow_up, accepted, rejected
@@ -47,12 +52,14 @@ This document summarizes the production-safety improvements made to the PVALUX B
 - Trigger-based validation on all updates
 
 ### Invoice State Machine
+
 - Prevents editing of cancelled invoices
 - Prevents editing of fully paid invoices
 - Maintains invariant: `balance = total - paid`
 - Validates `paid ≤ total` at all times
 
 ### Quote-to-Invoice Validation
+
 - Enhanced `create_invoice_from_quote()` RPC:
   - Quote must be in 'accepted' state
   - At most one invoice per quote (unique partial index)
@@ -61,16 +68,19 @@ This document summarizes the production-safety improvements made to the PVALUX B
   - Logs creation event with quote metadata
 
 ### Payment Safety
+
 - Prevents payments on cancelled invoices (trigger)
 - Payment creation logged to document_events
 - All payment amounts must be positive
 
 ### Archive/Cancel Operations
+
 - `archive_quote()`: Only non-invoiced quotes can be archived
 - `cancel_invoice()`: Only unpaid, no-payment invoices can be cancelled
 - Both operations log reason and metadata to document_events
 
 ### Customer Deletion Protection
+
 - Prevents deletion of customers with active:
   - Non-archived quotes
   - Non-cancelled invoices
@@ -82,6 +92,7 @@ This document summarizes the production-safety improvements made to the PVALUX B
 ## 3. Follow-Ups RPC Mutations
 
 ### New Secure Functions
+
 All follow-up mutations now use security-definer RPCs (enforced company access):
 
 1. **`create_follow_up()`**
@@ -99,6 +110,7 @@ All follow-up mutations now use security-definer RPCs (enforced company access):
    - Cascades through security checks
 
 ### Client API Refactor
+
 - Updated `follow-ups.api.ts` to use new RPCs instead of direct inserts
 - Enhanced error handling with try/catch blocks
 - Error messages bubble up to UI toasts
@@ -109,6 +121,7 @@ All follow-up mutations now use security-definer RPCs (enforced company access):
 ## 4. Comprehensive Audit Logging
 
 ### Document Events Table
+
 - **Tracks all mutations**: quotes, invoices, payments, follow-ups, customers
 - **Fields captured**:
   - `document_type`: quote, invoice, payment, follow_up, customer
@@ -118,12 +131,14 @@ All follow-up mutations now use security-definer RPCs (enforced company access):
   - `metadata`: rich JSON with context (amounts, statuses, references)
 
 ### Audit Triggers
+
 - **After INSERT** on customers: logs creation event
 - **After UPDATE** on customers: logs update event
 - **After DELETE** on customers: logs deletion event
 - **After INSERT** on payments: logs amount and method
 
 ### RPC-Generated Events
+
 - All business-logic RPCs automatically insert audit events
 - Create/archive/cancel/update operations are fully traced
 - Enables compliance reporting and forensics
@@ -133,12 +148,14 @@ All follow-up mutations now use security-definer RPCs (enforced company access):
 ## 5. Input Sanitization
 
 ### Text Field Cleaning
+
 - Trigger-based sanitization on all text columns:
   - Trims leading/trailing whitespace
   - Converts empty strings to NULL
   - Applied to: customers, quotes, invoices, companies, follow-ups
 
 ### Prevents:
+
 - Leading/trailing spaces in names and notes
 - Empty string storage (uses NULL semantics instead)
 - SQL injection via proper parameterization (already handled)
@@ -148,6 +165,7 @@ All follow-up mutations now use security-definer RPCs (enforced company access):
 ## 6. Data Integrity Indexes
 
 ### Performance Indexes for Production
+
 - `idx_customers_company_status_created_at`: Filter by status, ordered by date
 - `idx_quotes_company_status_created_at`: List by status with date order
 - `idx_quotes_parent_quote_id_quote_type`: Find amendments/duplicates
@@ -161,6 +179,7 @@ All follow-up mutations now use security-definer RPCs (enforced company access):
 ## 7. Row-Level Security (RLS) Hardened
 
 ### All Tables Protected
+
 - `companies`, `profiles`, `user_roles`
 - `customers`, `quotes`, `quote_lines`
 - `invoices`, `payments`
@@ -168,6 +187,7 @@ All follow-up mutations now use security-definer RPCs (enforced company access):
 - `document_number_counters`
 
 ### RLS Patterns
+
 - **Company isolation**: All company data scoped via `current_company_id()` (user's company)
 - **User roles**: Only owner/admin can modify roles
 - **Document events**: Only visible to company members; insertable by the actor
@@ -177,6 +197,7 @@ All follow-up mutations now use security-definer RPCs (enforced company access):
 ## 8. Utility Functions Added
 
 ### Security Helpers
+
 - **`public.is_company_member()`**: Check if user has a company
 - **`public.user_company_roles(company_id)`**: Get user's roles in a company
 - **`public.validate_quote_status_transition(old, new)`**: Query valid state transitions
@@ -186,6 +207,7 @@ All follow-up mutations now use security-definer RPCs (enforced company access):
 ## Migration Files
 
 ### Applied Migrations
+
 1. **`20260611140000_production_safety_hardening.sql`** (7+ KB)
    - Owner_id addition and backfill
    - Constraint validation
@@ -208,11 +230,13 @@ All follow-up mutations now use security-definer RPCs (enforced company access):
 ## Files Modified
 
 ### Client Code
+
 - `src/features/follow-ups/follow-ups.api.ts`: Updated to use new RPC functions
 - `src/features/follow-ups/follow-ups.types.ts`: Improved type definitions
 - `src/features/follow-ups/FollowUpsPage.tsx`: Updated to use `createFollowUp()` RPC
 
 ### Database
+
 - Created two comprehensive migration files (17+ KB total)
 - No breaking changes to existing data
 - All legacy data preserved with backward-compatible constraints
@@ -238,6 +262,7 @@ Before deploying to production, verify:
 ## Remaining Considerations
 
 ### Already Handled
+
 ✅ Service role key never exposed to client
 ✅ All RLS policies in place
 ✅ Transactional RPCs for business operations
@@ -245,6 +270,7 @@ Before deploying to production, verify:
 ✅ Payment calculation triggers
 
 ### Optional Future Enhancements
+
 - [ ] Add notification triggers for overdue invoices
 - [ ] Implement soft-delete on customers (instead of hard delete)
 - [ ] Add role-based mutation permissions (sales can't cancel invoices)
@@ -270,28 +296,28 @@ Before deploying to production, verify:
 
 ```sql
 -- Check audit logs
-SELECT * FROM document_events 
-  WHERE company_id = '...' 
-  ORDER BY created_at DESC 
+SELECT * FROM document_events
+  WHERE company_id = '...'
+  ORDER BY created_at DESC
   LIMIT 10;
 
 -- Validate quote state machine
-SELECT id, status, archived_at 
-  FROM quotes 
-  WHERE company_id = '...' 
+SELECT id, status, archived_at
+  FROM quotes
+  WHERE company_id = '...'
   AND status NOT IN ('draft', 'sent', 'follow_up', 'accepted', 'rejected');
 
 -- Check for orphaned follow-ups
-SELECT fu.id 
-  FROM follow_ups fu 
-  LEFT JOIN customers c ON c.id = fu.customer_id 
-  WHERE fu.company_id = '...' 
+SELECT fu.id
+  FROM follow_ups fu
+  LEFT JOIN customers c ON c.id = fu.customer_id
+  WHERE fu.company_id = '...'
   AND c.id IS NULL;
 
 -- Verify invoice integrity
-SELECT id, total, paid, balance, (total - paid) AS calculated_balance 
-  FROM invoices 
-  WHERE company_id = '...' 
+SELECT id, total, paid, balance, (total - paid) AS calculated_balance
+  FROM invoices
+  WHERE company_id = '...'
   AND balance <> (total - paid);
 ```
 

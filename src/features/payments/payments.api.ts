@@ -58,17 +58,6 @@ export async function recordQuoteDeposit(input: QuoteDepositInput) {
   return data;
 }
 
-export async function fetchQuoteDeposits(quoteId: string) {
-  const { data, error } = await supabase
-    .from("payments")
-    .select("*")
-    .eq("quote_id", quoteId)
-    .eq("payment_type", "deposit")
-    .order("paid_at", { ascending: false });
-  if (error) throw error;
-  return data ?? [];
-}
-
 /** Record a payment on an invoice. Cheques and traites start pending. */
 export async function createPayment(input: PaymentInput) {
   const { error } = await supabase.rpc("create_payment", {
@@ -235,9 +224,4 @@ export async function fetchPaymentTarget(
     doc: row?.quote_number ?? null,
     total: row ? Number(row.current_contract_amount ?? row.total ?? 0) : null,
   };
-}
-
-/** @deprecated Payments are never deleted: void a pending entry or reverse a collected one. */
-export async function deletePayment(_paymentId: string): Promise<never> {
-  throw new Error("Use voidPayment() or reversePayment(): payments are never deleted");
 }

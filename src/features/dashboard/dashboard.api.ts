@@ -282,7 +282,7 @@ export async function fetchDashboardActions(companyId: string): Promise<Dashboar
       .in("status", ["sent", "follow_up"])
       .order("created_at", { ascending: false })
       .limit(5),
-    (supabase as any)
+    supabase
       .from("invoices")
       .select(
         "id, invoice_number, customers(name), quotes!invoices_quote_id_fkey(quote_lines(id, quantity)), delivery_notes(status, delivery_note_lines(source_quote_line_id, quantity))",
@@ -290,7 +290,7 @@ export async function fetchDashboardActions(companyId: string): Promise<Dashboar
       .eq("company_id", companyId)
       .is("cancelled_at", null)
       .limit(25),
-    (supabase as any)
+    supabase
       .from("delivery_notes")
       .select("id, delivery_number, customers(name)")
       .eq("company_id", companyId)
@@ -325,8 +325,8 @@ export async function fetchDashboardActions(companyId: string): Promise<Dashboar
       0,
     );
     const delivered = (invoice.delivery_notes ?? [])
-      .filter((note: any) => note.status !== "cancelled")
-      .flatMap((note: any) => note.delivery_note_lines ?? [])
+      .filter((note) => note.status !== "cancelled")
+      .flatMap((note) => note.delivery_note_lines ?? [])
       .reduce((sum: number, line: any) => sum + Number(line.quantity || 0), 0);
 
     if (ordered <= 0) continue;

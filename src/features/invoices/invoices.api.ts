@@ -164,15 +164,6 @@ export async function completeCustomerFiscal(
   });
 }
 
-export async function fetchInvoiceAllocations(invoiceId: string) {
-  const { data, error } = await supabase
-    .from("invoice_advance_allocations")
-    .select("payment_id, amount")
-    .eq("invoice_id", invoiceId);
-  if (error) throw error;
-  return data ?? [];
-}
-
 export type InvoiceScopeQuote = {
   id: string;
   quote_number: string;

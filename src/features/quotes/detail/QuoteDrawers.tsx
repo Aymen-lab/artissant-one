@@ -16,8 +16,7 @@ import {
 import { BDrawer } from "@/shared/components/BDrawer";
 import { Segmented } from "@/components/ui/segmented";
 import { StateChip } from "@/components/ui/state-chip";
-import { dfmt, tnd, todayIso } from "@/shared/bplus";
-import { UNITS } from "@/shared/lib/format";
+import { dfmt, tnd, todayIso, UNITS } from "@/shared/lib/format";
 import { subtractTnd } from "@/shared/lib/money";
 import type { StateTone } from "@/shared/lib/state-tokens";
 import type { AcceptanceMethod, CommunicationMethod } from "../quote.types";

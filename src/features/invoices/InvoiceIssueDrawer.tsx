@@ -4,7 +4,7 @@ import { CircleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { BDrawer } from "@/shared/components/BDrawer";
-import { tnd } from "@/shared/bplus";
+import { tnd } from "@/shared/lib/format";
 import { confirmCustomerType } from "@/features/customers/customers.api";
 import {
   InvoiceIssueError,

@@ -6,7 +6,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { StateChip } from "@/components/ui/state-chip";
 import { usePageHeader } from "@/shared/components/PageHeader";
 import { useShellActions } from "@/shared/components/ShellActions";
-import { BTabs, Kpi, Logo, Money, dfmt, tnd, todayIso } from "@/shared/bplus";
+import { BTabs, Kpi, Logo, Money } from "@/shared/bplus";
+import { dfmt, tnd, todayIso } from "@/shared/lib/format";
 import { INVOICE_STATE } from "@/shared/lib/state-tokens";
 import {
   invoiceMoney,

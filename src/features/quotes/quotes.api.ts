@@ -13,7 +13,6 @@ import type {
   QuoteTotals,
   QuoteType,
 } from "./quote.types";
-import { ACTIVE_QUOTE_WORK_STATUSES, type QuoteWorkStatus } from "./quote-workflow";
 
 export async function fetchQuotes(companyId: string) {
   const { data: quotes, error } = await supabase
@@ -80,74 +79,6 @@ export async function fetchQuotes(companyId: string) {
     invoices: invoicesByQuoteId.get(quote.id) ?? [],
     deposits: depositsByQuoteId.get(quote.id) ?? [],
   }));
-}
-
-export async function fetchActiveWorkCount(companyId: string) {
-  const { count, error } = await supabase
-    .from("quotes")
-    .select("id", { count: "exact", head: true })
-    .eq("company_id", companyId)
-    .eq("status", "accepted")
-    .is("archived_at", null)
-    .in("work_status", ACTIVE_QUOTE_WORK_STATUSES);
-
-  if (error) throw error;
-  return count ?? 0;
-}
-
-export async function fetchAcceptedQuoteCases(companyId: string) {
-  const { data: quotes, error } = await supabase
-    .from("quotes")
-    .select("*, customers(name, phone)")
-    .eq("company_id", companyId)
-    .eq("status", "accepted")
-    .is("archived_at", null)
-    .order("updated_at", { ascending: false });
-
-  if (error) throw error;
-
-  const cases = await Promise.all(
-    (quotes ?? []).map(async (quote) => {
-      const [linesRes, depositsRes, notesRes, invoiceRes] = await Promise.all([
-        supabase.from("quote_lines").select("id, quantity").eq("quote_id", quote.id),
-        (supabase as any)
-          .from("payments")
-          .select("*")
-          .eq("quote_id", quote.id)
-          .eq("payment_type", "deposit")
-          .order("paid_at", { ascending: false }),
-        (supabase as any)
-          .from("delivery_notes")
-          .select("*, delivery_note_lines(*)")
-          .eq("quote_id", quote.id)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("invoices")
-          .select("id, invoice_number, status, balance, paid, cancelled_at")
-          .eq("quote_id", quote.id)
-          .is("cancelled_at", null)
-          .maybeSingle(),
-      ]);
-
-      if (linesRes.error) throw linesRes.error;
-      if (depositsRes.error) throw depositsRes.error;
-      if (notesRes.error) throw notesRes.error;
-      if (invoiceRes.error) throw invoiceRes.error;
-
-      return {
-        quote: {
-          ...quote,
-          work_status: quote.work_status as QuoteWorkStatus | string,
-        },
-        lines: linesRes.data ?? [],
-        deposits: depositsRes.data ?? [],
-        deliveryNotes: notesRes.data ?? [],
-        invoice: invoiceRes.data,
-      };
-    }),
-  );
-
-  return cases;
 }
 
 // A line carrying any *_mm value is stored in millimetres (mm_entry); otherwise width/height are metres.
@@ -240,19 +171,6 @@ export async function fetchQuoteDetail(quoteId: string, companyId: string) {
     company: companyResult.data,
     existingInvoice: invoiceResult.data,
   };
-}
-
-export async function fetchQuoteStatusEvents(quoteId: string) {
-  const { data, error } = await supabase
-    .from("document_events")
-    .select("event_type, created_at, metadata")
-    .eq("document_type", "quote")
-    .eq("document_id", quoteId)
-    .in("event_type", ["quote_sent", "quote_accepted", "quote_rejected", "status_changed"])
-    .order("created_at", { ascending: false });
-
-  if (error) throw error;
-  return data ?? [];
 }
 
 export async function createQuoteWithLines({
@@ -659,15 +577,4 @@ export async function fetchScopeDocument(rootQuoteId: string) {
   if (quote.error) throw quote.error;
   if (lines.error) throw lines.error;
   return { q: quote.data, lines: lines.data ?? [] };
-}
-
-export async function fetchParentQuote(parentQuoteId: string): Promise<QuoteRef | null> {
-  const { data, error } = await supabase
-    .from("quotes")
-    .select("id, quote_number, quote_type, status, total, created_at")
-    .eq("id", parentQuoteId)
-    .maybeSingle();
-
-  if (error) throw error;
-  return data as QuoteRef | null;
 }
