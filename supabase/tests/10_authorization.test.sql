@@ -1,11 +1,10 @@
 -- T010: role enforcement for every mutation RPC (contracts/authorization-matrix.md) and one audit event per
 -- successful protected call (FR-084). Each attempt runs in its own subtransaction (tests.attempt).
-select plan(115);
+select plan(111);
 
 select tests.authenticate_as('sales@a.fixture.artissant.test');
 select isnt(tests.attempt($sql$select public.create_quote_with_lines(tests.id('company_a'), tests.id('customer_a'), 'T', null, null, 0, 0, 0, 19, auth.uid(), 'initial', null, '[{"description":"T","unit":"piece","quantity":1,"unit_price":10}]'::jsonb)$sql$), 'forbidden', 'create_quote_with_lines: sales is allowed');
 select isnt(tests.attempt($sql$select public.update_quote_with_lines(tests.id('quote_a_draft'), tests.id('customer_a'), 'T2', null, null, 0, 0, 0, 19, '[{"description":"T","unit":"piece","quantity":1,"unit_price":10}]'::jsonb)$sql$), 'forbidden', 'update_quote_with_lines: sales is allowed');
-select isnt(tests.attempt($sql$select public.set_quote_status(tests.id('quote_a_sent'), 'follow_up', null)$sql$), 'forbidden', 'set_quote_status: sales is allowed');
 select isnt(tests.attempt($sql$select public.offer_quote_revision(tests.id('quote_a_draft'), 'whatsapp', current_date)$sql$), 'forbidden', 'offer_quote_revision: sales is allowed');
 select isnt(tests.attempt($sql$select public.start_quote_revision(tests.id('quote_a_sent'))$sql$), 'forbidden', 'start_quote_revision: sales is allowed');
 select isnt(tests.attempt($sql$select public.record_quote_acceptance((select current_revision_id from public.quotes where id = tests.id('quote_a_sent')), current_date, 'in_person', 'Client A')$sql$), 'forbidden', 'record_quote_acceptance: sales is allowed');
@@ -37,7 +36,6 @@ select tests.clear_authentication();
 select tests.authenticate_as('admin@a.fixture.artissant.test');
 select isnt(tests.attempt($sql$select public.create_quote_with_lines(tests.id('company_a'), tests.id('customer_a'), 'T', null, null, 0, 0, 0, 19, auth.uid(), 'initial', null, '[{"description":"T","unit":"piece","quantity":1,"unit_price":10}]'::jsonb)$sql$), 'forbidden', 'create_quote_with_lines: admin is allowed');
 select isnt(tests.attempt($sql$select public.update_quote_with_lines(tests.id('quote_a_draft'), tests.id('customer_a'), 'T2', null, null, 0, 0, 0, 19, '[{"description":"T","unit":"piece","quantity":1,"unit_price":10}]'::jsonb)$sql$), 'forbidden', 'update_quote_with_lines: admin is allowed');
-select isnt(tests.attempt($sql$select public.set_quote_status(tests.id('quote_a_sent'), 'follow_up', null)$sql$), 'forbidden', 'set_quote_status: admin is allowed');
 select isnt(tests.attempt($sql$select public.offer_quote_revision(tests.id('quote_a_draft'), 'whatsapp', current_date)$sql$), 'forbidden', 'offer_quote_revision: admin is allowed');
 select isnt(tests.attempt($sql$select public.start_quote_revision(tests.id('quote_a_sent'))$sql$), 'forbidden', 'start_quote_revision: admin is allowed');
 select isnt(tests.attempt($sql$select public.record_quote_acceptance((select current_revision_id from public.quotes where id = tests.id('quote_a_sent')), current_date, 'in_person', 'Client A')$sql$), 'forbidden', 'record_quote_acceptance: admin is allowed');
@@ -69,7 +67,6 @@ select tests.clear_authentication();
 select tests.authenticate_as('owner@a.fixture.artissant.test');
 select isnt(tests.attempt($sql$select public.create_quote_with_lines(tests.id('company_a'), tests.id('customer_a'), 'T', null, null, 0, 0, 0, 19, auth.uid(), 'initial', null, '[{"description":"T","unit":"piece","quantity":1,"unit_price":10}]'::jsonb)$sql$), 'forbidden', 'create_quote_with_lines: owner is allowed');
 select isnt(tests.attempt($sql$select public.update_quote_with_lines(tests.id('quote_a_draft'), tests.id('customer_a'), 'T2', null, null, 0, 0, 0, 19, '[{"description":"T","unit":"piece","quantity":1,"unit_price":10}]'::jsonb)$sql$), 'forbidden', 'update_quote_with_lines: owner is allowed');
-select isnt(tests.attempt($sql$select public.set_quote_status(tests.id('quote_a_sent'), 'follow_up', null)$sql$), 'forbidden', 'set_quote_status: owner is allowed');
 select isnt(tests.attempt($sql$select public.offer_quote_revision(tests.id('quote_a_draft'), 'whatsapp', current_date)$sql$), 'forbidden', 'offer_quote_revision: owner is allowed');
 select isnt(tests.attempt($sql$select public.start_quote_revision(tests.id('quote_a_sent'))$sql$), 'forbidden', 'start_quote_revision: owner is allowed');
 select isnt(tests.attempt($sql$select public.record_quote_acceptance((select current_revision_id from public.quotes where id = tests.id('quote_a_sent')), current_date, 'in_person', 'Client A')$sql$), 'forbidden', 'record_quote_acceptance: owner is allowed');
@@ -118,7 +115,6 @@ select tests.authenticate_as('owner@a.fixture.artissant.test');
 select is(tests.events_written($sql$select public.update_quote_with_lines(tests.id('quote_a_draft'), tests.id('customer_a'), 'T2', null, null, 0, 0, 0, 19, '[{"description":"T","unit":"piece","quantity":1,"unit_price":10}]'::jsonb)$sql$), 1, 'update_quote_with_lines: writes exactly one audit event');
 select tests.clear_authentication();
 select tests.authenticate_as('owner@a.fixture.artissant.test');
-select is(tests.error_detail($sql$select public.set_quote_status(tests.id('quote_a_sent'), 'accepted', null)$sql$), 'invalid_state', 'set_quote_status no longer changes the commercial status');
 select tests.clear_authentication();
 select tests.authenticate_as('owner@a.fixture.artissant.test');
 select is(tests.events_written($sql$select public.archive_quote(tests.id('quote_a_rejected'), 'test')$sql$), 1, 'archive_quote: writes exactly one audit event');

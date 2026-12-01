@@ -52,6 +52,16 @@ function testFiles(args) {
 
 const readSql = (file) => readFileSync(file, "utf8").replace(/^\uFEFF/, "");
 
+// Bounded execution (override with env): connect, each statement, each lock wait, and the whole run.
+const ms = (name, fallback) => Number(process.env[name]) || fallback;
+const TIMEOUTS = {
+  connectionTimeoutMillis: ms("PGTAP_CONNECT_TIMEOUT_MS", 15_000),
+  statement_timeout: ms("PGTAP_STATEMENT_TIMEOUT_MS", 120_000),
+  lock_timeout: ms("PGTAP_LOCK_TIMEOUT_MS", 10_000),
+  idle_in_transaction_session_timeout: 60_000,
+};
+const RUN_TIMEOUT_MS = ms("PGTAP_RUN_TIMEOUT_MS", 20 * 60_000);
+
 function withFixtureFiles(sql) {
   return sql.replace(/\{\{fixture:([\w.-]+)\}\}/g, (_, name) => {
     const content = readSql(join(fixturesDir, name));
@@ -117,7 +127,15 @@ if (!files.length) {
 const client = new pg.Client({
   connectionString: connectionString(),
   ssl: { rejectUnauthorized: false },
+  ...TIMEOUTS,
 });
+// A hung run never holds a transaction open: the server aborts slow statements and lock waits, and the
+// watchdog ends the process (the server then rolls the open transaction back when the socket closes).
+const watchdog = setTimeout(() => {
+  console.error(`[pgtap] aborted after ${RUN_TIMEOUT_MS / 1000}s (PGTAP_RUN_TIMEOUT_MS)`);
+  process.exit(2);
+}, RUN_TIMEOUT_MS);
+watchdog.unref();
 await client.connect();
 let notices = [];
 client.on("notice", (notice) => notices.push(notice.message));

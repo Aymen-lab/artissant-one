@@ -272,3 +272,16 @@ Discovery baseline 5a4b83d. D01 is approved in principle. Its detailed business 
 - D13.3 Job progress (replaces D11.2 for the UI): the Travaux board and the stages À démarrer, En production, Prêt / Pose prévue, Réalisé and Facturé stay. The fulfilment event (Retiré / Livré / Posé) remains the only trigger for the final invoice.
 - D13.4 Unchanged: D11.3 (full-scope delivery notes only) and D11.4 (`forfait` hidden for new lines) stay in force; the prototype is aligned to them.
 - Consequence: spec.md, plan.md, design-system.md and tasks.md must be updated where they assume D09, D11.2 or D11.8 before the React port of the affected screens.
+
+## D14 — Database hardening: applied technical decisions and open business questions
+
+- Status: Technical items applied on the QA project on 2026-12-01 (migrations `20261206090000` to `20261206093000`, see `MIGRATIONS_README.md`). Items marked **Open** need an owner decision; the database keeps today's behaviour until then.
+- D14.1 Applied — tenant authority: company membership (`user_roles`) is the only source of tenant access; a profile can no longer point at a company the user is not a member of, and removing a member ends access on the next request. Fixes a confirmed privilege-escalation path (a user without a profile row could attach to any company and become its owner).
+- D14.2 Applied — financial integrity: related records can never belong to different companies (database keys); payments, invoices, quotes and the event journal are never deleted; issued invoices and their lines are frozen at the database level; a retried "Enregistrer le paiement" never records the payment twice.
+- D14.3 Applied — retired: `set_quote_status` (status changes go through the revision workflow only), `quotes.notes`, `companies.logo_url`, `payments.method_legacy`.
+- D14.4 **Open — refunds:** there is no refund record. Corrections (reversal, replacement), collection undo and rejected instruments exist; money paid back to a customer (overpayment, cancelled job) cannot be recorded. Needed before cancellations with collected advances are supported.
+- D14.5 **Open — invitation expiry:** invitations stay valid until accepted or revoked. Proposal: 14 days.
+- D14.6 **Open — simultaneous edits of one draft:** two people editing the same draft quote save in sequence and the last save wins (no data corruption, but no warning). Proposal: refuse a save made on an outdated version.
+- D14.7 **Open — account closure:** a company with documents cannot be deleted (legal and financial history is protected). A closure / data-export procedure for a workshop leaving the service is not defined.
+- D14.8 **Open — SVG logos:** the logo upload accepts SVG. Files are private and served from the storage domain, so the risk is low; restricting logos to PNG/JPEG would remove it.
+- D14.9 Unchanged — fiscal gates: invoices keep `rule_set_version = provisional-1`; credit notes and supplementary invoices exist in the data model but are not implemented, pending validation of the Tunisian fiscal rules.

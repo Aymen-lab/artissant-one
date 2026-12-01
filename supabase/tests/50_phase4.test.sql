@@ -13,6 +13,8 @@ create function pg_temp.lines_of(p_quote uuid) returns jsonb language sql as $$
     'quantity', quantity, 'unit', unit, 'unit_price', unit_price) order by position), '[]'::jsonb)
   from public.quote_lines where quote_id = p_quote
 $$;
+-- New functions are private by default (hardening A): the test helper is called as the owner.
+grant execute on function pg_temp.lines_of(uuid) to authenticated;
 
 select tests.authenticate_as('owner@a.fixture.artissant.test');
 insert into ids values ('root', tests.id('quote_a_accepted_open'));

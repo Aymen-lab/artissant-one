@@ -13,7 +13,6 @@ import type {
   QuoteTotals,
   QuoteType,
 } from "./quote.types";
-import type { QuoteStatus } from "./quote-status";
 import { ACTIVE_QUOTE_WORK_STATUSES, type QuoteWorkStatus } from "./quote-workflow";
 
 export async function fetchQuotes(companyId: string) {
@@ -365,22 +364,6 @@ export async function getQuoteWithLines(id: string): Promise<QuoteFormInitialVal
 export async function archiveQuote(id: string, reason?: string) {
   const { data, error } = await supabase.rpc("archive_quote", {
     p_quote_id: id,
-    p_reason: reason?.trim() || undefined,
-  });
-
-  if (error) throw error;
-  return data;
-}
-
-/**
- * @deprecated Since Phase 3 (T055) the RPC refuses every change with `invalid_state`: use
- * offerQuoteRevision, recordQuoteAcceptance, recordQuoteRejection or startQuoteRevision
- * (quote-revisions.api.ts). Kept so the current screens show the French refusal instead of crashing.
- */
-export async function setQuoteStatus(id: string, status: QuoteStatus, reason?: string) {
-  const { data, error } = await supabase.rpc("set_quote_status", {
-    p_quote_id: id,
-    p_status: status,
     p_reason: reason?.trim() || undefined,
   });
 

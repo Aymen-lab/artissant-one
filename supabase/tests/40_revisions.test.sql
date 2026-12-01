@@ -1,7 +1,7 @@
 -- T050 (US3, FR-026–FR-028): offering freezes a snapshot of the customer-visible content; offered and
 -- rejected revisions are immutable; start_quote_revision opens draft n+1; the next offer supersedes the prior
 -- offered revision; internal notes never enter a snapshot; method and date of communication are required.
-select plan(38);
+select plan(37);
 
 select tests.authenticate_as('sales@a.fixture.artissant.test');
 select set_config('t40.q', (public.create_quote_with_lines(tests.id('company_a'), tests.id('customer_a'), 'Villa', 'Marge interne 40', 'Paiement a la pose',
@@ -81,8 +81,6 @@ select public.offer_quote_revision(current_setting('t40.q')::uuid, 'in_person', 
 select is((select string_agg(revision_no || ':' || status, ',' order by revision_no) from public.quote_revisions where quote_id = current_setting('t40.q')::uuid),
   '1:superseded,2:rejected,3:offered', 'the history keeps every revision with its own outcome');
 
--- set_quote_status no longer moves the commercial status.
-select is(tests.error_detail($sql$select public.set_quote_status(tests.id('quote_a_draft'), 'sent', null)$sql$), 'invalid_state', 'set_quote_status refuses with invalid_state');
 select tests.clear_authentication();
 
 -- Existing data on the test project: every offered or answered quote has a revision, none is follow_up.

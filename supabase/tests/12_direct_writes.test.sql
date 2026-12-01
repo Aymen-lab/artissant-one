@@ -45,8 +45,8 @@ select ok(not has_table_privilege('authenticated', 'public.member_invitations', 
 select ok(not has_table_privilege('authenticated', 'public.member_invitations', 'DELETE'), 'authenticated has no DELETE on member_invitations');
 select ok(not has_function_privilege('authenticated', 'public.next_document_number(text)', 'execute'), 'public.next_document_number(text) is not executable by clients');
 select ok(not has_function_privilege('authenticated', 'public.sync_invoice_totals(uuid)', 'execute'), 'public.sync_invoice_totals(uuid) is not executable by clients');
-select ok(not has_function_privilege('authenticated', 'public.set_profile_company_id(uuid, uuid)', 'execute'), 'public.set_profile_company_id(uuid, uuid) is not executable by clients');
-select is((select count(*)::int from pg_proc where proname = 'set_quote_status'), 1, 'only the 3-argument set_quote_status remains');
+select ok(to_regproc('public.set_profile_company_id') is null, 'set_profile_company_id is gone (onboarding sets the profile itself)');
+select ok(to_regproc('public.set_quote_status') is null, 'set_quote_status is gone (the revision RPCs own the commercial status)');
 select ok(not has_table_privilege('authenticated', 'public.quote_revisions', 'INSERT'), 'authenticated has no INSERT on quote_revisions');
 select ok(not has_table_privilege('authenticated', 'public.quote_revisions', 'UPDATE'), 'authenticated has no UPDATE on quote_revisions');
 select ok(not has_table_privilege('authenticated', 'public.quote_revisions', 'DELETE'), 'authenticated has no DELETE on quote_revisions');

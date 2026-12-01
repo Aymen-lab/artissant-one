@@ -75,9 +75,11 @@ if (needsPassword && !process.env.SUPABASE_TEST_DB_PASSWORD) {
   process.exit(1);
 }
 
+// Pinned so every run uses the same CLI (an unpinned `supabase` resolves to whatever is latest on npm).
+const CLI = "supabase@3.5.0";
 const args = [
-  "--no-install",
-  "supabase",
+  "--yes",
+  CLI,
   ...commands[command],
   command === "link" ? testRef : `--remote=${testRef}`,
 ];

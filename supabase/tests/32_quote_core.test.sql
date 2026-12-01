@@ -21,7 +21,7 @@ select is((select project_name from public.quotes where id = current_setting('t3
 select is((select tax_rate from public.quotes where id = current_setting('t32.q1')::uuid), 7::numeric, 'a null rate defaults from companies.default_tax');
 select is((select valid_until from public.quotes where id = current_setting('t32.q1')::uuid), current_date + 15, 'valid_until defaults to today + default_quote_validity_days');
 select is((select internal_notes from public.quotes where id = current_setting('t32.q1')::uuid), 'Note interne', 'p_notes is stored as internal notes (A-02)');
-select is((select notes from public.quotes where id = current_setting('t32.q1')::uuid), null, 'the retired notes column stays empty');
+select hasnt_column('public', 'quotes', 'notes', 'the retired notes column is gone (A-02)');
 select is((select rounding_contract_version from public.quotes where id = current_setting('t32.q1')::uuid), 'provisional-1', 'the rounding contract version is recorded');
 
 -- Changing the customer later does not change the quote (defaults apply once).
@@ -120,8 +120,7 @@ select is(tests.error_detail($sql$update public.quotes set customer_notes = 'x' 
   'content trigger: a sent quote''s content is locked');
 select is(tests.error_detail($sql$update public.quote_lines set unit_price = 1 where quote_id = tests.id('quote_a_rejected')$sql$), 'invalid_state',
   'line trigger: a rejected quote''s lines are locked');
-select throws_ok($$ update public.quotes set notes = 'x' where id = tests.id('quote_a_draft') $$, '23514', null,
-  'the retired quotes.notes column cannot receive text (privacy, A-02)');
+select hasnt_column('public', 'companies', 'logo_url', 'companies.logo_url is gone: the logo is doc_logo_path');
 
 -- Schema: no hard-coded VAT default; fiscal confirmation pending for companies.
 select ok((select column_default is null from information_schema.columns where table_schema = 'public' and table_name = 'companies' and column_name = 'default_tax')

@@ -95,7 +95,8 @@ export type QuoteRevisionSnapshot = {
     address: string | null;
     phone: string | null;
     email: string | null;
-    logo_url: string | null;
+    /** Only in snapshots taken before companies.logo_url was retired; the logo lives in layout_snapshot. */
+    logo_url?: string | null;
     currency: string;
     vat_status: string | null;
   };

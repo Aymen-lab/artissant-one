@@ -1,189 +1,102 @@
-# Migration Guide: Production Safety Hardening
+# Artissant-One database
 
-## Overview
-Two comprehensive migrations have been added to harden the PVALUX Business OS for production safety. These migrations focus on data integrity, business rule enforcement, and comprehensive audit logging without breaking existing functionality.
+The schema is defined only by `supabase/migrations/` (applied in name order). Demo data lives only in
+`supabase/seed.sql`, which refuses to run on a database that holds any non-demo account. Nothing in the
+migrations creates users, companies or business rows, and no migration contains a project reference or secret.
 
-## Files
-1. `20260611140000_production_safety_hardening.sql` - Schema fixes, RPC functions, audit logging
-2. `20260611141000_state_machine_hardening.sql` - State machine enforcement, validation triggers
+## Environments
 
-## What's New
+| Role                | Project ref            | Use                                                       |
+| ------------------- | ---------------------- | --------------------------------------------------------- |
+| QA / test           | `wpdqbbpecwxbhrswdyxw` | migrations, seed, pgTAP, concurrency, browser tests       |
+| Obsolete production | `srvsmcmgcbbigvfnsdjd` | earlier iteration, will be replaced; never a write target |
+| Future production   | to be created          | fresh deploy of the migration history, no seed            |
 
-### For Developers
+`supabase/environments.json` is the single source of truth; every write tool goes through
+`scripts/supabase-env-guard.mjs`, which refuses the production ref. The DB password is injected from the Cortex
+secret store (`artissant_test_db_password`), never committed.
 
-#### New RPC Functions
-You now have secure server-side functions for all business operations:
-
-```typescript
-// Follow-ups (NEW)
-await supabase.rpc('create_follow_up', {
-  p_company_id, p_customer_id, p_status, p_priority,
-  p_channel, p_message, p_note, p_promised_date,
-  p_next_action_date, p_invoice_id, p_quote_id,
-  p_language, p_tone
-});
-
-// Existing functions now enhanced with state validation
-await supabase.rpc('create_invoice_from_quote', { p_quote_id, p_due_date });
-await supabase.rpc('archive_quote', { p_quote_id, p_reason });
-await supabase.rpc('cancel_invoice', { p_invoice_id, p_reason });
-```
-
-#### State Machines
-Quotes and invoices now follow strict state machines:
-
-**Quote Statuses:**
-- draft → sent, rejected
-- sent → follow_up, accepted, rejected  
-- follow_up → accepted, rejected
-- accepted → (locked)
-- rejected → (locked)
-
-**Invoice Statuses:**
-- unpaid → partial, paid, overdue
-- Locked: paid & cancelled invoices cannot be edited
-
-#### Audit Logging
-Every mutation is now logged:
-
-```sql
-SELECT * FROM document_events WHERE company_id = '...';
--- Returns: who did what, when, why, and with what context
-```
-
-### For Operations
-
-#### Database Changes
-- Added `companies.owner_id` (optional FK to auth.users)
-- All NOT VALID constraints remain; new mutations must satisfy them
-- Orphan foreign keys were cleaned before constraints added
-- RLS policies reviewed and re-enabled on all tables
-
-#### Performance
-- 9 new indexes for common queries
-- No table rewrites; backward compatible
-- Legacy data untouched
-
-### For Compliance/Auditing
-
-Every business operation is now tracked:
-- ✅ Customer CRUD operations
-- ✅ Quote creation, updates, archiving
-- ✅ Invoice creation, cancellation  
-- ✅ Payments received
-- ✅ Follow-ups logged
-- ✅ Who did it, when, and why
-
-## Deployment Steps
-
-### 1. Apply Migrations
 ```bash
-# If using Supabase CLI
-supabase migrations deploy
-
-# Or via Supabase Dashboard: SQL Editor → paste migration files
+cortex secret run --map artissant_test_db_password=SUPABASE_TEST_DB_PASSWORD -- node scripts/supabase-test.mjs status
+cortex secret run --map artissant_test_db_password=SUPABASE_TEST_DB_PASSWORD -- node scripts/pgtap.mjs --with-pending
+cortex secret run --map artissant_test_db_password=SUPABASE_TEST_DB_PASSWORD -- node scripts/supabase-test.mjs push --dry-run
+cortex secret run --map artissant_test_db_password=SUPABASE_TEST_DB_PASSWORD -- node scripts/supabase-test.mjs push --yes
+cortex secret run --map artissant_test_db_password=SUPABASE_TEST_DB_PASSWORD -- node scripts/concurrency-check.mjs
+node scripts/supabase-test.mjs types   # regenerate src/integrations/supabase/types.ts
 ```
 
-### 2. Regenerate TypeScript Types
-```bash
-supabase gen types typescript --project-id <your-project-id> > src/integrations/supabase/types.ts
-```
+`pgtap.mjs` runs each `supabase/tests/*.test.sql` in its own transaction that is always rolled back; `--with-pending`
+applies unrecorded migrations inside that transaction first. Statement, lock, connect and whole-run timeouts are
+bounded (`PGTAP_*_TIMEOUT_MS`). `concurrency-check.mjs` races two real sessions per scenario in a synthetic tenant
+created for the run and removed afterwards.
 
-### 3. Deploy Updated Client Code
-```bash
-npm run build
-npm start  # or deploy to your platform
-```
+## Rules for new migrations
 
-### 4. Test
+- **Nothing is exposed by default.** Default privileges give `anon` and `authenticated` nothing on new tables,
+  sequences or functions in `public`, and `PUBLIC` no `EXECUTE`. A migration that adds a table the app reads must
+  `grant select ... to authenticated`; a new RPC must `grant execute ... to authenticated` explicitly.
+- **Clients never write tables directly** (exception: `products`, guarded by RLS and `stamp_product_author`).
+  Business writes are `SECURITY DEFINER` RPCs that call `assert_company_role(...)` and scope every row with
+  `current_company_id()`. Internal helpers are not granted.
+- **Tenant authority is membership.** `current_company_id()` returns the profile's active company only when a
+  `user_roles` row backs it, and `profiles(id, company_id)` is a foreign key onto `user_roles(user_id, company_id)`.
+  Never derive a tenant from a client argument.
+- **Tenant-scoped relationships are composite keys** `(child_id, company_id) -> parent (id, company_id)`; add new
+  ones the same way. Financial and legal history is `ON DELETE RESTRICT`.
+- **Lock order for money movements is quote -> invoice -> payment** (`lock_company_payment`, `issue_invoice`).
+- Every function sets `search_path = public, pg_temp`. RLS policies wrap helpers as `(select public.current_company_id())`.
+- Run `--with-pending` pgTAP before `push`, regenerate types after, and check the Security/Performance Advisors.
 
-**Happy Path - Quote to Invoice:**
-```typescript
-// Create quote (still works)
-await createQuoteWithLines({ ... });
+## Financial definitions (single source)
 
-// Accept quote (status = 'accepted')
-// Create invoice (enforces accepted status)
-await createInvoiceFromQuote(quoteId, dueDate);
+Only collected money changes balances. Pending cheques and traites are shown, never counted.
 
-// Record payment
-await supabase.from('payments').insert({ invoice_id, amount });
-```
+| Term                         | Definition                                                                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Total TTC                    | `quotes.current_contract_amount` (after accepted amendments), else `quotes.total`; copied to `invoices.total` at issue |
+| Encaissé                     | sum of `payments.amount` with `status = 'collected'` (`v_payment_effects.collected_amount`)                            |
+| En attente                   | sum with `status = 'pending'` (`v_payment_effects.pending_amount`)                                                     |
+| Reste à payer                | `invoices.balance` = `total - paid`, `paid` = collected invoice payments + collected advances of the job               |
+| Non couvert                  | Total TTC - Encaissé - En attente (what is neither collected nor promised by an instrument)                            |
+| Advances allocated           | `invoice_advance_allocations`: collected advances deducted on the issued invoice, once per payment (unique)            |
+| Rejected / reversed / voided | never counted; a rejected instrument marked handled keeps the debt open                                                |
 
-**Error Cases - Now Caught:**
-```typescript
-// ❌ This now fails - accepted quote without invoice
-await archiveQuote(quoteId); // Error: "Cannot archive accepted quote that has been invoiced"
+`invoices.paid`, `balance` and `status` are stored for list screens; `sync_invoice_totals()` is their only writer
+(called by the payments trigger) and `invoices_valid_amounts_check` enforces `balance = total - paid`. Overdue is
+derived from `due_date` in `src/features/invoices/invoice-domain.ts`; the stored `overdue` value is refreshed only
+when a payment changes.
 
-// ❌ This now fails - creating 2nd invoice for same quote
-await createInvoiceFromQuote(quoteId); // Error: "An invoice already exists for this quote"
+## Fresh production deployment (baseline)
 
-// ❌ This now fails - creating follow-up for non-existent customer
-await createFollowUp({ company_id, customer_id: badId }); // Error: "Customer not found"
-```
+The baseline is the full migration history, not a squashed dump: it has been replayed and tested on QA, it carries
+the reasoning for each step, and a squash cannot be validated without a second isolated project (Docker and
+`pg_dump` are not available in this environment). Squash only after a fresh project has reproduced the history and
+the dump has been diffed against it.
 
-## Migration Safety
+1. Create the project (EU region, same Postgres major as QA: 17). Add its ref to `environments.json` as the new
+   `production` entry **after** QA work is finished, so the guard refuses it for test tooling.
+2. Configure Auth in the dashboard (not representable in SQL; reproduce exactly):
+   - Email sign-in on; **Confirm email ON** (invitations are claimed only by a confirmed address).
+   - Leaked password protection ON (HaveIBeenPwned; requires the Pro plan), minimum password length 10+.
+   - Site URL and redirect allow-list = the production app origin only; custom SMTP for invitation/recovery mail.
+   - JWT expiry 3600 s or less (membership changes apply on the next request regardless).
+   - Anonymous sign-ins OFF.
+3. Data API: expose `public` only (default). Do not add other schemas.
+4. Apply migrations with the CLI linked to the new project (`supabase db push`), never `seed.sql`.
+5. Verify: Security and Performance Advisors; `select count(*) from pg_proc p where p.pronamespace='public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')` = 0; storage buckets `acceptance-evidence` and `company-assets` exist and are private.
+6. App environment: `VITE_SUPABASE_URL` and the publishable key only; the service-role key never reaches the browser.
 
-### What Was Preserved
-- ✅ All existing data
-- ✅ Document numbering scheme
-- ✅ Quote/invoice relationships
-- ✅ Payment records
-- ✅ User roles and access
+## Backup and recovery
 
-### What Changed (Data Model Only)
-- ➕ Added `owner_id` to companies (nullable, set where possible)
-- ➕ Added follow-ups RPC functions (client-facing)
-- ➕ Added audit triggers (invisible to users, logs to document_events)
-- ➕ Added validation triggers (invisible, enforces business rules)
-- ➕ Added indexes (invisible, improves performance)
+- QA: Supabase daily backups depend on the plan; QA holds only synthetic data and is reproducible from migrations + seed.
+- Production: Pro plan daily backups (7 days) are the minimum; enable PITR before real customer money is recorded.
+  Restore drills must use a separate project (restore-to-new-project), never the live one.
+- Schema reproducibility: `supabase/migrations/` + this guide. Data: the backups above. Storage objects are not
+  in database backups; evidence files must be covered by a storage export if the plan's backup does not include them.
+- Every RPC is a single transaction; a failure rolls back the whole money movement.
 
-### What Might Need Attention
-⚠️ **Constraint Violations**: If legacy data violates new checks:
-- Review: `NOT VALID` constraints in migrations
-- Run validation queries (see PRODUCTION_SAFETY_SUMMARY.md)
-- Delete or fix orphaned/invalid records before putting app in production
-- Then: `ALTER TABLE ... VALIDATE CONSTRAINT ...;`
+## Monitoring
 
-## Rollback Plan
-
-If critical issues arise:
-
-```sql
--- Drop the new triggers/functions (doesn't affect data)
-DROP FUNCTION IF EXISTS public.create_follow_up(...);
-DROP FUNCTION IF EXISTS public.update_follow_up(...);
-DROP FUNCTION IF EXISTS public.delete_follow_up(...);
-
--- Drop the new triggers  
-DROP TRIGGER IF EXISTS trg_enforce_quote_transitions ON quotes;
-DROP TRIGGER IF EXISTS trg_prevent_edit_locked_invoice ON invoices;
--- ... etc
-
--- App will revert to old behavior with direct table inserts
--- Data remains intact
-```
-
-## FAQ
-
-**Q: Do I need to update my code?**
-A: Only if you use follow-ups. Change `insertFollowUp()` to `createFollowUp()`. Quotes and invoices unchanged.
-
-**Q: Will existing quotes/invoices still work?**
-A: Yes. Legacy data is preserved. Only NEW quotes/invoices enforce state machine.
-
-**Q: What about the new constraints?**
-A: They're marked `NOT VALID` for safety. Existing bad data won't break. New mutations must be valid.
-
-**Q: When should I validate the constraints?**
-A: Before going to production. Run the SQL validation queries provided.
-
-**Q: Can I skip these migrations?**
-A: Not recommended. They provide critical data safety. But technically you can; the app works without them.
-
-**Q: Do I need to tell users anything?**
-A: No. The changes are transparent. Follow-ups users might see "Create Follow-up" working differently (now server-validated).
-
----
-
-For detailed production checklist, see: `PRODUCTION_SAFETY_SUMMARY.md`
+- Security and Performance Advisors after every migration batch.
+- `pg_stat_statements` is installed (extensions schema): review top statements by total time monthly.
+- Postgres and API logs (dashboard) for `42501`/`P0001` spikes, which indicate client bugs or probing.

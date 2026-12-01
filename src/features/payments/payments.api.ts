@@ -16,9 +16,14 @@ export type PaymentInput = InstrumentDetails & {
   paid_at: string;
   method: string;
   notes: string;
+  /** One id per user submission: a retried request returns the payment already recorded. */
+  requestId?: string;
 };
 
-export type PaymentUpdateInput = Omit<PaymentInput, "invoiceId" | keyof InstrumentDetails> & {
+export type PaymentUpdateInput = Omit<
+  PaymentInput,
+  "invoiceId" | "requestId" | keyof InstrumentDetails
+> & {
   id: string;
 };
 
@@ -28,6 +33,7 @@ export type QuoteDepositInput = InstrumentDetails & {
   paid_at: string;
   method: string;
   notes: string;
+  requestId?: string;
 };
 
 const instrumentArgs = (input: InstrumentDetails) => ({
@@ -45,6 +51,7 @@ export async function recordQuoteDeposit(input: QuoteDepositInput) {
     p_method: sqlNull(input.method || null),
     p_notes: input.notes || undefined,
     ...instrumentArgs(input),
+    p_request_id: input.requestId,
   });
   if (error) throwRpcError(error);
   if (!data) throw new Error("Impossible d'enregistrer l'acompte");
@@ -71,6 +78,7 @@ export async function createPayment(input: PaymentInput) {
     p_method: input.method || undefined,
     p_notes: input.notes || undefined,
     ...instrumentArgs(input),
+    p_request_id: input.requestId,
   });
   if (error) throwRpcError(error);
 }

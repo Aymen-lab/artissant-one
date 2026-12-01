@@ -33,15 +33,14 @@ create function pg_temp.demo_user(p_id uuid, p_email text, p_full_name text) ret
   );
 $$;
 
--- Attaches an existing user to a company with a non-owner role (no RPC exists for this yet).
+-- Attaches an existing user to a company with a non-owner role (demo shortcut for an accepted invitation).
+-- The membership comes first: profiles.company_id references user_roles(user_id, company_id).
 create function pg_temp.add_member(p_owner uuid, p_user uuid, p_company uuid, p_role public.app_role)
 returns void language plpgsql as $$
 begin
-  perform pg_temp.act_as(p_owner);  -- not the member itself: self-assigning a non-owner role is blocked
-  perform set_config('app.allow_profile_company_change', 'on', true);
-  update public.profiles set company_id = p_company where id = p_user;
-  perform set_config('app.allow_profile_company_change', '', true);
+  perform pg_temp.act_as(p_owner);
   insert into public.user_roles (user_id, company_id, role) values (p_user, p_company, p_role);
+  update public.profiles set company_id = p_company where id = p_user;
 end $$;
 
 create function pg_temp.product(p_name text, p_type text, p_unit text, p_price numeric) returns uuid language sql as $$
@@ -91,15 +90,19 @@ create function pg_temp.quote(
   )).id;
 $$;
 
--- Walks a quote through commercial statuses, e.g. '{sent,accepted}'. Always the 3-argument overload.
+-- Walks a quote through the commercial workflow, e.g. '{sent,accepted}': sent = R1 offered on WhatsApp,
+-- accepted / rejected = the answer recorded on R1 (the revision RPCs are the only way to change the status).
 create function pg_temp.walk(p_quote uuid, p_statuses text[]) returns void language plpgsql as $$
-declare s text;
+declare s text; v_revision uuid;
 begin
   foreach s in array p_statuses loop
-    perform public.set_quote_status(
-      p_quote_id => p_quote, p_status => s,
-      p_reason => case when s = 'rejected' then 'Budget du client dépassé' end
-    );
+    if s = 'sent' then
+      v_revision := (public.offer_quote_revision(p_quote, 'whatsapp', current_date)).id;
+    elsif s = 'accepted' then
+      perform public.record_quote_acceptance(v_revision, current_date, 'in_person', 'Client (démo)');
+    elsif s = 'rejected' then
+      perform public.record_quote_rejection(v_revision, 'Budget du client dépassé');
+    end if;
   end loop;
 end $$;
 
@@ -159,7 +162,8 @@ begin
     p_address => 'Route de Gremda km 4, 3062 Sfax', p_email => 'contact@atlas-alu.demo.artissant.test'
   );
   update public.companies
-     set tax_id = '0000001/A/M/000', payment_terms = 'Acompte 30 % à la commande, solde à la livraison'
+     set tax_id = '0000001/A/M/000', legal_name = name, default_tax = 19,
+         payment_terms = 'Acompte 30 % à la commande, solde à la livraison'
    where id = company_a;
   perform pg_temp.add_member(a_owner, a_admin, company_a, 'admin');
   perform pg_temp.add_member(a_owner, a_sales, company_a, 'sales');
@@ -196,7 +200,7 @@ begin
   q := pg_temp.quote(c5, 'Hôtel : remplacement des fenêtres des chambres', jsonb_build_array(
     pg_temp.line(p_fen, 'Chambre', 'fenetres', 'Fenêtre coulissante 2 vantaux', 1.00, 1.20, 24, 'm2', 380),
     pg_temp.line(p_pose, 'Chambre', 'autre', 'Pose par lot de 6 chambres', 0, 0, 4, 'forfait', 350)), p_discount => 500);
-  perform pg_temp.walk(q, '{sent,follow_up}');
+  perform pg_temp.walk(q, '{sent}');
   perform public.create_follow_up(
     p_company_id => company_a, p_customer_id => c5, p_status => 'waiting', p_priority => 'medium',
     p_channel => 'whatsapp', p_message => 'Bonjour, avez-vous pu étudier notre devis pour les chambres ?',
@@ -225,6 +229,7 @@ begin
   q := pg_temp.quote(c5, 'Hôtel : moustiquaires du restaurant', jsonb_build_array(
     pg_temp.line(p_mous, 'Extérieur', 'autre', 'Moustiquaire enroulable grande largeur', 0, 0, 6, 'piece', 145)));
   perform pg_temp.walk(q, '{sent,accepted}');
+  perform pg_temp.act_as(a_admin);  -- work tracking is Owner/Admin only (D13)
   perform public.set_quote_work_status(p_quote_id => q, p_work_status => 'installation_scheduled', p_planned_installation_date => current_date + 10);
 
   -- Completed, invoiced 45 days ago, deposit by cheque plus one partial payment, now overdue
@@ -233,8 +238,11 @@ begin
     pg_temp.line(p_gc, 'Extérieur', 'garde_corps', 'Garde-corps verre feuilleté', 12.00, 0, 1, 'ml', 420)), p_transport => 250);
   perform pg_temp.walk(q, '{sent,accepted}');
   perform pg_temp.act_as(a_admin);
-  perform public.record_quote_deposit(p_quote_id => q, p_amount => round(pg_temp.total(q) * 0.40, 3),
-    p_paid_at => current_date - 75, p_method => 'Chèque', p_notes => 'Chèque n° 0000451');
+  -- A cheque starts pending; this one cleared five days after it was handed over.
+  inv := public.record_quote_deposit(p_quote_id => q, p_amount => round(pg_temp.total(q) * 0.40, 3),
+    p_paid_at => current_date - 75, p_method => 'Chèque', p_notes => 'Chèque n° 0000451',
+    p_reference => '0000451', p_bank_name => 'BIAT', p_expected_collection_date => current_date - 70);
+  perform public.confirm_payment_collection(inv, current_date - 70);
   perform public.set_quote_work_status(p_quote_id => q, p_work_status => 'completed', p_planned_installation_date => null);
   inv := (public.create_invoice_from_quote(p_quote_id => q, p_due_date => current_date - 15)).id;
   perform public.create_payment(p_invoice_id => inv, p_amount => round(pg_temp.total(q) * 0.20, 3),
@@ -278,7 +286,7 @@ begin
     p_name => 'Alu Carthage Fermetures', p_phone => '+216 71 000 200',
     p_address => 'Avenue Taïeb Mhiri, 2070 La Marsa', p_email => 'contact@alu-carthage.demo.artissant.test'
   );
-  update public.companies set tax_id = '0000002/B/M/000' where id = company_b;
+  update public.companies set tax_id = '0000002/B/M/000', legal_name = name, default_tax = 19 where id = company_b;
   perform pg_temp.add_member(b_owner, b_admin, company_b, 'admin');
   perform pg_temp.add_member(b_owner, b_sales, company_b, 'sales');
 
@@ -323,8 +331,10 @@ begin
   perform pg_temp.act_as(b_admin);
   perform public.set_quote_work_status(p_quote_id => q, p_work_status => 'completed', p_planned_installation_date => null);
   inv := (public.create_invoice_from_quote(p_quote_id => q, p_due_date => current_date + 15)).id;
+  -- A traite is pending until its due date: the invoice stays open meanwhile.
   perform public.create_payment(p_invoice_id => inv, p_amount => pg_temp.total(q),
-    p_paid_at => current_date - 1, p_method => 'Traite', p_notes => 'Traite à 30 jours');
+    p_paid_at => current_date - 1, p_method => 'Traite', p_notes => 'Traite à 30 jours',
+    p_reference => 'TR-2026-014', p_bank_name => 'STB', p_expected_collection_date => current_date + 29);
   perform pg_temp.deliver_all(inv, q, 'El Manar 2, Tunis');
 
   perform set_config('request.jwt.claims', '', true);

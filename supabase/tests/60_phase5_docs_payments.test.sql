@@ -29,7 +29,8 @@ select is(tests.attempt($$ select public.update_document_settings('{"doc_accent"
 select is(tests.error_detail($$ insert into storage.objects (bucket_id, name, owner)
                                select 'company-assets', p, auth.uid() from paths where k = 'logo' $$), '42501',
           'sales cannot upload a logo');
-select is(public.company_doc_snapshot(tests.id('company_a')) ->> 'template', 'classique', 'members read their own snapshot');
+select ok(not has_function_privilege('authenticated', 'public.company_doc_snapshot(uuid)', 'execute'),
+          'company_doc_snapshot is internal: documents take their own snapshot');
 select tests.clear_authentication();
 
 select tests.authenticate_as('owner@a.fixture.artissant.test');
@@ -98,7 +99,8 @@ select is(tests.error_detail(format($$ select public.update_document_settings(js
                                     (select p from paths where k = 'logo'))), 'invalid_document_asset',
           'another company cannot reference the file');
 select lives_ok($$ select public.update_document_settings('{"doc_accent":"#FFFFFF"}'::jsonb) $$, 'company B changes its own settings');
-select is(public.company_doc_snapshot(tests.id('company_a')), null, 'another company snapshot is not readable');
+select is(tests.attempt($$ select public.company_doc_snapshot(tests.id('company_a')) $$), 'error:42501',
+          'another company snapshot is not readable');
 select tests.clear_authentication();
 select is((select doc_accent from public.companies where id = tests.id('company_a')), '#001122', 'company A is unaffected');
 

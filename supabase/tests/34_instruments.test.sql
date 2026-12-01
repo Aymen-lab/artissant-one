@@ -23,7 +23,7 @@ select tests.authenticate_as('owner@a.fixture.artissant.test');
 -- Migration of existing rows
 select is((select status from public.payments where id = tests.id('payment_a')), 'collected', 'existing payments become collected');
 select is((select method from public.payments where id = tests.id('payment_a')), 'transfer', 'free-text methods map to the launch codes');
-select is((select method_legacy from public.payments where id = tests.id('payment_a')), 'Virement bancaire', 'the original text is kept');
+select hasnt_column('public', 'payments', 'method_legacy', 'the write-only method_legacy copy is gone');
 select is((select collected_at from public.payments where id = tests.id('payment_a')), current_date, 'collected_at equals the business date for existing rows');
 
 -- Immediate methods

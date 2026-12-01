@@ -122,15 +122,13 @@ begin
   return v_id;
 end $$;
 
--- Same path as supabase/seed.sql: no RPC attaches a non-owner member yet (T020).
+-- Same path as supabase/seed.sql. The membership comes first: profiles.company_id references it.
 create function tests.add_member(p_owner uuid, p_user uuid, p_company uuid, p_role public.app_role)
 returns void language plpgsql as $$
 begin
   perform tests.act_as(p_owner);
-  perform set_config('app.allow_profile_company_change', 'on', true);
-  update public.profiles set company_id = p_company where id = p_user;
-  perform set_config('app.allow_profile_company_change', '', true);
   insert into public.user_roles (user_id, company_id, role) values (p_user, p_company, p_role);
+  update public.profiles set company_id = p_company where id = p_user;
 end $$;
 
 create function tests.new_quote(p_key text, p_owner uuid, p_customer uuid, p_label text) returns uuid
@@ -148,15 +146,10 @@ begin
 end $$;
 
 -- Commercial states through the revision RPCs (T055/T056): sent = offered R1, accepted/rejected = the
--- answer recorded on R1. Before those RPCs exist, the former set_quote_status path is used.
+-- answer recorded on R1.
 create function tests.set_state(p_quote uuid, p_state text) returns void language plpgsql as $$
 declare v_revision uuid;
 begin
-  if to_regprocedure('public.offer_quote_revision(uuid,text,date)') is null then
-    perform public.set_quote_status(p_quote, 'sent', null);
-    if p_state <> 'sent' then perform public.set_quote_status(p_quote, p_state, null); end if;
-    return;
-  end if;
   v_revision := (public.offer_quote_revision(p_quote, 'whatsapp', current_date)).id;
   if p_state = 'accepted' then
     perform public.record_quote_acceptance(v_revision, current_date, 'in_person', 'Client (fixture)');

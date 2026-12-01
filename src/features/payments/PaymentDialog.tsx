@@ -132,11 +132,14 @@ export function PaymentDialog({
   const [amountErr, setAmountErr] = useState<string | null>(null);
   const [expectedErr, setExpectedErr] = useState(false);
   const [busy, setBusy] = useState(false);
+  // One id per opening of the drawer: a double tap or a network retry cannot record the payment twice.
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
 
   const ready = !(needsPending && pendingLoading);
 
   useEffect(() => {
     if (!open || !ready) return;
+    setRequestId(crypto.randomUUID());
     const suggested = payment
       ? Number(payment.amount)
       : deposit?.suggested != null
@@ -173,8 +176,8 @@ export function PaymentDialog({
     try {
       if (isEdit) await updatePayment({ id: payment!.id, ...common });
       else if (deposit)
-        await recordQuoteDeposit({ quoteId: deposit.quoteId, ...common, ...instrument });
-      else await createPayment({ invoiceId: invoice!.id, ...common, ...instrument });
+        await recordQuoteDeposit({ quoteId: deposit.quoteId, ...common, ...instrument, requestId });
+      else await createPayment({ invoiceId: invoice!.id, ...common, ...instrument, requestId });
       toast(isEdit ? C.savedEdit : inst ? C.savedPending(methodName) : C.savedCollected);
       if (invoice) invalidateInvoicePayments();
       onSuccess?.();
