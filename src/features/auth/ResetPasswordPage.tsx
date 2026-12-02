@@ -13,13 +13,20 @@ const C = AUTH_COPY.reset;
 
 type State = "checking" | "ready" | "invalid";
 
+// One redemption per page load: a token_hash is single-use, and effects may run twice (React StrictMode).
+let redemption: Promise<{ ok: boolean; welcome: boolean }> | null = null;
+
 /**
- * Target of the recovery e-mail. The Supabase client exchanges the link's `?code=` while it initialises
- * (PKCE: only in the browser that asked for the link). The form is offered only to that recovery session,
- * not to whoever happens to be signed in.
+ * Target of the recovery e-mail and of tester invitation links. Two kinds of links are accepted:
+ * - `?code=` (e-mail, PKCE): the Supabase client exchanges it while it initialises, only in the browser that asked
+ *   for the link;
+ * - `?token_hash=…&type=recovery` (one-time link created by `scripts/supabase-beta.mjs invite-tester`): redeemed
+ *   here, in the browser only, so link previews in messengers (no JavaScript) cannot consume it.
+ * The form is offered only to that recovery session, not to whoever happens to be signed in.
  */
 export function ResetPasswordPage() {
   const [state, setState] = useState<State>("checking");
+  const [welcome, setWelcome] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -29,11 +36,29 @@ export function ResetPasswordPage() {
     const url = new URL(window.location.href);
     const hash = new URLSearchParams(url.hash.slice(1));
     const linkError = url.searchParams.get("error") ?? hash.get("error");
+    const tokenHash = url.searchParams.get("token_hash");
     let active = true;
-    void supabase.auth.getSession().then(({ data }) => {
+    const check = async () => {
+      if (!redemption && !linkError && tokenHash && url.searchParams.get("type") === "recovery") {
+        const welcomeLink = url.searchParams.get("welcome") === "1";
+        // Remove the one-time token from the address bar and history before redeeming it.
+        window.history.replaceState(window.history.state, "", url.pathname);
+        redemption = supabase.auth
+          .verifyOtp({ token_hash: tokenHash, type: "recovery" })
+          .then(({ data, error: e }) => ({ ok: !e && !!data.session, welcome: welcomeLink }));
+      }
+      if (redemption) {
+        const result = await redemption;
+        if (!active) return;
+        setWelcome(result.welcome);
+        setState(result.ok ? "ready" : "invalid");
+        return;
+      }
+      const { data } = await supabase.auth.getSession();
       if (!active) return;
       setState(!linkError && data.session && isPasswordRecovery() ? "ready" : "invalid");
-    });
+    };
+    void check();
     return () => {
       active = false;
     };
@@ -74,8 +99,8 @@ export function ResetPasswordPage() {
 
   return (
     <AuthFrame>
-      <h1>{C.title}</h1>
-      <p className="sub">{state === "checking" ? C.checking : C.sub}</p>
+      <h1>{welcome ? C.welcomeTitle : C.title}</h1>
+      <p className="sub">{state === "checking" ? C.checking : welcome ? C.welcomeSub : C.sub}</p>
       {state === "ready" && (
         <form
           className="form"

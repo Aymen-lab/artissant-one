@@ -47,6 +47,17 @@ export const AUTH_COPY = {
     invalid:
       "Ce lien de réinitialisation n'est plus valide : il a expiré, a déjà été utilisé ou a été ouvert dans un autre navigateur que celui de la demande.",
     again: "Demander un nouveau lien",
+    welcomeTitle: "Bienvenue sur Artissant-One",
+    welcomeSub: "Choisissez le mot de passe de votre compte pour terminer l'activation.",
+  },
+  change: {
+    title: "Mot de passe",
+    sub: "Modifiez le mot de passe de votre compte. Il servira à votre prochaine connexion.",
+    password: "Nouveau mot de passe",
+    confirm: "Confirmez le mot de passe",
+    submit: "Changer le mot de passe",
+    busy: "Enregistrement…",
+    done: "Mot de passe modifié.",
   },
   errors: {
     email_address_invalid: "Cette adresse e-mail n'est pas acceptée. Utilisez une autre adresse.",

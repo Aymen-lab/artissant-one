@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { usePageHeader } from "@/shared/components/PageHeader";
 import { fetchCompany, updateCompany, type Company } from "./settings.api";
 import { MembersCard } from "./MembersCard";
+import { PasswordCard } from "./PasswordCard";
 import { SubscriptionSettingsCard } from "@/features/subscription/SubscriptionPage";
 import { SETTINGS_COPY as C } from "./settings.copy";
 
@@ -260,6 +261,7 @@ export function SettingsPage() {
             </form>
           </div>
           {can("members.manage") && <MembersCard />}
+          <PasswordCard />
         </div>
         <div className="stack">
           <SubscriptionSettingsCard />
