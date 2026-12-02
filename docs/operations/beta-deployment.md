@@ -93,16 +93,16 @@ node scripts/supabase-auth-config.mjs --env=qa --apply     # password policy onl
 node scripts/supabase-auth-config.mjs --env=beta --apply   # takes the site URL from environments.json
 ```
 
-| Setting                                           | Beta                                          | QA        |
-| ------------------------------------------------- | --------------------------------------------- | --------- |
-| Minimum password length / required characters     | 10, letters and digits                        | same      |
-| Site URL, redirect allow-list                     | `beta.siteUrl`, `beta.siteUrl/**`             | unchanged |
-| Confirm e-mail, secure e-mail change              | on                                            | unchanged |
-| E-mail link validity                              | 3600 s                                        | unchanged |
-| Google, anonymous sign-ins                        | off                                           | unchanged |
-| TOTP MFA (platform administrators)                | enroll + verify on                            | unchanged |
-| Templates (confirmation, recovery, e-mail change) | French, `supabase/templates/`                 | unchanged |
-| Leaked-password protection                        | not available on Free (blocker for real data) | —         |
+| Setting                                           | Beta                                                                                                                                                                                                                  | QA        |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| Minimum password length / required characters     | 10, letters and digits                                                                                                                                                                                                | same      |
+| Site URL, redirect allow-list                     | `beta.siteUrl`, `beta.siteUrl/**`                                                                                                                                                                                     | unchanged |
+| Confirm e-mail, secure e-mail change              | on                                                                                                                                                                                                                    | unchanged |
+| E-mail link validity                              | 3600 s                                                                                                                                                                                                                | unchanged |
+| Google, anonymous sign-ins                        | off                                                                                                                                                                                                                   | unchanged |
+| TOTP MFA (platform administrators)                | enroll + verify on                                                                                                                                                                                                    | unchanged |
+| Templates (confirmation, recovery, e-mail change) | French files ready in `supabase/env/beta/supabase/templates/`; **not applied**: Supabase refuses template changes on Free with the default e-mail provider (`entitlement_required`). Apply together with custom SMTP. | unchanged |
+| Leaked-password protection                        | not available on Free (blocker for real data)                                                                                                                                                                         | —         |
 
 The UI applies the same password rule (`src/features/auth/password.ts`) only to answer early in French.
 Password recovery: "Mot de passe oublié ?" on the sign-in page always shows the same message;
@@ -169,7 +169,10 @@ the artifact (`gpg -d`), `pg_restore --no-owner --dbname=<scratch session URI> <
   streams live logs.
 - Supabase dashboard: API and Auth logs (1 day on Free), Advisors after each migration, database size vs 500 MB.
 - Weekly during the beta: Workers error rate and CPU p99, Supabase usage page, Auth logs for repeated failures.
-- Measured SSR CPU time: recorded in the release report after the first deployment.
+- Measured SSR CPU time (2026-12-02, version `071a9bd3`, 73 sampled requests over 8 server-rendered routes, via
+  `npx wrangler tail artissant-one-beta --format json`): median 6 ms, p75 9 ms, p90 11 ms, p99 20 ms, one cold
+  start 127 ms; 15 % above the nominal 10 ms, all with outcome `ok`. The Free plan holds for demonstrations;
+  headroom is small. Move to Workers Paid if `exceededCpu` outcomes or 1102 errors appear in the logs.
 
 ## 10. Incident runbook
 

@@ -3,8 +3,8 @@
 project_id = "artissant-one-beta"
 
 [auth]
-site_url = "https://artissant-one-beta.example.workers.dev"
-additional_redirect_urls = ["https://artissant-one-beta.example.workers.dev/**"]
+site_url = "https://artissant-one-beta.aymenbaklouti01.workers.dev"
+additional_redirect_urls = ["https://artissant-one-beta.aymenbaklouti01.workers.dev/**"]
 enable_signup = true
 enable_anonymous_sign_ins = false
 minimum_password_length = 10
@@ -15,17 +15,17 @@ enable_confirmations = true
 double_confirm_changes = true
 otp_expiry = 3600
 
-[auth.email.template.confirmation]
-subject = "Confirmez votre adresse e-mail – Artissant-One"
-content_path = "../../templates/confirmation.html"
-
-[auth.email.template.recovery]
-subject = "Réinitialisation de votre mot de passe – Artissant-One"
-content_path = "../../templates/recovery.html"
-
-[auth.email.template.email_change]
-subject = "Confirmez votre nouvelle adresse e-mail – Artissant-One"
-content_path = "../../templates/email_change.html"
+# French templates (supabase/templates/*.html) are ready but not declared: Supabase refuses template changes on Free
+# projects that use the default e-mail provider (entitlement_required). Re-enable together with custom SMTP:
+# [auth.email.template.confirmation]
+# subject = "Confirmez votre adresse e-mail – Artissant-One"
+# content_path = "./supabase/templates/confirmation.html"
+# [auth.email.template.recovery]
+# subject = "Réinitialisation de votre mot de passe – Artissant-One"
+# content_path = "./supabase/templates/recovery.html"
+# [auth.email.template.email_change]
+# subject = "Confirmez votre nouvelle adresse e-mail – Artissant-One"
+# content_path = "./supabase/templates/email_change.html"
 
 [auth.mfa.totp]
 enroll_enabled = true
