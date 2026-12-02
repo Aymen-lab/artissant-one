@@ -10,9 +10,9 @@
 //   push --dry-run            list the migrations that would be applied
 //   push --confirm=<ref>      apply pending migrations (clean tree, commit pushed; never supabase/seed.sql)
 //   verify                    read-only checks: no data, settings, admins (supabase/beta/verify.sql)
-//   types --check             generated API types of Beta must equal src/integrations/supabase/types.ts (from QA)
+//   types --check             generated API types of Beta must equal a fresh generation from QA
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertBetaTarget, loadEnvironments } from "./supabase-env-guard.mjs";
@@ -89,24 +89,31 @@ if (command === "push") {
 if (command === "types") {
   if (!flag("check"))
     fail("types only supports --check: the committed types are generated from QA.");
-  const generated = supabase(["gen", "types", "typescript"], { capture: true });
+  // The generator's nullability inference for views changes over time, so Beta is compared with a fresh
+  // generation of QA (read-only), not with the committed file.
+  const generate = (ref) => {
+    const result = spawnSync(
+      "npx",
+      ["--yes", CLI, "gen", "types", "typescript", `--remote=${ref}`],
+      {
+        shell: process.platform === "win32",
+        stdio: ["inherit", "pipe", "inherit"],
+        encoding: "utf8",
+      },
+    );
+    if (result.status !== 0) fail(`type generation failed for ${ref}.`);
+    return result.stdout.replace(/\r\n/g, "\n").trim();
+  };
+  const beta = generate(betaRef);
+  const qa = generate(loadEnvironments().testRef);
   const dir = mkdtempSync(join(tmpdir(), "artissant-types-"));
-  const file = join(dir, "types.ts");
-  writeFileSync(file, generated);
-  // Same formatting as the committed file.
-  const fmt = spawnSync("npx", ["prettier", "--print-width", "80", "--write", file], {
-    shell: process.platform === "win32",
-    encoding: "utf8",
-  });
-  if (fmt.status !== 0) fail("prettier failed on the generated types.");
-  const normalise = (text) => text.replace(/\r\n/g, "\n").trim();
-  const same =
-    normalise(readFileSync(file, "utf8")) ===
-    normalise(readFileSync("src/integrations/supabase/types.ts", "utf8"));
+  writeFileSync(join(dir, "beta.ts"), beta);
+  writeFileSync(join(dir, "qa.ts"), qa);
+  const same = beta === qa;
   console.log(
     same
-      ? "[supabase-beta] types: Beta API = committed types (QA)."
-      : `[supabase-beta] types DIFFER: ${file}`,
+      ? "[supabase-beta] types: Beta API = QA API (fresh generation of both)."
+      : `[supabase-beta] types DIFFER: compare ${dir}/beta.ts and ${dir}/qa.ts`,
   );
   process.exit(same ? 0 : 1);
 }

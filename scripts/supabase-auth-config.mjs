@@ -1,15 +1,19 @@
 #!/usr/bin/env node
-// Supabase Auth configuration as code, through the Management API (needs a personal access token).
-// Shows the difference between the desired and the current configuration; --apply writes it.
+// Supabase Auth configuration as code, through the existing CLI login (`supabase config diff/push`).
+// Each environment has its own declarative file, supabase/env/<qa|beta>/supabase/config.toml, pushed only to
+// its own project; properties a file does not declare are left unchanged on the project.
 //
-//   cortex secret run --map supabase_access_token=SUPABASE_ACCESS_TOKEN -- node scripts/supabase-auth-config.mjs --env=beta [--apply]
+//   node scripts/supabase-auth-config.mjs --env=qa|beta            preview (config diff, read-only)
+//   node scripts/supabase-auth-config.mjs --env=qa|beta --apply    push, then diff again to verify
 //
 // Both environments enforce the password policy on the provider (10 characters, letters and digits): the UI
-// check in src/features/auth/password.ts is only a convenience. Beta additionally gets its site URL, redirect
-// allow-list, e-mail confirmation, French e-mail templates (supabase/templates) and Google sign-in off.
-import { readFileSync } from "node:fs";
+// check in src/features/auth/password.ts is only a convenience. Beta also declares its site URL (taken from
+// supabase/environments.json beta.siteUrl), e-mail confirmation, French templates, TOTP and Google off.
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { assertBetaTarget, assertTestTarget, loadEnvironments } from "./supabase-env-guard.mjs";
 
+const CLI = "supabase@3.5.0";
 const args = process.argv.slice(2);
 const env = args.find((a) => a.startsWith("--env="))?.slice(6);
 const apply = args.includes("--apply");
@@ -19,8 +23,6 @@ const fail = (message) => {
 };
 if (env !== "qa" && env !== "beta")
   fail("Usage: node scripts/supabase-auth-config.mjs --env=qa|beta [--apply]");
-const token = process.env.SUPABASE_ACCESS_TOKEN;
-if (!token) fail("SUPABASE_ACCESS_TOKEN is not set (map the supabase_access_token secret).");
 
 const environments = loadEnvironments();
 const context = `auth-config --env=${env}`;
@@ -28,71 +30,47 @@ const ref =
   env === "qa"
     ? assertTestTarget({ "test.projectRef": environments.testRef }, { context })
     : assertBetaTarget({ "beta.projectRef": environments.betaRef }, { context });
+const workdir = `supabase/env/${env}`;
 
-const PASSWORD_POLICY = {
-  password_min_length: 10,
-  password_required_characters: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789",
-};
-
-function betaConfig() {
+if (env === "beta") {
+  // The declared site URL and redirect list always follow environments.json.
   const siteUrl =
     JSON.parse(readFileSync("supabase/environments.json", "utf8")).beta?.siteUrl ?? "";
   if (!/^https:\/\/[a-z0-9.-]+$/.test(siteUrl))
     fail("supabase/environments.json beta.siteUrl must be an https origin.");
-  const template = (name) => readFileSync(`supabase/templates/${name}.html`, "utf8");
-  return {
-    ...PASSWORD_POLICY,
-    site_url: siteUrl,
-    uri_allow_list: `${siteUrl}/**`,
-    disable_signup: false,
-    external_email_enabled: true,
-    mailer_autoconfirm: false,
-    mailer_secure_email_change_enabled: true,
-    mailer_otp_exp: 3600,
-    external_google_enabled: false,
-    external_anonymous_users_enabled: false,
-    mfa_totp_enroll_enabled: true,
-    mfa_totp_verify_enabled: true,
-    mailer_subjects_confirmation: "Confirmez votre adresse e-mail – Artissant-One",
-    mailer_templates_confirmation_content: template("confirmation"),
-    mailer_subjects_recovery: "Réinitialisation de votre mot de passe – Artissant-One",
-    mailer_templates_recovery_content: template("recovery"),
-    mailer_subjects_email_change: "Confirmez votre nouvelle adresse e-mail – Artissant-One",
-    mailer_templates_email_change_content: template("email_change"),
-  };
+  const file = `${workdir}/supabase/config.toml`;
+  const toml = readFileSync(file, "utf8")
+    .replace(/^site_url = ".*"$/m, `site_url = "${siteUrl}"`)
+    .replace(
+      /^additional_redirect_urls = \[.*\]$/m,
+      `additional_redirect_urls = ["${siteUrl}/**"]`,
+    );
+  writeFileSync(file, toml);
 }
 
-const desired = env === "qa" ? PASSWORD_POLICY : betaConfig();
-const url = `https://api.supabase.com/v1/projects/${ref}/config/auth`;
-const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-
-async function current() {
-  const response = await fetch(url, { headers });
-  if (!response.ok) fail(`GET ${response.status}: ${await response.text()}`);
-  return response.json();
-}
-
-const show = (value) => {
-  const text = JSON.stringify(value);
-  return text && text.length > 70 ? `${text.slice(0, 67)}…` : text;
+const cli = (sub, extra = []) => {
+  const result = spawnSync(
+    "npx",
+    ["--yes", CLI, "config", sub, "--workdir", workdir, `--remote=${ref}`, ...extra],
+    // npx is a .cmd shim on Windows. Every argument is a fixed literal, a repo path or a validated ref.
+    { shell: process.platform === "win32", encoding: "utf8" },
+  );
+  const out = `${result.stdout}${result.stderr}`;
+  if (result.status !== 0) fail(`config ${sub} failed:\n${out}`);
+  return out;
 };
+// Declared differences only (`[update]` or `[local-only]`); `[remote-only]` lines are undeclared and untouched.
+const declared = (out) => out.split(/\r?\n/).filter((line) => /\[(update|local-only)\]/.test(line));
 
-const before = await current();
-const diff = Object.fromEntries(
-  Object.entries(desired).filter(([key, value]) => before[key] !== value),
+const before = declared(cli("diff"));
+console.log(`[auth-config] ${env} (${ref}): ${before.length} declared difference(s)`);
+for (const line of before) console.log(`  ${line}`);
+if (!apply) process.exit(0);
+
+cli("push", ["--yes"]);
+// password_requirements is write-only in the API ("not returned"): it always shows as local-only.
+const after = declared(cli("diff")).filter(
+  (line) => !line.startsWith("auth.password_requirements"),
 );
-console.log(`[auth-config] ${env} (${ref}): ${Object.keys(diff).length} setting(s) to change`);
-for (const [key, value] of Object.entries(diff))
-  console.log(`  ${key}: ${show(before[key])} -> ${show(value)}`);
-
-if (!apply || Object.keys(diff).length === 0) {
-  if (!apply && Object.keys(diff).length)
-    console.log("[auth-config] dry run: re-run with --apply to write.");
-  process.exit(0);
-}
-const response = await fetch(url, { method: "PATCH", headers, body: JSON.stringify(diff) });
-if (!response.ok) fail(`PATCH ${response.status}: ${await response.text()}`);
-const after = await current();
-const remaining = Object.keys(desired).filter((key) => after[key] !== desired[key]);
-if (remaining.length) fail(`not applied: ${remaining.join(", ")}`);
-console.log("[auth-config] applied and verified.");
+if (after.length) fail(`still different after push:\n  ${after.join("\n  ")}`);
+console.log("[auth-config] pushed and verified.");

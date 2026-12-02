@@ -54,16 +54,18 @@ command and never changes the CLI link.
 1. **Supabase organization and project.** supabase.com › New organization "Artissant-One Production" (Free) ›
    New project `artissant-one-beta`, region Frankfurt, strong generated DB password.
    Store the password: `cortex secret store artissant_beta_db_password`.
-2. **Supabase access token** (Management API, for the Auth settings): supabase.com › Account › Access tokens ›
-   Generate. `cortex secret store supabase_access_token`.
-3. **Cloudflare.** dash.cloudflare.com sign-up (Free). Workers & Pages › choose the `workers.dev` subdomain.
-   My Profile › API Tokens › Create › template "Edit Cloudflare Workers". Store
-   `cortex secret store cloudflare_api_token` and `cortex secret store cloudflare_account_id` (Account ID from
-   the Workers overview).
+   Done on 2026-12-02: organization `jowirtdnyouemfulasff`, project `lxnqqqcrygyefctqtkyw`, created with the
+   logged-in Supabase CLI (`supabase orgs create`, `supabase projects create`). The Free limit is two active
+   projects per person across all organizations; the obsolete project was paused to make room.
+2. **No extra Supabase token.** Every Supabase step uses the existing CLI login (`supabase login`) plus the DB
+   password; Auth settings go through `supabase config push`.
+3. **Cloudflare.** dash.cloudflare.com sign-up (Free), Workers & Pages › choose the `workers.dev` subdomain, then
+   `npx wrangler login` on the operator machine (no API token needed; `CLOUDFLARE_API_TOKEN` also works).
 4. Put the Beta ref in `supabase/environments.json` (`beta.projectRef`) and the Worker origin in `beta.siteUrl`
    (`https://artissant-one-beta.<subdomain>.workers.dev`).
-5. Copy `.env.beta.example` to `.env.beta.local` and fill the Beta URL, ref and publishable key (Project Settings ›
-   API Keys). Never put a secret key there.
+5. `.env.beta.local` (git-ignored) holds the Beta URL, ref and publishable key. Never put a secret key there.
+6. **Legacy API keys off.** Project Settings › API Keys › Legacy API keys › Disable. The app uses only the
+   publishable key; the legacy `service_role` JWT bypasses RLS and must not stay usable.
 
 ## 4. Database from migrations
 
@@ -73,20 +75,22 @@ cortex secret run $M -- node scripts/supabase-beta.mjs push --dry-run          #
 cortex secret run $M -- node scripts/supabase-beta.mjs push --confirm=<beta-ref> # clean tree, pushed commit
 cortex secret run $M -- node scripts/supabase-beta.mjs verify                   # 0 users, invitation mode
 cortex secret run --map artissant_test_db_password=SUPABASE_TEST_DB_PASSWORD $M -- node scripts/schema-fingerprint.mjs
-node scripts/supabase-beta.mjs types --check                                    # Beta API = committed types
+node scripts/supabase-beta.mjs types --check                                    # Beta API = fresh QA API
 ```
 
-Then the Security and Performance Advisors of the Beta project. Expected findings are the same as on QA
-(intentional `SECURITY DEFINER` RPCs, tables with RLS and no policy, leaked-password protection on Free).
+Then the Security and Performance Advisors of the Beta project (`supabase db advisors --remote=<beta-ref>`).
+Expected findings are the same as on QA (intentional `SECURITY DEFINER` RPCs, tables with RLS and no policy,
+INFO notices on an empty database, leaked-password protection on Free).
 
 ## 5. Auth settings (provider-side)
 
-`scripts/supabase-auth-config.mjs` applies and verifies them through the Management API; run without `--apply`
-first to see the difference.
+`scripts/supabase-auth-config.mjs` uses the CLI login: `supabase config diff/push --workdir supabase/env/<env>`
+against that environment's ref only. Each file declares only the settings it manages; everything else on the
+project is left unchanged. Without `--apply` it only previews.
 
 ```bash
-cortex secret run --map supabase_access_token=SUPABASE_ACCESS_TOKEN -- node scripts/supabase-auth-config.mjs --env=beta --apply
-cortex secret run --map supabase_access_token=SUPABASE_ACCESS_TOKEN -- node scripts/supabase-auth-config.mjs --env=qa --apply
+node scripts/supabase-auth-config.mjs --env=qa --apply     # password policy only
+node scripts/supabase-auth-config.mjs --env=beta --apply   # takes the site URL from environments.json
 ```
 
 | Setting                                           | Beta                                          | QA        |
@@ -110,7 +114,7 @@ that recovery session. Google sign-in is hidden unless `VITE_AUTH_GOOGLE=1` is s
 ```bash
 git push                                   # deploy only pushed commits
 node scripts/deploy-beta.mjs --dry-run     # build + bundle checks, nothing uploaded
-cortex secret run --map cloudflare_api_token=CLOUDFLARE_API_TOKEN --map cloudflare_account_id=CLOUDFLARE_ACCOUNT_ID -- node scripts/deploy-beta.mjs deploy
+node scripts/deploy-beta.mjs deploy        # after `npx wrangler login`
 ```
 
 Order for a release with migrations: QA push + pgTAP + e2e → commit + push → Beta `push --confirm` → fingerprint →

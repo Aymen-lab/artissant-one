@@ -1,0 +1,7 @@
+# QA Auth settings pushed by `node scripts/supabase-auth-config.mjs --env=qa` (supabase config push --remote=<QA ref>).
+# Only the password policy is declared; every other QA setting is left unchanged.
+project_id = "artissant-one-qa"
+
+[auth]
+minimum_password_length = 10
+password_requirements = "letters_digits"

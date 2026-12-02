@@ -11,6 +11,9 @@ with objs as (
   where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p')
   group by c.relname, c.relrowsecurity
   union all
+  select 'view', c.relname::text, md5(pg_get_viewdef(c.oid) || '|' || coalesce(array_to_string(c.reloptions, ','), ''))
+  from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('v', 'm')
+  union all
   select 'constraint', conrelid::regclass::text || '.' || conname, md5(pg_get_constraintdef(oid))
   from pg_constraint where connamespace = 'public'::regnamespace
   union all

@@ -55,8 +55,15 @@ if (!dryRun) {
   if (git("status", "--porcelain"))
     fail("the working tree is not clean: deploy only committed code.");
   if (!git("branch", "-r", "--contains", head)) fail(`commit ${head.slice(0, 7)} is not pushed.`);
-  if (!process.env.CLOUDFLARE_API_TOKEN || !process.env.CLOUDFLARE_ACCOUNT_ID)
-    fail("CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set (Cortex secrets).");
+  if (!process.env.CLOUDFLARE_API_TOKEN) {
+    // Either a `wrangler login` session or CLOUDFLARE_API_TOKEN (+ CLOUDFLARE_ACCOUNT_ID) from the secret store.
+    const whoami = spawnSync("npx", ["wrangler", "whoami"], {
+      shell: process.platform === "win32",
+      encoding: "utf8",
+    });
+    if (whoami.status !== 0 || /not authenticated/i.test(whoami.stdout + whoami.stderr))
+      fail("not signed in to Cloudflare: run `npx wrangler login` (or set CLOUDFLARE_API_TOKEN).");
+  }
 }
 
 run("npx", ["vite", "build", "--mode", "beta"], { NITRO_PRESET: "cloudflare-module" });
