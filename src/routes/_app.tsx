@@ -197,6 +197,12 @@ const TND = new Intl.NumberFormat("fr-TN", { minimumFractionDigits: 3, maximumFr
 
 function AppLayout() {
   const { profile, user, loading, refreshProfile } = useAuth();
+  const nav = useNavigate();
+  // beforeLoad does not run on the server render, and the session can also end later (sign-out in
+  // another tab, expiry): once auth has resolved without a user, go to the login page.
+  useEffect(() => {
+    if (!loading && !user) nav({ to: "/login", replace: true });
+  }, [loading, user, nav]);
 
   if (loading)
     return (

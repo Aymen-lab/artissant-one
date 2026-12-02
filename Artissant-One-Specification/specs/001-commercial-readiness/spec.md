@@ -142,7 +142,7 @@ The owner sees urgent, upcoming and routine work with four reconciled KPIs and o
 1. **Given** overdue uncovered money and a pending cheque, **When** Home loads, **Then** the uncovered amount creates a payment action and the cheque creates one collection action without duplicate reminders.
 2. **Given** a KPI, **When** it is selected, **Then** the contributing filtered records and their summed breakdown match the displayed amount.
 3. **Given** a newly registered workshop, **When** Home has no commercial data, **Then** useful next steps replace zero-heavy analytics.
-4. **Given** an AI-assisted WhatsApp draft, **When** the owner reviews it, **Then** no message is sent and no contact is recorded until the owner performs and records those actions.
+4. **Given** a prepared WhatsApp message (template, D16.1), **When** the owner reviews it, **Then** no message is sent and no contact is recorded until the owner performs and records those actions.
 
 ### Edge Cases
 
@@ -155,7 +155,7 @@ The owner sees urgent, upcoming and routine work with four reconciled KPIs and o
 - Two users attempt a protected financial transition concurrently; only one authoritative result may succeed and no duplicate allocation may occur.
 - An offered amendment exists during cancellation or final invoicing; the owner must resolve or withdraw it explicitly.
 - Fiscal readiness becomes incomplete after a draft is prepared; drafting remains available while issuance is blocked with corrective guidance.
-- An AI service is unavailable; manual WhatsApp message composition and follow-up recording remain available.
+- ~~An AI service is unavailable; manual WhatsApp message composition and follow-up recording remain available.~~ *(no AI service since D16.1; messages come from templates and stay editable)*
 
 ## End-to-End Acceptance Scenarios
 
@@ -273,7 +273,7 @@ The owner sees urgent, upcoming and routine work with four reconciled KPIs and o
 - **FR-072**: Net cash MUST equal collected incoming payments less completed refunds for the period; administrative reversals MUST correct the source rather than appear as refunds.
 - **FR-073**: Actions MUST include overdue uncovered invoices, due pending instruments, pending refunds/overpayments, offered quotes needing response, unresolved amendments, fulfilment/invoice blockers and fiscal-readiness blockers.
 - **FR-074**: Users MAY reschedule contact work but MUST NOT dismiss an unresolved financial obligation as completed.
-- **FR-075**: AI-assisted WhatsApp drafting MUST remain available; automatic sending MUST be excluded and contact MUST be recorded explicitly.
+- **FR-075**: ~~AI-assisted WhatsApp drafting MUST remain available;~~ *(superseded by D16.1: deterministic French templates, friendly / firm / final)* automatic sending MUST be excluded and contact MUST be recorded explicitly.
 - **FR-076**: New and up-to-date workshops MUST see useful empty states and next valid actions.
 - **FR-077**: Desktop navigation MUST provide Home, Customers, Quotes, Invoices, Actions and Settings.
 - **FR-078**: Mobile navigation MUST provide Home, Customers, Quotes, Invoices and More, with Actions accessible from Home/secondary navigation.
@@ -371,5 +371,5 @@ The owner sees urgent, upcoming and routine work with four reconciled KPIs and o
 - TND is the launch currency and monetary precision/rounding follows verified Tunisian rules.
 - Internet connectivity may be intermittent enough to require clear retry/error preservation, but offline-first operation is outside launch scope.
 - Existing authentication methods remain unless a separate security review identifies a launch blocker.
-- AI message drafting is optional assistance; core follow-up remains usable without it.
+- ~~AI message drafting is optional assistance; core follow-up remains usable without it.~~ *(D16.1: AI drafting removed; a future AI option would be a plan entitlement, D15.2)*
 - A qualified Tunisian accountant or tax adviser validates compliance conclusions before commercial launch.

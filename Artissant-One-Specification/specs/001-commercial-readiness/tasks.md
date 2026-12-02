@@ -365,8 +365,8 @@ description: "Task list for Artissant-One commercial readiness"
   - Sections Urgent, À venir and Routine, with filters in a sheet.
   - Remove the competing balances, KPIs and six tabs.
   - Rescheduling is allowed, but dismissing a financial obligation is not (FR-073, FR-074).
-- [ ] T109 [US8] [UXR-003, UXR-008] `WhatsAppRelanceComposer.tsx` becomes one composer in a bottom sheet, removing the divergent `FollowUpsPage` copy:
-  - The AI draft is generated when the sheet opens, and manual compose works when the AI service fails.
+- [x] T109 [US8] [UXR-003, UXR-008] One composer (`RelanceDrawer`) in a drawer from Home, Actions, customer and invoice pages; the divergent `FollowUpsPage` copy and `WhatsAppRelanceComposer.tsx` are removed:
+  - ~~The AI draft is generated when the sheet opens, and manual compose works when the AI service fails.~~ Superseded by D16.1: the message comes from a friendly / firm / final template and stays editable.
   - Opening WhatsApp records nothing.
   - On return, "Contact effectué ?" asks for method, date, outcome and an optional promise, then calls `record_contact` (FR-075, edge case).
 - [ ] T111 [US8] [UXR-005] Customer workspace state-qualified amounts (pipeline, accepted, invoiced, collected, pending, uncovered) from the same views, and quote list state-qualified metrics that exclude draft and rejected amounts (FR-007; spec §Quotes list).
@@ -401,7 +401,7 @@ description: "Task list for Artissant-One commercial readiness"
   - A copy sweep covers French accents, no emoji, and no English or raw errors.
   - Results are recorded in `ux-audit/ux-workflow-audit.md` as the "after" scores.
 - [ ] T119 [P] Remove dead code: `src/lib/api/example.functions.ts`, unused `shared/components` (`ConfirmDialog`, `DataTable`, `PageHeader`) unless adopted, and the duplicate payment-audit trigger and redundant customer delete trigger in a cleanup migration.
-- [ ] T120 [P] Add rate limiting to `src/lib/ai.functions.ts` (existing TODO).
+- [x] ~~T120 [P] Add rate limiting to `src/lib/ai.functions.ts` (existing TODO).~~ Obsolete: the AI server function was removed (D16.1).
 - [ ] T121 ⛔GATED(G-SEC-01) Deployed tenant and role security assessment. Remediate findings.
 - [ ] T122 ⛔GATED(G-FIS-10) Retention, evidence retrieval and export according to verified obligations (FR-086, CHK032).
 - [ ] T123 ⛔GATED(G-PIL-01) Smartphone pilot with representative workshops (SC-001, SC-002, SC-010). Record findings and refine presentation only.

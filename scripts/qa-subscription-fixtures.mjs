@@ -30,10 +30,24 @@ const client = new pg.Client({
 const sql = readFileSync(join(root, "supabase", "qa", "subscription-fixtures.sql"), "utf8");
 await client.connect();
 client.on("notice", (n) => console.log(`[qa-subscription-fixtures] ${n.message}`));
+// Personal QA operator: its authenticator belongs to a person. The reset is rolled back if it changes.
+const PROTECTED = "platform.admin@demo.artissant.test";
+const factors = async () =>
+  (
+    await client.query(
+      "select count(*)::int as n, coalesce(string_agg(f.id::text, ',' order by f.id), '') as ids from auth.mfa_factors f join auth.users u on u.id = f.user_id where u.email = $1",
+      [PROTECTED],
+    )
+  ).rows[0];
 try {
   await client.query("begin");
+  const before = await factors();
   await client.query(sql);
+  const after = await factors();
+  if (before.ids !== after.ids)
+    throw new Error(`${PROTECTED} MFA factors would change; nothing applied`);
   await client.query("commit");
+  console.log(`[qa-subscription-fixtures] ${PROTECTED} left untouched (${after.n} factor(s)).`);
 } catch (error) {
   await client.query("rollback").catch(() => {});
   console.error(`[qa-subscription-fixtures] failed: ${error.message}`);

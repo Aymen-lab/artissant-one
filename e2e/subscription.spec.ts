@@ -11,7 +11,8 @@ import { settled } from "./fixtures/page-ready";
 
 const SHOTS = "e2e/.results/subscription-shots";
 const USERS = {
-  admin: "platform.admin@demo.artissant.test",
+  // Dedicated automation operator (never the personal QA operator, whose authenticator belongs to a person).
+  admin: "platform.automation@demo.artissant.test",
   essai: "owner.essai@demo.artissant.test",
   rappel: "owner.rappel@demo.artissant.test",
   expire: "owner.expire@demo.artissant.test",
@@ -19,6 +20,10 @@ const USERS = {
 };
 
 test.describe.configure({ mode: "serial" });
+
+// The automation operator's factor is enrolled once per run and reused by later steps.
+let operatorSecret = "";
+let lastTotpStep = 0;
 test.skip(
   ({ isMobile }) => isMobile,
   "stateful flow: desktop project only (mobile layout is captured below)",
@@ -51,6 +56,11 @@ function totp(secret: string, at = Date.now()) {
 
 test("onboarding gives a new workshop the configured trial", async ({ page }) => {
   await login(page, USERS.essai);
+  // The flow consumes its fixtures (this user onboards once): fail clearly instead of timing out.
+  await expect(
+    page.getByRole("heading", { name: "Créez votre atelier" }),
+    "stale QA fixtures: run `npm run qa:subscription-fixtures` (with the DB password) before this spec",
+  ).toBeVisible();
   await page.getByLabel(/nom de l'entreprise/i).fill("Atelier Essai (démo)");
   await page.getByRole("button", { name: /créer/i }).click();
   await settled(page);
@@ -113,8 +123,9 @@ test("the operator enrols MFA, confirms the payment and extends a trial", async 
   await login(page, USERS.admin, "/login?redirect=/platform");
   await expect(page).toHaveURL(/\/platform/);
   await expect(page.getByRole("heading", { name: /vérification en deux étapes/i })).toBeVisible();
-  const secret = (await page.getByTestId("totp-secret").textContent())!.trim();
-  await page.getByLabel("Code à 6 chiffres").fill(totp(secret));
+  operatorSecret = (await page.getByTestId("totp-secret").textContent())!.trim();
+  lastTotpStep = Math.floor(Date.now() / 30_000);
+  await page.getByLabel("Code à 6 chiffres").fill(totp(operatorSecret));
   await page.getByRole("button", { name: "Vérifier" }).click();
 
   await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
@@ -148,6 +159,127 @@ test("the operator enrols MFA, confirms the payment and extends a trial", async 
 
   await page.getByRole("link", { name: "Journal" }).first().click();
   await expect(page.getByText("Paiement confirmé").first()).toBeVisible();
+});
+
+/** Operator sign-in with a code that was not used before (a TOTP code is accepted once). */
+async function operatorLogin(page: Page) {
+  await login(page, USERS.admin, "/login?redirect=/platform");
+  await expect(page.getByRole("heading", { name: /vérification en deux étapes/i })).toBeVisible();
+  await expect(page.getByTestId("totp-secret"), "the enrolled factor is reused").toHaveCount(0);
+  const step = () => Math.floor(Date.now() / 30_000);
+  if (step() === lastTotpStep) await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 250);
+  lastTotpStep = step();
+  await page.getByLabel("Code à 6 chiffres").fill(totp(operatorSecret));
+  await page.getByRole("button", { name: "Vérifier" }).click();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+}
+
+async function operatorAction(
+  page: Page,
+  button: string,
+  reason: string,
+  fill?: () => Promise<void>,
+) {
+  await page.getByRole("button", { name: button, exact: true }).click();
+  const drawer = page.getByRole("dialog");
+  await fill?.();
+  await drawer.getByLabel("Motif").fill(reason);
+  await drawer.getByRole("button", { name: "Confirmer" }).click();
+  await expect(drawer).toHaveCount(0);
+}
+
+test("operator workshop actions take effect in the workshop and are audited", async ({
+  page,
+  browser,
+}) => {
+  // Budget: up to one TOTP window (30 s, a code is accepted once) plus about 30 audited actions in two sessions.
+  test.setTimeout(90_000);
+  await operatorLogin(page);
+  await page.goto("/platform/workshops?s=trialing");
+  await page.getByText("Atelier Rappel (démo)").click();
+  const status = page.locator(".sub .st").first();
+  await expect(status).toHaveText("Essai");
+
+  await operatorAction(page, "Offrir l'accès", "Partenaire pilote (QA)");
+  await expect(status).toHaveText("Offert");
+  await operatorAction(page, "Mettre fin à l'accès offert", "Fin du pilote (QA)");
+  await expect(status).toHaveText("Essai");
+
+  await operatorAction(page, "Prix individuel", "Remise négociée (QA)", async () => {
+    await page.getByLabel("Prix mensuel").fill("40");
+    await page.getByLabel("Prix annuel").fill("400");
+  });
+  await expect(
+    page.getByText(/40,000 TND par mois · 400,000 TND par an \(prix individuel\)/),
+  ).toBeVisible();
+
+  // Suspension blocks the workshop at once; restoring gives the access back.
+  await operatorAction(page, "Suspendre l'accès", "Contrôle de compte (QA)");
+  await expect(status).toHaveText("Suspendu");
+  const owner = await browser.newContext();
+  const ownerPage = await owner.newPage();
+  await login(ownerPage, USERS.rappel);
+  await settled(ownerPage);
+  await expect(ownerPage.getByText(/accès de votre atelier est suspendu/)).toBeVisible();
+  await expect(ownerPage.getByRole("link", { name: /nouveau devis/i })).toHaveCount(0);
+  await operatorAction(page, "Rétablir l'accès", "Contrôle terminé (QA)");
+  await expect(status).toHaveText("Essai");
+
+  await operatorAction(page, "Résilier", "Demande de l'atelier (QA)");
+  await expect(page.getByText("Résilié le")).toBeVisible();
+  await operatorAction(page, "Annuler la résiliation", "Atelier revenu sur sa décision (QA)");
+  await expect(page.getByText("Résilié le")).toHaveCount(0);
+
+  // A promotion created by the operator is redeemed once by the workshop, on its agreed price.
+  const code = `QA${Date.now().toString(36).toUpperCase()}`;
+  await page.getByRole("link", { name: "Formules et offres" }).first().click();
+  await page.getByRole("button", { name: "Nouveau code" }).click();
+  const promo = page.getByRole("dialog");
+  await promo.getByLabel("Code", { exact: true }).fill(code);
+  await promo.getByLabel("Nom", { exact: true }).fill("Remise QA 10 %");
+  await promo.getByLabel("Remise en %").fill("10");
+  await promo.getByLabel("Nombre maximal d'utilisations").fill("1");
+  await promo.getByLabel("Motif").fill("Test de recette (QA)");
+  await promo.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText(code)).toBeVisible();
+
+  await ownerPage.reload();
+  await ownerPage.goto("/settings/subscription");
+  await settled(ownerPage);
+  await ownerPage.getByLabel("Code promotionnel").fill(code);
+  await ownerPage.getByRole("button", { name: "Appliquer" }).click();
+  await expect(ownerPage.getByText("Offre appliquée", { exact: true })).toBeVisible();
+  await expect(ownerPage.getByText(/36,000 TND par mois/).first()).toBeVisible();
+  await owner.close();
+
+  // Commercial settings: saving requires a reason; values unchanged so other QA flows are unaffected.
+  await page.getByRole("link", { name: "Paramètres" }).first().click();
+  await page.getByRole("button", { name: "Enregistrer les paramètres" }).click();
+  await page.getByRole("dialog").getByLabel("Motif").fill("Vérification de recette (QA)");
+  await page.getByRole("dialog").getByRole("button", { name: "Confirmer" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Journal" }).first().click();
+  for (const action of [
+    "Accès offert",
+    "Fin de l'accès offert",
+    "Prix individuel",
+    "Accès suspendu",
+    "Accès rétabli",
+    "Résiliation",
+    "Code promotionnel utilisé",
+    "Paramètres commerciaux",
+  ])
+    await expect(
+      page.getByRole("cell", { name: action, exact: true }).first(),
+      action,
+    ).toBeVisible();
+
+  // Logout ends the platform session.
+  await page.getByRole("button", { name: "Se déconnecter" }).first().click();
+  await expect(page).toHaveURL(/\/login/);
+  await page.goto("/platform");
+  await expect(page).toHaveURL(/\/login\?redirect=%2Fplatform$/);
 });
 
 test("after confirmation the workshop writes again", async ({ page }) => {

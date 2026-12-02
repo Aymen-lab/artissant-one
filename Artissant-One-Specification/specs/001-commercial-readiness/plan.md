@@ -19,7 +19,7 @@ Everything dependent on Tunisian fiscal verification is built as a versioned ext
 
 **Language/Version**: TypeScript 5.8 (strict), React 19; PostgreSQL (Supabase) SQL/PLpgSQL
 
-**Primary Dependencies**: TanStack Start/Router/Query, Supabase JS v2, Tailwind v4, shadcn/radix, vaul (sheets), zod, date-fns, lucide, Lovable vite config; Lovable AI gateway for drafting. **Fonts** (new): self-hosted Barlow and Barlow Semi Condensed (D09). **Dev** (new): Playwright for E2E and tap-budget checks; the Impeccable detector for UI regressions
+**Primary Dependencies**: TanStack Start/Router/Query, Supabase JS v2, Tailwind v4, shadcn/radix, vaul (sheets), zod, date-fns, lucide, ~~Lovable vite config; Lovable AI gateway for drafting~~ (removed, D16.1–D16.2: explicit Vite config, template messages). **Fonts** (new): self-hosted Barlow and Barlow Semi Condensed (D09). **Dev** (new): Playwright for E2E and tap-budget checks; the Impeccable detector for UI regressions
 
 **Storage**: Supabase Postgres with RLS. All financial and fiscal writes go through SECURITY DEFINER RPCs. Supabase Storage holds optional evidence files.
 
@@ -113,7 +113,7 @@ src/
     ├── fulfilment/             # new feature folder (domain + dialog only; no route) inside quote workspace
     ├── refunds/                # new feature folder (domain + dialog only; no route)
     ├── dashboard/              # Home: get_home_kpis, drill-downs, action groups, empty states
-    ├── follow-ups/             # Actions view: get_actions, record_contact, AI draft preserved
+    ├── follow-ups/             # Actions view: get_actions, record_contact, template messages (D16.1)
     ├── settings/               # company + fiscal profile, fiscal-readiness.ts, members (Owner)
     ├── products/ work/         # retained per F-01/F-02 decisions
 ```

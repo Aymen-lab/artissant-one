@@ -21,6 +21,7 @@
     "db:test:seed": "node scripts/supabase-test.mjs seed",
     "db:test:types": "node scripts/supabase-test.mjs types",
     "db:test:pgtap": "node scripts/pgtap.mjs",
+    "qa:subscription-fixtures": "node scripts/qa-subscription-fixtures.mjs",
     "e2e": "playwright test",
     "e2e:baseline": "playwright test e2e/baseline.spec.ts"
   },

@@ -304,3 +304,9 @@ Discovery baseline 5a4b83d. D01 is approved in principle. Its detailed business 
 - D15.13 **Open — tax presentation:** the subscription price tax treatment (TTC / HT / not subject) is a setting with no default; the interface says "régime de TVA à confirmer" until it is set.
 - D15.14 **Open — fiscal receipts:** confirmed subscription payments are not tax invoices. Issuing compliant invoices to workshops needs validated Tunisian rules (release blocker).
 - D15.15 **Open — online payment:** only manual confirmation exists. `subscription_payments.method` and the confirmation function are the integration boundary for a future provider (Konnect, Flouci) once its capabilities are confirmed.
+
+## D16 — Owner instructions recorded during release validation
+
+- Status: These instructions were given by the owner on 2026-12-02 and are applied in the code. They record what was decided; they add no new rules. Spec lines they supersede are struck through with a reference to this entry.
+- D16.1 Applied — no AI drafting. The Lovable AI gateway, `ai.functions.ts`, `LOVABLE_API_KEY` and the legacy AI composer are removed, and no other AI provider replaces them. Follow-up messages come from deterministic French templates (friendly / firm / final), editable before sending, in one composer (`RelanceDrawer`) reached from Home, Actions, the customer page and the invoice page. The remaining FR-075 rules still apply: nothing is sent automatically, and opening WhatsApp records nothing until "Contact effectué ?" is confirmed. A future AI option would be a plan entitlement (D15.2) and needs its own decision.
+- D16.2 Applied — no Lovable platform dependency. The build uses an explicit Vite / TanStack Start configuration. Deployment packaging is chosen with `NITRO_PRESET` when the hosting target is decided (see the launch blockers in the release report).

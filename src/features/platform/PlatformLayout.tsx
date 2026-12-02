@@ -33,6 +33,13 @@ const NAV: NavItem[] = [
 /** Gate (administrator + MFA session), then the operator shell. */
 export function PlatformLayout() {
   const { user, loading } = useAuth();
+  const { pathname } = useLocation();
+  const nav = useNavigate();
+  // Same rule as the route guard, which does not run on the server render or when the session ends.
+  useEffect(() => {
+    if (!loading && !user && pathname.startsWith("/platform"))
+      nav({ to: "/login", search: { redirect: pathname }, replace: true });
+  }, [loading, user, nav, pathname]);
   const {
     data: me,
     isLoading,
@@ -44,7 +51,7 @@ export function PlatformLayout() {
     queryFn: platformWhoami,
   });
 
-  if (loading || (user && isLoading)) return <Centered>{C.loading}</Centered>;
+  if (loading || !user || isLoading) return <Centered>{C.loading}</Centered>;
   if (error)
     return (
       <Centered>

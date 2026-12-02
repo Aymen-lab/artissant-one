@@ -118,7 +118,9 @@ administrator, and workshop roles never grant platform access.
 
 `node scripts/qa-subscription-fixtures.mjs` (password injected as above) recreates the synthetic workshops of
 `supabase/qa/subscription-fixtures.sql`: a trial ending in 7 days, an expired workshop with data, a user
-without a workshop (onboarding), and `platform.admin@demo.artissant.test` (MFA factors reset). The existing demo
+without a workshop (onboarding), and the automation operator `platform.automation@demo.artissant.test` (its MFA
+factors are reset for each browser run). The personal QA operator `platform.admin@demo.artissant.test` is never
+modified: the runner rolls back if its authenticator would change. The existing demo
 companies are complimentary and are not touched. `e2e/subscription.spec.ts` runs the module in the browser.
 
 ## Fresh production deployment (baseline)

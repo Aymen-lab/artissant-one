@@ -3,8 +3,9 @@
 -- Re-runnable: the synthetic workshops below are removed and recreated; nothing else is touched.
 --
 -- Accounts (password Artissant-Demo-2026!, synthetic):
---   platform.admin@demo.artissant.test   platform administrator (bootstrap as in MIGRATIONS_README.md);
---                                        its MFA factors are reset so a browser test can enrol one
+--   platform.automation@demo.artissant.test  automation platform administrator; its MFA factors are reset on
+--                                            every run so the browser test enrols a fresh one
+--   (platform.admin@demo.artissant.test is a personal QA operator and is never modified here)
 --   owner.essai@demo.artissant.test      no workshop yet: exercises onboarding and the initial trial
 --   owner.rappel@demo.artissant.test     "Atelier Rappel (démo)": trial ending in 7 days
 --   owner.expire@demo.artissant.test     "Atelier Expiré (démo)": trial ended, one customer and one quote
@@ -64,12 +65,14 @@ begin
   set local session_replication_role = origin;
 end $$;
 
--- 2. Platform administrator: the documented bootstrap, plus a fresh MFA enrolment for browser tests.
+-- 2. Automation operator: the documented bootstrap, plus a fresh MFA enrolment for each browser run.
+--    platform.admin@demo.artissant.test is a personal QA operator (its authenticator belongs to a person):
+--    this script never touches it.
 do $$
-declare v_admin uuid := pg_temp.demo_user('platform.admin@demo.artissant.test', 'Opérateur Plateforme (démo)');
+declare v_admin uuid := pg_temp.demo_user('platform.automation@demo.artissant.test', 'Opérateur Automatisation (démo)');
 begin
   delete from auth.mfa_factors where user_id = v_admin;
-  insert into public.platform_admins (user_id, note) values (v_admin, 'QA synthetic operator')
+  insert into public.platform_admins (user_id, note) values (v_admin, 'QA automation operator (browser tests)')
   on conflict (user_id) do nothing;
 end $$;
 
