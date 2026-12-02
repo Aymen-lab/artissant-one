@@ -181,13 +181,14 @@ the artifact (`gpg -d`), `pg_restore --no-owner --dbname=<scratch session URI> <
 
 ## 10. Incident runbook
 
-| Symptom                            | First checks                                               | Action                                                                                     |
-| ---------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Site down or 5xx                   | Workers Logs (exceptions, `exceededCpu`)                   | `deploy-beta.mjs rollback <previous>`; if CPU limit, plan Workers Paid                     |
-| Every API call fails               | Supabase project paused?                                   | Dashboard › Restore project; consider Pro before demos                                     |
-| Sign-up or reset mail not received | Auth logs, SMTP rate limit, recipient in the organization? | Wait for the hourly limit; add custom SMTP (deferred)                                      |
-| Suspected credential leak          | Which key?                                                 | Rotate in Supabase (API keys / DB password) or Cloudflare; update Cortex secrets; redeploy |
-| Unexpected data                    | `supabase-beta.mjs verify`, platform audit log             | Stop demos; investigate before deleting anything                                           |
+| Symptom                               | First checks                                                                                                           | Action                                                                                                                                                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Site down or 5xx                      | Workers Logs (exceptions, `exceededCpu`)                                                                               | `deploy-beta.mjs rollback <previous>`; if CPU limit, plan Workers Paid                                                                                                                  |
+| Every API call fails                  | Supabase project paused?                                                                                               | Dashboard › Restore project; consider Pro before demos                                                                                                                                  |
+| Sign-up or reset mail not received    | Auth logs, SMTP rate limit, recipient in the organization?                                                             | Wait for the hourly limit; add custom SMTP (deferred)                                                                                                                                   |
+| "Trop de tentatives" on sign-up/reset | `supabase logs --remote=<beta-ref> --service auth --since 3h --output-format json`: `over_email_send_rate_limit` (429) | Built-in mail quota shared by sign-up, recovery and e-mail change: wait one hour; do not run reset tests on Beta without SMTP; for demo accounts use `supabase-beta.mjs synthetic-user` |
+| Suspected credential leak             | Which key?                                                                                                             | Rotate in Supabase (API keys / DB password) or Cloudflare; update Cortex secrets; redeploy                                                                                              |
+| Unexpected data                       | `supabase-beta.mjs verify`, platform audit log                                                                         | Stop demos; investigate before deleting anything                                                                                                                                        |
 
 Every incident: note date, impact, cause and follow-up in the release report.
 
