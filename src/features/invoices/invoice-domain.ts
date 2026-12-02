@@ -245,12 +245,6 @@ export function getInvoicePrimaryAction(status: InvoiceDisplayStatus): {
   return { action: recommended.action, label: recommended.buttonLabel ?? "Ouvrir" };
 }
 
-export function getOverdueDays(dueDate: string | null | undefined, today = new Date()) {
-  if (!dueDate) return 0;
-  const diff = todayDateOnly(today).getTime() - todayDateOnly(new Date(dueDate)).getTime();
-  return Math.max(0, Math.floor(diff / 86400000));
-}
-
 export function canRelanceInvoice({
   invoice,
   financialSummary,

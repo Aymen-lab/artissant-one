@@ -99,13 +99,6 @@ export const FOLLOW_UP_STATE = {
   closed: t("Clôturé", "neutral", Check),
 } as const satisfies Record<string, StateToken>;
 
-/** Priority groups are neutral text with an icon (preview review §6a #15). */
-export const PRIORITY_STATE = {
-  high: t("Haute", "neutral", AlertTriangle),
-  medium: t("Moyenne", "neutral", Clock),
-  low: t("Basse", "neutral", Circle),
-} as const satisfies Record<string, StateToken>;
-
 export const CUSTOMER_STATE = {
   lead: t("Prospect", "neutral", Circle),
   active: t("Actif", "neutral", CheckCircle2),

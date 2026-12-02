@@ -16,7 +16,6 @@ import {
 import { toast } from "sonner";
 
 import { useAuth } from "@/hooks/use-auth";
-import { Dialog } from "@/components/ui/dialog";
 import { StateChip } from "@/components/ui/state-chip";
 import { usePageHeader } from "@/shared/components/PageHeader";
 import { BDrawer } from "@/shared/components/BDrawer";
@@ -29,7 +28,7 @@ import {
   QUOTE_STATE,
   stateToken,
 } from "@/shared/lib/state-tokens";
-import { WhatsAppRelanceComposer } from "@/features/follow-ups/WhatsAppRelanceComposer";
+import { RelanceDrawer } from "@/features/follow-ups/RelanceDrawer";
 import { fetchFulfilment } from "@/features/quotes/quotes.api";
 import { PaymentDialog, type PaymentRecord } from "@/features/payments/PaymentDialog";
 import { PaymentHistory, PaymentRows } from "@/features/payments/PaymentHistory";
@@ -507,40 +506,29 @@ export function InvoiceDetailPage({ id }: { id: string }) {
         <p style={{ margin: 0 }}>{INVOICES_COPY.abandon.body}</p>
       </BDrawer>
 
-      <Dialog open={relanceOpen} onOpenChange={setRelanceOpen}>
-        {relanceOpen && cid && cust && (
-          <WhatsAppRelanceComposer
-            companyId={cid}
-            target={{
-              kind: "invoice",
-              id: inv.id,
-              ref: no ?? C.draft,
-              customer: {
-                id: cust.id,
-                name,
-                phone: cust.phone,
-                whatsapp: cust.whatsapp,
-              },
-              amount: money.rest,
-              partialPaid: money.paid,
-              date: inv.due_date,
-              daysOverdue: inv.due_date ? Math.max(0, days(inv.due_date)) : 0,
-              priority:
-                (inv.due_date ? days(inv.due_date) : 0) >= 30 || money.rest > 5000
-                  ? "high"
-                  : "medium",
-              suggested: C.relance,
-              latest: followup,
-            }}
-            history={data.followups}
-            onSaved={() => {
-              void qc.invalidateQueries({ queryKey: ["follow_ups", cid] });
-              void qc.invalidateQueries({ queryKey: ["invoice", id] });
-            }}
-            onClose={() => setRelanceOpen(false)}
-          />
-        )}
-      </Dialog>
+      {relanceOpen && cid && cust && inv.due_date && (
+        <RelanceDrawer
+          open={relanceOpen}
+          onOpenChange={setRelanceOpen}
+          invoice={{
+            id: inv.id,
+            number: no,
+            customer: { ...cust, name },
+            rest: money.rest,
+            dueDate: inv.due_date,
+            issuedAt: inv.issued_at,
+          }}
+          latest={followup}
+          companyId={cid}
+          companyName={data.company?.name ?? ""}
+          canManage={can("followup.manage")}
+          canRecord={can("contact.record")}
+          onSaved={() => {
+            void qc.invalidateQueries({ queryKey: ["follow_ups", cid] });
+            void qc.invalidateQueries({ queryKey: ["invoice", id] });
+          }}
+        />
+      )}
     </>
   );
 }

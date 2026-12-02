@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Banknote,
   CircleAlert,
@@ -20,7 +20,6 @@ import {
 import { toast } from "sonner";
 
 import { useAuth } from "@/hooks/use-auth";
-import { Dialog } from "@/components/ui/dialog";
 import { StateChip } from "@/components/ui/state-chip";
 import { usePageHeader } from "@/shared/components/PageHeader";
 import { useShellActions } from "@/shared/components/ShellActions";
@@ -33,7 +32,7 @@ import {
   stateToken,
   type StateToken,
 } from "@/shared/lib/state-tokens";
-import { canRelanceInvoice, getOverdueDays } from "@/features/invoices/invoice-domain";
+import { canRelanceInvoice } from "@/features/invoices/invoice-domain";
 import {
   methodLabel,
   normalizeMethod,
@@ -41,7 +40,8 @@ import {
   type PaymentMethod,
 } from "@/features/payments/payment-states";
 import { confirmPaymentCollection } from "@/features/payments/payments.api";
-import { WhatsAppRelanceComposer } from "@/features/follow-ups/WhatsAppRelanceComposer";
+import { RelanceDrawer } from "@/features/follow-ups/RelanceDrawer";
+import { fetchCompany } from "@/features/settings/settings.api";
 import { CustomerFormDrawer } from "./CustomerFormDrawer";
 import {
   contractAmount,
@@ -91,6 +91,11 @@ export function CustomerDetailPage({
   const [relanceFor, setRelanceFor] = useState<InvoiceRow | null>(null);
 
   const { data, isLoading, error } = useCustomerWorkspace(id, !!cid);
+  const { data: company } = useQuery({
+    queryKey: ["company", cid],
+    enabled: !!cid,
+    queryFn: () => fetchCompany(cid!),
+  });
   const customer = data?.customer ?? null;
 
   usePageHeader({
@@ -619,39 +624,34 @@ export function CustomerDetailPage({
 
       <CustomerFormDrawer open={editOpen} onOpenChange={setEditOpen} customer={customer} />
 
-      <Dialog open={!!relanceFor} onOpenChange={(o) => !o && setRelanceFor(null)}>
-        {relanceFor && lateInv && cid && (
-          <WhatsAppRelanceComposer
-            companyId={cid}
-            target={{
-              kind: "invoice",
-              id: relanceFor.id,
-              ref: relanceFor.invoice_number ?? C.draft,
-              customer: {
-                id: customer.id,
-                name: customer.name,
-                phone: customer.phone,
-                whatsapp: customer.whatsapp,
-              },
-              amount: lateInv.summary.remainingBalance,
-              partialPaid: lateInv.summary.paidTotal,
-              date: relanceFor.due_date,
-              daysOverdue: getOverdueDays(relanceFor.due_date),
-              priority:
-                getOverdueDays(relanceFor.due_date) >= 30 || lateInv.summary.remainingBalance > 5000
-                  ? "high"
-                  : "medium",
-              suggested: C.relance,
-            }}
-            history={[]}
-            onSaved={() => {
-              void qc.invalidateQueries({ queryKey: ["follow_ups", cid] });
-              void qc.invalidateQueries({ queryKey: ["customer", id] });
-            }}
-            onClose={() => setRelanceFor(null)}
-          />
-        )}
-      </Dialog>
+      {relanceFor && lateInv && cid && relanceFor.due_date && (
+        <RelanceDrawer
+          open={!!relanceFor}
+          onOpenChange={(o) => !o && setRelanceFor(null)}
+          invoice={{
+            id: relanceFor.id,
+            number: relanceFor.invoice_number,
+            customer: {
+              id: customer.id,
+              name: customer.name,
+              address: customer.address,
+              phone: customer.phone,
+              whatsapp: customer.whatsapp,
+            },
+            rest: lateInv.summary.remainingBalance,
+            dueDate: relanceFor.due_date,
+            issuedAt: relanceFor.issued_at,
+          }}
+          companyId={cid}
+          companyName={company?.name ?? ""}
+          canManage={can("followup.manage")}
+          canRecord={can("contact.record")}
+          onSaved={() => {
+            void qc.invalidateQueries({ queryKey: ["follow_ups", cid] });
+            void qc.invalidateQueries({ queryKey: ["customer", id] });
+          }}
+        />
+      )}
     </>
   );
 }

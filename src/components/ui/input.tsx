@@ -1,23 +1,14 @@
-import * as React from "react";
-
-import { cn } from "@/lib/utils";
+import type * as React from "react";
 
 // Prototype `.inp` from bplus.css: 38 px on desktop, 44 px with 16 px text up to 860 px.
 export const fieldClasses = "inp";
-
-const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, ...props }, ref) => {
-    return <input type={type} className={cn("inp", className)} ref={ref} {...props} />;
-  },
-);
-Input.displayName = "Input";
 
 /** Field kinds that need a numeric keypad on phones (UXR-013). */
 export type NumericField = "money" | "mm" | "quantity" | "percent" | "phone";
 
 /**
- * Keyboard and autofill attributes for numeric fields. Spread onto an `<Input>`:
- * `<Input {...numericInputProps("money")} />`. Values stay strings; parsing is the caller's job.
+ * Keyboard and autofill attributes for numeric fields. Spread onto an input:
+ * `<input {...numericInputProps("money")} />`. Values stay strings; parsing is the caller's job.
  */
 export function numericInputProps(kind: NumericField): {
   inputMode: React.HTMLAttributes<HTMLInputElement>["inputMode"];
@@ -43,5 +34,3 @@ export function numericInputProps(kind: NumericField): {
       return { inputMode: "decimal", type: "text", autoComplete: "off", enterKeyHint: "next" };
   }
 }
-
-export { Input };

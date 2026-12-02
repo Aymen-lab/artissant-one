@@ -61,15 +61,6 @@ export function formatTND(n: number | null | undefined) {
   return `${tnd(n)} TND`;
 }
 
-export function formatDate(d: string | Date | null | undefined) {
-  if (!d) return "—";
-  return new Date(d).toLocaleDateString("fr-FR", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-}
-
 export const PRODUCT_TYPES: Record<string, string> = {
   fenetres: "Fenêtres",
   portes: "Portes",
