@@ -339,6 +339,11 @@ begin
 
   perform set_config('request.jwt.claims', '', true);
   perform set_config('request.jwt.claim.sub', '', true);
+  -- Demo workshops keep full access (decision D15.11): complimentary, not trials that would expire.
+  update public.company_subscriptions
+  set complimentary = true, complimentary_reason = 'Atelier de démonstration QA',
+      trial_started_at = null, trial_ends_at = null, trial_granted_to = null
+  where company_id in (company_a, company_b);
   raise notice 'seed.sql: demo companies % and % created.', company_a, company_b;
 end
 $seed$;

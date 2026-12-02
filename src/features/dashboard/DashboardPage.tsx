@@ -13,11 +13,12 @@ import { fetchCompany } from "@/features/settings/settings.api";
 import { useHomeData } from "./dashboard.hooks";
 import { buildActions, buildMoney, type HomeAction } from "./home-model";
 import { ActionFlow } from "./components/ActionFlow";
+import { SubscriptionNotice } from "@/features/subscription/SubscriptionNotice";
 import { DASHBOARD_COPY as C } from "./dashboard.copy";
 
 /** Accueil (prototype app.js route "/"), ported 1:1 on real money and actions. */
 export function DashboardPage() {
-  const { profile, user, can } = useAuth();
+  const { profile, user, can, subscription } = useAuth();
   const cid = profile?.company_id;
   const { openPayAny } = useShellActions();
   const { data, isLoading, error, refetch } = useHomeData(cid);
@@ -58,6 +59,7 @@ export function DashboardPage() {
         {dateLine.charAt(0).toUpperCase() + dateLine.slice(1)}
         {company?.name ? ` · ${company.name}` : ""}
       </p>
+      <SubscriptionNotice subscription={subscription} />
       {M ? (
         <MoneyBlock
           M={M}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearch } from "@tanstack/react-router";
 import { AlertCircle, MailCheck } from "lucide-react";
 import { toast } from "sonner";
 
@@ -45,6 +46,7 @@ function authMessage(error: { message?: string; code?: string } | null | undefin
 }
 
 export function LoginPage() {
+  const { redirect: target } = useSearch({ from: "/login" });
   const [mode, setMode] = useState<Mode>("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -66,7 +68,7 @@ export function LoginPage() {
       if (mode === "in") {
         const { error: e } = await supabase.auth.signInWithPassword({ email, password });
         if (e) throw e;
-        window.location.href = "/dashboard";
+        window.location.href = target ?? "/dashboard";
         return;
       }
       const { data, error: e } = await supabase.auth.signUp({

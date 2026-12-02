@@ -1,4 +1,5 @@
-// Concurrency check on the hosted TEST project with independent database sessions (FR-082, hardening B).
+// Concurrency check on the hosted TEST project with independent database sessions (FR-082, hardening B,
+// subscriptions D15).
 // Each scenario races two real connections; the first holds its transaction open while the second runs, so
 // row locks, unique keys and the canonical lock order (quote -> invoice -> payment) are exercised for real.
 //
@@ -55,14 +56,17 @@ watchdog.unref();
 const admin = await connect();
 let userId;
 let companyId;
+// Synthetic platform operator for the subscription billing races (MFA session claimed in the JWT).
+const operator = { id: randomUUID(), email: `operator-${RUN}@fixture.artissant.test`, aal: "aal2" };
+let operatorCreated = false;
 
-// An authenticated session acting as the synthetic owner, inside an open transaction.
-async function session() {
+// An authenticated session (the synthetic owner by default), inside an open transaction.
+async function session(as = { id: userId, email: EMAIL, aal: "aal1" }) {
   const c = await connect();
   await c.query("begin");
   await c.query(
     "select set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', $2, true)",
-    [JSON.stringify({ sub: userId, role: "authenticated", email: EMAIL }), userId],
+    [JSON.stringify({ sub: as.id, role: "authenticated", email: as.email, aal: as.aal }), as.id],
   );
   await c.query("set local role authenticated");
   return c;
@@ -90,9 +94,9 @@ const outcome = (p) =>
   );
 
 // a runs and keeps its transaction open; b starts meanwhile (and usually blocks on a's locks).
-async function race(sqlA, paramsA, sqlB = sqlA, paramsB = paramsA) {
-  const a = await session();
-  const b = await session();
+async function race(sqlA, paramsA, sqlB = sqlA, paramsB = paramsA, as = undefined) {
+  const a = await session(as);
+  const b = await session(as);
   try {
     const ra = await outcome(a.query(sqlA, paramsA));
     const pb = outcome(b.query(sqlB, paramsB));
@@ -364,6 +368,88 @@ try {
     after.n === 1 && Number(after.subtotal) === Number(after.lines),
     `${after.n} line(s), ${after.subtotal}/${after.lines}`,
   );
+
+  // ------------------------------------------------------------------ 11. two confirmations of one subscription payment
+  await admin.query(
+    `insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+                             raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+     values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', 'authenticated', $2, '', now(),
+             '{"provider":"email","providers":["email"]}', '{"full_name":"Operator"}', now(), now())`,
+    [operator.id, operator.email],
+  );
+  await admin.query(
+    "insert into public.platform_admins (user_id, note) values ($1, 'concurrency')",
+    [operator.id],
+  );
+  operatorCreated = true;
+  await admin.query(
+    "update public.company_subscriptions set trial_ends_at = now() - interval '1 second', trial_started_at = now() - interval '61 days' where company_id = $1",
+    [companyId],
+  );
+  const [{ id: declared }] = await asOwner(
+    "select (public.request_subscription_payment('month', 'bank_transfer', 'VIR-C', current_date, null) ->> 'id') as id",
+  );
+  const sub =
+    "select paid_through::text as paid_through from public.company_subscriptions where company_id = $1";
+  const confirmations = await race(
+    "select public.platform_confirm_payment($1, null)",
+    [declared],
+    undefined,
+    undefined,
+    operator,
+  );
+  check(
+    "11. both deliveries of a payment confirmation succeed",
+    confirmations.every((x) => x.ok),
+    confirmations.map(detail).join("/"),
+  );
+  const s11 = await one(
+    `select (paid_through = current_period_start + interval '1 month') as one_period,
+            (select count(*)::int from public.platform_audit_events where action = 'payment.confirmed' and target_id = $2) as events
+     from public.company_subscriptions where company_id = $1`,
+    [companyId, declared],
+  );
+  check("    the subscription is extended once", s11.one_period === true);
+  check("    one confirmation in the journal", s11.events === 1, String(s11.events));
+
+  // ------------------------------------------------------------------ 12. a retried operator recording (same request id)
+  const before12 = (await one(sub, [companyId])).paid_through;
+  const rec = randomUUID();
+  const record = `select (public.platform_record_payment($1, 'year', 490, 'cash', 'REC-C', current_date, null, $2) ->> 'id') as id`;
+  const rec12 = await race(record, [companyId, rec], undefined, undefined, operator);
+  check(
+    "12. both deliveries of a retried recording succeed",
+    rec12.every((x) => x.ok),
+    rec12.map(detail).join("/"),
+  );
+  check("    and return the same payment", rec12[0].rows?.[0].id === rec12[1].rows?.[0].id);
+  const s12 = await one(
+    `select (select count(*)::int from public.subscription_payments where client_request_id = $2) as n,
+            (paid_through = $3::timestamptz + interval '1 year') as extended_once
+     from public.company_subscriptions where company_id = $1`,
+    [companyId, rec, before12],
+  );
+  check("    recorded once, one year added", s12.n === 1 && s12.extended_once === true);
+
+  // ------------------------------------------------------------------ 13. two different renewals at the same time
+  const before13 = (await one(sub, [companyId])).paid_through;
+  const rec13 = await race(
+    "select public.platform_record_payment($1, 'month', 49, 'cash', 'A', current_date, null, $2)",
+    [companyId, randomUUID()],
+    "select public.platform_record_payment($1, 'month', 49, 'cash', 'B', current_date, null, $2)",
+    [companyId, randomUUID()],
+    operator,
+  );
+  check(
+    "13. two distinct renewals both succeed",
+    rec13.every((x) => x.ok) && noDeadlock(rec13),
+    rec13.map(detail).join("/"),
+  );
+  const s13 = await one(
+    "select (paid_through = $2::timestamptz + interval '2 months') as both_applied from public.company_subscriptions where company_id = $1",
+    [companyId, before13],
+  );
+  check("    both periods are added in sequence (no lost update)", s13.both_applied === true);
 } finally {
   // ------------------------------------------------------------------ clean-up of the synthetic tenant
   if (companyId || userId) {
@@ -392,11 +478,23 @@ try {
     await admin.query("delete from public.quote_revisions where company_id = $1", [companyId]);
     await admin.query("delete from public.quotes where company_id = $1", [companyId]);
     await admin.query("delete from public.customers where company_id = $1", [companyId]);
+    for (const table of [
+      "platform_audit_events",
+      "platform_company_notes",
+      "subscription_promotion_redemptions",
+      "subscription_payments",
+      "company_subscriptions",
+    ])
+      await admin.query(`delete from public.${table} where company_id = $1`, [companyId]);
     await admin.query("delete from public.profiles where id = $1", [userId]);
     await admin.query("delete from public.user_roles where company_id = $1", [companyId]);
     await admin.query("delete from public.member_invitations where company_id = $1", [companyId]);
     await admin.query("delete from public.companies where id = $1", [companyId]);
     await admin.query("delete from auth.users where id = $1", [userId]);
+    if (operatorCreated) {
+      await admin.query("delete from public.platform_admins where user_id = $1", [operator.id]);
+      await admin.query("delete from auth.users where id = $1", [operator.id]);
+    }
     await admin.query("commit");
     const left = await one(
       `select (select count(*) from public.companies where id = $1) + (select count(*) from public.payments where company_id = $1)

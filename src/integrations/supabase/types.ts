@@ -121,6 +121,111 @@ export type Database = {
         };
         Relationships: [];
       };
+      company_subscriptions: {
+        Row: {
+          agreed_annual_price: number;
+          agreed_monthly_price: number;
+          billing_interval: string | null;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          company_id: string;
+          complimentary: boolean;
+          complimentary_reason: string | null;
+          complimentary_until: string | null;
+          created_at: string;
+          currency: string;
+          current_period_start: string | null;
+          paid_grace_days: number;
+          paid_through: string | null;
+          plan_id: string;
+          price_overridden: boolean;
+          promotion_id: string | null;
+          suspended_at: string | null;
+          suspended_reason: string | null;
+          trial_ends_at: string | null;
+          trial_grace_days: number;
+          trial_granted_to: string | null;
+          trial_started_at: string | null;
+          updated_at: string;
+          subscription_snapshot: Json | null;
+        };
+        ComputedFields: "subscription_snapshot";
+        Insert: {
+          agreed_annual_price: number;
+          agreed_monthly_price: number;
+          billing_interval?: string | null;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          company_id: string;
+          complimentary?: boolean;
+          complimentary_reason?: string | null;
+          complimentary_until?: string | null;
+          created_at?: string;
+          currency: string;
+          current_period_start?: string | null;
+          paid_grace_days: number;
+          paid_through?: string | null;
+          plan_id: string;
+          price_overridden?: boolean;
+          promotion_id?: string | null;
+          suspended_at?: string | null;
+          suspended_reason?: string | null;
+          trial_ends_at?: string | null;
+          trial_grace_days: number;
+          trial_granted_to?: string | null;
+          trial_started_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          agreed_annual_price?: number;
+          agreed_monthly_price?: number;
+          billing_interval?: string | null;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          company_id?: string;
+          complimentary?: boolean;
+          complimentary_reason?: string | null;
+          complimentary_until?: string | null;
+          created_at?: string;
+          currency?: string;
+          current_period_start?: string | null;
+          paid_grace_days?: number;
+          paid_through?: string | null;
+          plan_id?: string;
+          price_overridden?: boolean;
+          promotion_id?: string | null;
+          suspended_at?: string | null;
+          suspended_reason?: string | null;
+          trial_ends_at?: string | null;
+          trial_grace_days?: number;
+          trial_granted_to?: string | null;
+          trial_started_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "company_subscriptions_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: true;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "company_subscriptions_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "subscription_plans";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "company_subscriptions_promotion_id_fkey";
+            columns: ["promotion_id"];
+            isOneToOne: false;
+            referencedRelation: "subscription_promotions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       customers: {
         Row: {
           address: string | null;
@@ -1134,6 +1239,101 @@ export type Database = {
           },
         ];
       };
+      platform_admins: {
+        Row: {
+          granted_at: string;
+          granted_by: string | null;
+          note: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          granted_at?: string;
+          granted_by?: string | null;
+          note?: string | null;
+          user_id: string;
+        };
+        Update: {
+          granted_at?: string;
+          granted_by?: string | null;
+          note?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      platform_audit_events: {
+        Row: {
+          action: string;
+          actor_id: string | null;
+          company_id: string | null;
+          id: number;
+          occurred_at: string;
+          previous: Json | null;
+          reason: string | null;
+          result: Json | null;
+          target_id: string | null;
+          target_type: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_id?: string | null;
+          company_id?: string | null;
+          id?: never;
+          occurred_at?: string;
+          previous?: Json | null;
+          reason?: string | null;
+          result?: Json | null;
+          target_id?: string | null;
+          target_type?: string | null;
+        };
+        Update: {
+          action?: string;
+          actor_id?: string | null;
+          company_id?: string | null;
+          id?: never;
+          occurred_at?: string;
+          previous?: Json | null;
+          reason?: string | null;
+          result?: Json | null;
+          target_id?: string | null;
+          target_type?: string | null;
+        };
+        Relationships: [];
+      };
+      platform_company_notes: {
+        Row: {
+          author_id: string;
+          body: string;
+          company_id: string;
+          created_at: string;
+          id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id: string;
+          body: string;
+          company_id: string;
+          created_at?: string;
+          id?: string;
+        };
+        Update: {
+          author_id?: string;
+          body?: string;
+          company_id?: string;
+          created_at?: string;
+          id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "platform_company_notes_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       products: {
         Row: {
           base_price: number;
@@ -1710,6 +1910,300 @@ export type Database = {
           },
         ];
       };
+      subscription_payments: {
+        Row: {
+          amount: number;
+          billing_interval: string;
+          client_request_id: string | null;
+          closed_at: string | null;
+          closed_by: string | null;
+          company_id: string;
+          confirmed_at: string | null;
+          confirmed_by: string | null;
+          currency: string;
+          id: string;
+          method: string;
+          note: string | null;
+          paid_on: string | null;
+          period_end: string | null;
+          period_start: string | null;
+          previous_paid_through: string | null;
+          reference: string | null;
+          requested_at: string;
+          requested_by: string | null;
+          status: string;
+          status_reason: string | null;
+          platform_payment_json: Json | null;
+        };
+        ComputedFields: "platform_payment_json";
+        Insert: {
+          amount: number;
+          billing_interval: string;
+          client_request_id?: string | null;
+          closed_at?: string | null;
+          closed_by?: string | null;
+          company_id: string;
+          confirmed_at?: string | null;
+          confirmed_by?: string | null;
+          currency: string;
+          id?: string;
+          method: string;
+          note?: string | null;
+          paid_on?: string | null;
+          period_end?: string | null;
+          period_start?: string | null;
+          previous_paid_through?: string | null;
+          reference?: string | null;
+          requested_at?: string;
+          requested_by?: string | null;
+          status?: string;
+          status_reason?: string | null;
+        };
+        Update: {
+          amount?: number;
+          billing_interval?: string;
+          client_request_id?: string | null;
+          closed_at?: string | null;
+          closed_by?: string | null;
+          company_id?: string;
+          confirmed_at?: string | null;
+          confirmed_by?: string | null;
+          currency?: string;
+          id?: string;
+          method?: string;
+          note?: string | null;
+          paid_on?: string | null;
+          period_end?: string | null;
+          period_start?: string | null;
+          previous_paid_through?: string | null;
+          reference?: string | null;
+          requested_at?: string;
+          requested_by?: string | null;
+          status?: string;
+          status_reason?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscription_payments_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      subscription_plans: {
+        Row: {
+          annual_price: number;
+          available: boolean;
+          code: string;
+          created_at: string;
+          currency: string;
+          description: string | null;
+          entitlements: NonNullable<Json>;
+          id: string;
+          monthly_price: number;
+          name: string;
+          sort_order: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          annual_price: number;
+          available?: boolean;
+          code: string;
+          created_at?: string;
+          currency?: string;
+          description?: string | null;
+          entitlements?: NonNullable<Json>;
+          id?: string;
+          monthly_price: number;
+          name: string;
+          sort_order?: number;
+          updated_at?: string;
+        };
+        Update: {
+          annual_price?: number;
+          available?: boolean;
+          code?: string;
+          created_at?: string;
+          currency?: string;
+          description?: string | null;
+          entitlements?: NonNullable<Json>;
+          id?: string;
+          monthly_price?: number;
+          name?: string;
+          sort_order?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      subscription_promotion_redemptions: {
+        Row: {
+          company_id: string;
+          id: string;
+          promotion_id: string;
+          redeemed_at: string;
+          redeemed_by: string | null;
+          terms: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: string;
+          id?: string;
+          promotion_id: string;
+          redeemed_at?: string;
+          redeemed_by?: string | null;
+          terms: NonNullable<Json>;
+        };
+        Update: {
+          company_id?: string;
+          id?: string;
+          promotion_id?: string;
+          redeemed_at?: string;
+          redeemed_by?: string | null;
+          terms?: NonNullable<Json>;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscription_promotion_redemptions_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "subscription_promotion_redemptions_promotion_id_fkey";
+            columns: ["promotion_id"];
+            isOneToOne: false;
+            referencedRelation: "subscription_promotions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      subscription_promotions: {
+        Row: {
+          active: boolean;
+          code: string;
+          created_at: string;
+          discount_amount: number | null;
+          discount_percent: number | null;
+          id: string;
+          max_redemptions: number | null;
+          name: string;
+          plan_id: string | null;
+          redemption_count: number;
+          trial_bonus_days: number | null;
+          updated_at: string;
+          valid_from: string | null;
+          valid_until: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          code: string;
+          created_at?: string;
+          discount_amount?: number | null;
+          discount_percent?: number | null;
+          id?: string;
+          max_redemptions?: number | null;
+          name: string;
+          plan_id?: string | null;
+          redemption_count?: number;
+          trial_bonus_days?: number | null;
+          updated_at?: string;
+          valid_from?: string | null;
+          valid_until?: string | null;
+        };
+        Update: {
+          active?: boolean;
+          code?: string;
+          created_at?: string;
+          discount_amount?: number | null;
+          discount_percent?: number | null;
+          id?: string;
+          max_redemptions?: number | null;
+          name?: string;
+          plan_id?: string | null;
+          redemption_count?: number;
+          trial_bonus_days?: number | null;
+          updated_at?: string;
+          valid_from?: string | null;
+          valid_until?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscription_promotions_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "subscription_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      subscription_settings: {
+        Row: {
+          currency: string;
+          default_plan_id: string;
+          id: boolean;
+          paid_grace_days: number;
+          payment_instructions: string | null;
+          payment_methods: string[];
+          price_tax_treatment: string | null;
+          reminder_days: number[];
+          support_email: string | null;
+          support_phone: string | null;
+          trial_days: number;
+          trial_enabled: boolean;
+          trial_grace_days: number;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          currency?: string;
+          default_plan_id: string;
+          id?: boolean;
+          paid_grace_days?: number;
+          payment_instructions?: string | null;
+          payment_methods?: string[];
+          price_tax_treatment?: string | null;
+          reminder_days?: number[];
+          support_email?: string | null;
+          support_phone?: string | null;
+          trial_days?: number;
+          trial_enabled?: boolean;
+          trial_grace_days?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          currency?: string;
+          default_plan_id?: string;
+          id?: boolean;
+          paid_grace_days?: number;
+          payment_instructions?: string | null;
+          payment_methods?: string[];
+          price_tax_treatment?: string | null;
+          reminder_days?: number[];
+          support_email?: string | null;
+          support_phone?: string | null;
+          trial_days?: number;
+          trial_enabled?: boolean;
+          trial_grace_days?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscription_settings_default_plan_id_fkey";
+            columns: ["default_plan_id"];
+            isOneToOne: false;
+            referencedRelation: "subscription_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       user_roles: {
         Row: {
           company_id: string;
@@ -1829,6 +2323,38 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: string;
       };
+      apply_subscription_payment: {
+        Args: { p_actor: string; p_note: string; p_payment: string };
+        Returns: {
+          amount: number;
+          billing_interval: string;
+          client_request_id: string | null;
+          closed_at: string | null;
+          closed_by: string | null;
+          company_id: string;
+          confirmed_at: string | null;
+          confirmed_by: string | null;
+          currency: string;
+          id: string;
+          method: string;
+          note: string | null;
+          paid_on: string | null;
+          period_end: string | null;
+          period_start: string | null;
+          previous_paid_through: string | null;
+          reference: string | null;
+          requested_at: string;
+          requested_by: string | null;
+          status: string;
+          status_reason: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "subscription_payments";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       archive_customer: {
         Args: { p_customer_id: string; p_reason?: string };
         Returns: {
@@ -1916,6 +2442,14 @@ export type Database = {
       assert_company_role: {
         Args: { p_roles: Database["public"]["Enums"]["app_role"][] };
         Returns: undefined;
+      };
+      assert_company_writable: {
+        Args: { p_company: string };
+        Returns: undefined;
+      };
+      assert_platform_admin: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
       };
       assert_valid_tax_rate: {
         Args: { p_tax_rate: number };
@@ -2022,6 +2556,10 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      cancel_subscription_payment_request: {
+        Args: { p_payment_id: string };
+        Returns: undefined;
       };
       check_fiscal_readiness: {
         Args: { p_customer_id: string };
@@ -2393,6 +2931,10 @@ export type Database = {
         };
       };
       current_company_id: { Args: Record<PropertyKey, never>; Returns: string };
+      current_company_writable: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
       current_member_role: {
         Args: Record<PropertyKey, never>;
         Returns: Database["public"]["Enums"]["app_role"];
@@ -2473,6 +3015,7 @@ export type Database = {
           width: number;
         }[];
       };
+      get_my_subscription: { Args: Record<PropertyKey, never>; Returns: Json };
       get_quote_delivery_candidates: {
         Args: { p_quote_id: string };
         Returns: {
@@ -2765,6 +3308,207 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      platform_add_note: {
+        Args: { p_body: string; p_company: string };
+        Returns: string;
+      };
+      platform_audit: {
+        Args: {
+          p_action: string;
+          p_company: string;
+          p_previous: Json;
+          p_reason: string;
+          p_result: Json;
+          p_target_id: string;
+          p_target_type: string;
+        };
+        Returns: undefined;
+      };
+      platform_audit_log: {
+        Args: { p_before?: number; p_limit?: number };
+        Returns: Json;
+      };
+      platform_change_plan: {
+        Args: {
+          p_apply_plan_prices: boolean;
+          p_company: string;
+          p_plan: string;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      platform_confirm_payment: {
+        Args: { p_note?: string; p_payment: string };
+        Returns: Json;
+      };
+      platform_dashboard: { Args: Record<PropertyKey, never>; Returns: Json };
+      platform_extend_trial: {
+        Args: { p_company: string; p_reason: string; p_trial_ends_at: string };
+        Returns: Json;
+      };
+      platform_get_config: { Args: Record<PropertyKey, never>; Returns: Json };
+      platform_grant_admin: {
+        Args: { p_email: string; p_reason: string };
+        Returns: string;
+      };
+      platform_list_admins: { Args: Record<PropertyKey, never>; Returns: Json };
+      platform_list_payments: { Args: { p_status?: string }; Returns: Json };
+      platform_list_workshops: {
+        Args: { p_search?: string; p_status?: string };
+        Returns: {
+          agreed_annual_price: number;
+          agreed_monthly_price: number;
+          billing_interval: string;
+          cancelled: boolean;
+          company_id: string;
+          currency: string;
+          email: string;
+          members: number;
+          name: string;
+          owner_email: string;
+          paid_through: string;
+          pending_payment: boolean;
+          phone: string;
+          plan_name: string;
+          registered_at: string;
+          status: string;
+          trial_ends_at: string;
+        }[];
+      };
+      platform_lock_subscription: {
+        Args: { p_company: string };
+        Returns: {
+          agreed_annual_price: number;
+          agreed_monthly_price: number;
+          billing_interval: string | null;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          company_id: string;
+          complimentary: boolean;
+          complimentary_reason: string | null;
+          complimentary_until: string | null;
+          created_at: string;
+          currency: string;
+          current_period_start: string | null;
+          paid_grace_days: number;
+          paid_through: string | null;
+          plan_id: string;
+          price_overridden: boolean;
+          promotion_id: string | null;
+          suspended_at: string | null;
+          suspended_reason: string | null;
+          trial_ends_at: string | null;
+          trial_grace_days: number;
+          trial_granted_to: string | null;
+          trial_started_at: string | null;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "company_subscriptions";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      platform_payment_json: {
+        Args: {
+          p: Omit<
+            Database["public"]["Tables"]["subscription_payments"]["Row"],
+            Database["public"]["Tables"]["subscription_payments"]["ComputedFields"]
+          >;
+        };
+        Returns: Json;
+      };
+      platform_record_payment: {
+        Args: {
+          p_amount: number;
+          p_company: string;
+          p_interval: string;
+          p_method: string;
+          p_note: string;
+          p_paid_on: string;
+          p_reference: string;
+          p_request_id: string;
+        };
+        Returns: Json;
+      };
+      platform_reject_payment: {
+        Args: { p_payment: string; p_reason: string };
+        Returns: Json;
+      };
+      platform_require_reason: { Args: { p_reason: string }; Returns: string };
+      platform_reverse_payment: {
+        Args: { p_payment: string; p_reason: string };
+        Returns: Json;
+      };
+      platform_revoke_admin: {
+        Args: { p_reason: string; p_user: string };
+        Returns: undefined;
+      };
+      platform_save_plan: {
+        Args: {
+          p_annual_price: number;
+          p_available: boolean;
+          p_code: string;
+          p_description: string;
+          p_entitlements: Json;
+          p_id: string;
+          p_monthly_price: number;
+          p_name: string;
+          p_reason: string;
+          p_sort_order: number;
+        };
+        Returns: string;
+      };
+      platform_save_promotion: {
+        Args: {
+          p_active: boolean;
+          p_code: string;
+          p_discount_amount: number;
+          p_discount_percent: number;
+          p_id: string;
+          p_max_redemptions: number;
+          p_name: string;
+          p_plan_id: string;
+          p_reason: string;
+          p_trial_bonus_days: number;
+          p_valid_from: string;
+          p_valid_until: string;
+        };
+        Returns: string;
+      };
+      platform_set_cancellation: {
+        Args: { p_cancelled: boolean; p_company: string; p_reason: string };
+        Returns: Json;
+      };
+      platform_set_complimentary: {
+        Args: {
+          p_company: string;
+          p_enabled: boolean;
+          p_reason: string;
+          p_until: string;
+        };
+        Returns: Json;
+      };
+      platform_set_price: {
+        Args: {
+          p_annual: number;
+          p_company: string;
+          p_monthly: number;
+          p_reason: string;
+        };
+        Returns: Json;
+      };
+      platform_set_suspension: {
+        Args: { p_company: string; p_reason: string; p_suspended: boolean };
+        Returns: Json;
+      };
+      platform_update_settings: {
+        Args: { p_reason: string; p_settings: Json };
+        Returns: Json;
+      };
+      platform_whoami: { Args: Record<PropertyKey, never>; Returns: Json };
+      platform_workshop: { Args: { p_company: string }; Returns: Json };
       quote_line_total_from_jsonb: { Args: { p_line: Json }; Returns: number };
       quote_revision_snapshot: { Args: { p_quote_id: string }; Returns: Json };
       rebuild_invoice_lines: {
@@ -2881,6 +3625,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      redeem_subscription_promotion: { Args: { p_code: string }; Returns: Json };
       reject_payment: {
         Args: {
           p_payment_id: string;
@@ -2971,6 +3716,16 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      request_subscription_payment: {
+        Args: {
+          p_interval: string;
+          p_method: string;
+          p_paid_on?: string;
+          p_reference?: string;
+          p_request_id?: string;
+        };
+        Returns: Json;
       };
       restore_customer: { Args: { p_customer_id: string }; Returns: string };
       reverse_payment: {
@@ -3170,6 +3925,61 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      subscription_access: { Args: { p_status: string }; Returns: string };
+      subscription_member_context: {
+        Args: { p_manage: boolean };
+        Returns: {
+          agreed_annual_price: number;
+          agreed_monthly_price: number;
+          billing_interval: string | null;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          company_id: string;
+          complimentary: boolean;
+          complimentary_reason: string | null;
+          complimentary_until: string | null;
+          created_at: string;
+          currency: string;
+          current_period_start: string | null;
+          paid_grace_days: number;
+          paid_through: string | null;
+          plan_id: string;
+          price_overridden: boolean;
+          promotion_id: string | null;
+          suspended_at: string | null;
+          suspended_reason: string | null;
+          trial_ends_at: string | null;
+          trial_grace_days: number;
+          trial_granted_to: string | null;
+          trial_started_at: string | null;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "company_subscriptions";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      subscription_snapshot: {
+        Args: {
+          s: Omit<
+            Database["public"]["Tables"]["company_subscriptions"]["Row"],
+            Database["public"]["Tables"]["company_subscriptions"]["ComputedFields"]
+          >;
+        };
+        Returns: Json;
+      };
+      subscription_status_at: {
+        Args: {
+          p_at: string;
+          s: Omit<
+            Database["public"]["Tables"]["company_subscriptions"]["Row"],
+            Database["public"]["Tables"]["company_subscriptions"]["ComputedFields"]
+          >;
+        };
+        Returns: string;
       };
       sync_invoice_totals: {
         Args: { p_invoice_id: string };

@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { can as canRole, isAppRole, type ActionKey, type AppRole } from "@/shared/lib/permissions";
+import { fetchMySubscription, type MySubscription } from "@/features/subscription/subscription.api";
 
 type Profile = {
   id: string;
@@ -16,6 +18,9 @@ type AuthCtx = {
   profile: Profile | null;
   /** Role of the signed-in user in `profile.company_id` (T024). The database stays authoritative. */
   role: AppRole | null;
+  /** The company's subscription (decision D15); undefined while loading. */
+  subscription: MySubscription | null | undefined;
+  /** Role and subscription access. Read-only workshops keep account management only. */
   can: (action: ActionKey) => boolean;
   loading: boolean;
   refreshProfile: () => Promise<void>;
@@ -85,12 +90,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
+  const { data: subscription } = useQuery({
+    queryKey: ["subscription", profile?.company_id],
+    enabled: !!profile?.company_id && !!role,
+    queryFn: fetchMySubscription,
+    staleTime: 60_000,
+  });
+
   const value: AuthCtx = {
     user: session?.user ?? null,
     session,
     profile,
     role,
-    can: (action) => canRole(action, role),
+    subscription,
+    can: (action) => canRole(action, role, subscription?.access ?? null),
     loading,
     refreshProfile: async () => {
       if (session?.user) await loadProfile(session.user.id);

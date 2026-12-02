@@ -9,9 +9,15 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as PlatformRouteImport } from './routes/platform'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PlatformIndexRouteImport } from './routes/platform/index'
+import { Route as PlatformSettingsRouteImport } from './routes/platform/settings'
+import { Route as PlatformPaymentsRouteImport } from './routes/platform/payments'
+import { Route as PlatformOffersRouteImport } from './routes/platform/offers'
+import { Route as PlatformAuditRouteImport } from './routes/platform/audit'
 import { Route as AppWorkRouteImport } from './routes/_app/work'
 import { Route as AppProductsRouteImport } from './routes/_app/products'
 import { Route as AppPaymentsRouteImport } from './routes/_app/payments'
@@ -19,11 +25,14 @@ import { Route as AppHomeRouteImport } from './routes/_app/home'
 import { Route as AppFollowUpsRouteImport } from './routes/_app/follow-ups'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppActionsRouteImport } from './routes/_app/actions'
+import { Route as PlatformWorkshopsIndexRouteImport } from './routes/platform/workshops/index'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppQuotesIndexRouteImport } from './routes/_app/quotes/index'
 import { Route as AppInvoicesIndexRouteImport } from './routes/_app/invoices/index'
 import { Route as AppDeliveryNotesIndexRouteImport } from './routes/_app/delivery-notes/index'
 import { Route as AppCustomersIndexRouteImport } from './routes/_app/customers/index'
+import { Route as PlatformWorkshopsIdRouteImport } from './routes/platform/workshops/$id'
+import { Route as AppSettingsSubscriptionRouteImport } from './routes/_app/settings/subscription'
 import { Route as AppSettingsDocumentsRouteImport } from './routes/_app/settings/documents'
 import { Route as AppSettingsCatalogueRouteImport } from './routes/_app/settings/catalogue'
 import { Route as AppQuotesNewRouteImport } from './routes/_app/quotes/new'
@@ -34,6 +43,11 @@ import { Route as AppCustomersIdRouteImport } from './routes/_app/customers/$id'
 import { Route as AppQuotesIdIndexRouteImport } from './routes/_app/quotes/$id.index'
 import { Route as AppQuotesIdEditRouteImport } from './routes/_app/quotes/$id.edit'
 
+const PlatformRoute = PlatformRouteImport.update({
+  id: '/platform',
+  path: '/platform',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -47,6 +61,31 @@ const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const PlatformIndexRoute = PlatformIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PlatformRoute,
+} as any)
+const PlatformSettingsRoute = PlatformSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => PlatformRoute,
+} as any)
+const PlatformPaymentsRoute = PlatformPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => PlatformRoute,
+} as any)
+const PlatformOffersRoute = PlatformOffersRouteImport.update({
+  id: '/offers',
+  path: '/offers',
+  getParentRoute: () => PlatformRoute,
+} as any)
+const PlatformAuditRoute = PlatformAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => PlatformRoute,
 } as any)
 const AppWorkRoute = AppWorkRouteImport.update({
   id: '/work',
@@ -83,6 +122,11 @@ const AppActionsRoute = AppActionsRouteImport.update({
   path: '/actions',
   getParentRoute: () => AppRoute,
 } as any)
+const PlatformWorkshopsIndexRoute = PlatformWorkshopsIndexRouteImport.update({
+  id: '/workshops/',
+  path: '/workshops/',
+  getParentRoute: () => PlatformRoute,
+} as any)
 const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
@@ -106,6 +150,16 @@ const AppDeliveryNotesIndexRoute = AppDeliveryNotesIndexRouteImport.update({
 const AppCustomersIndexRoute = AppCustomersIndexRouteImport.update({
   id: '/customers/',
   path: '/customers/',
+  getParentRoute: () => AppRoute,
+} as any)
+const PlatformWorkshopsIdRoute = PlatformWorkshopsIdRouteImport.update({
+  id: '/workshops/$id',
+  path: '/workshops/$id',
+  getParentRoute: () => PlatformRoute,
+} as any)
+const AppSettingsSubscriptionRoute = AppSettingsSubscriptionRouteImport.update({
+  id: '/settings/subscription',
+  path: '/settings/subscription',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsDocumentsRoute = AppSettingsDocumentsRouteImport.update({
@@ -157,6 +211,7 @@ const AppQuotesIdEditRoute = AppQuotesIdEditRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/platform': typeof PlatformRouteWithChildren
   '/actions': typeof AppActionsRoute
   '/dashboard': typeof AppDashboardRoute
   '/follow-ups': typeof AppFollowUpsRoute
@@ -164,6 +219,11 @@ export interface FileRoutesByFullPath {
   '/payments': typeof AppPaymentsRoute
   '/products': typeof AppProductsRoute
   '/work': typeof AppWorkRoute
+  '/platform/audit': typeof PlatformAuditRoute
+  '/platform/offers': typeof PlatformOffersRoute
+  '/platform/payments': typeof PlatformPaymentsRoute
+  '/platform/settings': typeof PlatformSettingsRoute
+  '/platform/': typeof PlatformIndexRoute
   '/customers/$id': typeof AppCustomersIdRoute
   '/delivery-notes/$id': typeof AppDeliveryNotesIdRoute
   '/invoices/$id': typeof AppInvoicesIdRoute
@@ -171,11 +231,14 @@ export interface FileRoutesByFullPath {
   '/quotes/new': typeof AppQuotesNewRoute
   '/settings/catalogue': typeof AppSettingsCatalogueRoute
   '/settings/documents': typeof AppSettingsDocumentsRoute
+  '/settings/subscription': typeof AppSettingsSubscriptionRoute
+  '/platform/workshops/$id': typeof PlatformWorkshopsIdRoute
   '/customers/': typeof AppCustomersIndexRoute
   '/delivery-notes/': typeof AppDeliveryNotesIndexRoute
   '/invoices/': typeof AppInvoicesIndexRoute
   '/quotes/': typeof AppQuotesIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
+  '/platform/workshops/': typeof PlatformWorkshopsIndexRoute
   '/quotes/$id/edit': typeof AppQuotesIdEditRoute
   '/quotes/$id/': typeof AppQuotesIdIndexRoute
 }
@@ -189,17 +252,25 @@ export interface FileRoutesByTo {
   '/payments': typeof AppPaymentsRoute
   '/products': typeof AppProductsRoute
   '/work': typeof AppWorkRoute
+  '/platform/audit': typeof PlatformAuditRoute
+  '/platform/offers': typeof PlatformOffersRoute
+  '/platform/payments': typeof PlatformPaymentsRoute
+  '/platform/settings': typeof PlatformSettingsRoute
+  '/platform': typeof PlatformIndexRoute
   '/customers/$id': typeof AppCustomersIdRoute
   '/delivery-notes/$id': typeof AppDeliveryNotesIdRoute
   '/invoices/$id': typeof AppInvoicesIdRoute
   '/quotes/new': typeof AppQuotesNewRoute
   '/settings/catalogue': typeof AppSettingsCatalogueRoute
   '/settings/documents': typeof AppSettingsDocumentsRoute
+  '/settings/subscription': typeof AppSettingsSubscriptionRoute
+  '/platform/workshops/$id': typeof PlatformWorkshopsIdRoute
   '/customers': typeof AppCustomersIndexRoute
   '/delivery-notes': typeof AppDeliveryNotesIndexRoute
   '/invoices': typeof AppInvoicesIndexRoute
   '/quotes': typeof AppQuotesIndexRoute
   '/settings': typeof AppSettingsIndexRoute
+  '/platform/workshops': typeof PlatformWorkshopsIndexRoute
   '/quotes/$id/edit': typeof AppQuotesIdEditRoute
   '/quotes/$id': typeof AppQuotesIdIndexRoute
 }
@@ -208,6 +279,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
+  '/platform': typeof PlatformRouteWithChildren
   '/_app/actions': typeof AppActionsRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/follow-ups': typeof AppFollowUpsRoute
@@ -215,6 +287,11 @@ export interface FileRoutesById {
   '/_app/payments': typeof AppPaymentsRoute
   '/_app/products': typeof AppProductsRoute
   '/_app/work': typeof AppWorkRoute
+  '/platform/audit': typeof PlatformAuditRoute
+  '/platform/offers': typeof PlatformOffersRoute
+  '/platform/payments': typeof PlatformPaymentsRoute
+  '/platform/settings': typeof PlatformSettingsRoute
+  '/platform/': typeof PlatformIndexRoute
   '/_app/customers/$id': typeof AppCustomersIdRoute
   '/_app/delivery-notes/$id': typeof AppDeliveryNotesIdRoute
   '/_app/invoices/$id': typeof AppInvoicesIdRoute
@@ -222,11 +299,14 @@ export interface FileRoutesById {
   '/_app/quotes/new': typeof AppQuotesNewRoute
   '/_app/settings/catalogue': typeof AppSettingsCatalogueRoute
   '/_app/settings/documents': typeof AppSettingsDocumentsRoute
+  '/_app/settings/subscription': typeof AppSettingsSubscriptionRoute
+  '/platform/workshops/$id': typeof PlatformWorkshopsIdRoute
   '/_app/customers/': typeof AppCustomersIndexRoute
   '/_app/delivery-notes/': typeof AppDeliveryNotesIndexRoute
   '/_app/invoices/': typeof AppInvoicesIndexRoute
   '/_app/quotes/': typeof AppQuotesIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
+  '/platform/workshops/': typeof PlatformWorkshopsIndexRoute
   '/_app/quotes/$id/edit': typeof AppQuotesIdEditRoute
   '/_app/quotes/$id/': typeof AppQuotesIdIndexRoute
 }
@@ -235,6 +315,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/platform'
     | '/actions'
     | '/dashboard'
     | '/follow-ups'
@@ -242,6 +323,11 @@ export interface FileRouteTypes {
     | '/payments'
     | '/products'
     | '/work'
+    | '/platform/audit'
+    | '/platform/offers'
+    | '/platform/payments'
+    | '/platform/settings'
+    | '/platform/'
     | '/customers/$id'
     | '/delivery-notes/$id'
     | '/invoices/$id'
@@ -249,11 +335,14 @@ export interface FileRouteTypes {
     | '/quotes/new'
     | '/settings/catalogue'
     | '/settings/documents'
+    | '/settings/subscription'
+    | '/platform/workshops/$id'
     | '/customers/'
     | '/delivery-notes/'
     | '/invoices/'
     | '/quotes/'
     | '/settings/'
+    | '/platform/workshops/'
     | '/quotes/$id/edit'
     | '/quotes/$id/'
   fileRoutesByTo: FileRoutesByTo
@@ -267,17 +356,25 @@ export interface FileRouteTypes {
     | '/payments'
     | '/products'
     | '/work'
+    | '/platform/audit'
+    | '/platform/offers'
+    | '/platform/payments'
+    | '/platform/settings'
+    | '/platform'
     | '/customers/$id'
     | '/delivery-notes/$id'
     | '/invoices/$id'
     | '/quotes/new'
     | '/settings/catalogue'
     | '/settings/documents'
+    | '/settings/subscription'
+    | '/platform/workshops/$id'
     | '/customers'
     | '/delivery-notes'
     | '/invoices'
     | '/quotes'
     | '/settings'
+    | '/platform/workshops'
     | '/quotes/$id/edit'
     | '/quotes/$id'
   id:
@@ -285,6 +382,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/login'
+    | '/platform'
     | '/_app/actions'
     | '/_app/dashboard'
     | '/_app/follow-ups'
@@ -292,6 +390,11 @@ export interface FileRouteTypes {
     | '/_app/payments'
     | '/_app/products'
     | '/_app/work'
+    | '/platform/audit'
+    | '/platform/offers'
+    | '/platform/payments'
+    | '/platform/settings'
+    | '/platform/'
     | '/_app/customers/$id'
     | '/_app/delivery-notes/$id'
     | '/_app/invoices/$id'
@@ -299,11 +402,14 @@ export interface FileRouteTypes {
     | '/_app/quotes/new'
     | '/_app/settings/catalogue'
     | '/_app/settings/documents'
+    | '/_app/settings/subscription'
+    | '/platform/workshops/$id'
     | '/_app/customers/'
     | '/_app/delivery-notes/'
     | '/_app/invoices/'
     | '/_app/quotes/'
     | '/_app/settings/'
+    | '/platform/workshops/'
     | '/_app/quotes/$id/edit'
     | '/_app/quotes/$id/'
   fileRoutesById: FileRoutesById
@@ -312,10 +418,18 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
+  PlatformRoute: typeof PlatformRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/platform': {
+      id: '/platform'
+      path: '/platform'
+      fullPath: '/platform'
+      preLoaderRoute: typeof PlatformRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -336,6 +450,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/platform/': {
+      id: '/platform/'
+      path: '/'
+      fullPath: '/platform/'
+      preLoaderRoute: typeof PlatformIndexRouteImport
+      parentRoute: typeof PlatformRoute
+    }
+    '/platform/settings': {
+      id: '/platform/settings'
+      path: '/settings'
+      fullPath: '/platform/settings'
+      preLoaderRoute: typeof PlatformSettingsRouteImport
+      parentRoute: typeof PlatformRoute
+    }
+    '/platform/payments': {
+      id: '/platform/payments'
+      path: '/payments'
+      fullPath: '/platform/payments'
+      preLoaderRoute: typeof PlatformPaymentsRouteImport
+      parentRoute: typeof PlatformRoute
+    }
+    '/platform/offers': {
+      id: '/platform/offers'
+      path: '/offers'
+      fullPath: '/platform/offers'
+      preLoaderRoute: typeof PlatformOffersRouteImport
+      parentRoute: typeof PlatformRoute
+    }
+    '/platform/audit': {
+      id: '/platform/audit'
+      path: '/audit'
+      fullPath: '/platform/audit'
+      preLoaderRoute: typeof PlatformAuditRouteImport
+      parentRoute: typeof PlatformRoute
     }
     '/_app/work': {
       id: '/_app/work'
@@ -386,6 +535,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppActionsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/platform/workshops/': {
+      id: '/platform/workshops/'
+      path: '/workshops'
+      fullPath: '/platform/workshops/'
+      preLoaderRoute: typeof PlatformWorkshopsIndexRouteImport
+      parentRoute: typeof PlatformRoute
+    }
     '/_app/settings/': {
       id: '/_app/settings/'
       path: '/settings'
@@ -419,6 +575,20 @@ declare module '@tanstack/react-router' {
       path: '/customers'
       fullPath: '/customers/'
       preLoaderRoute: typeof AppCustomersIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/platform/workshops/$id': {
+      id: '/platform/workshops/$id'
+      path: '/workshops/$id'
+      fullPath: '/platform/workshops/$id'
+      preLoaderRoute: typeof PlatformWorkshopsIdRouteImport
+      parentRoute: typeof PlatformRoute
+    }
+    '/_app/settings/subscription': {
+      id: '/_app/settings/subscription'
+      path: '/settings/subscription'
+      fullPath: '/settings/subscription'
+      preLoaderRoute: typeof AppSettingsSubscriptionRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/documents': {
@@ -516,6 +686,7 @@ interface AppRouteChildren {
   AppQuotesNewRoute: typeof AppQuotesNewRoute
   AppSettingsCatalogueRoute: typeof AppSettingsCatalogueRoute
   AppSettingsDocumentsRoute: typeof AppSettingsDocumentsRoute
+  AppSettingsSubscriptionRoute: typeof AppSettingsSubscriptionRoute
   AppCustomersIndexRoute: typeof AppCustomersIndexRoute
   AppDeliveryNotesIndexRoute: typeof AppDeliveryNotesIndexRoute
   AppInvoicesIndexRoute: typeof AppInvoicesIndexRoute
@@ -538,6 +709,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppQuotesNewRoute: AppQuotesNewRoute,
   AppSettingsCatalogueRoute: AppSettingsCatalogueRoute,
   AppSettingsDocumentsRoute: AppSettingsDocumentsRoute,
+  AppSettingsSubscriptionRoute: AppSettingsSubscriptionRoute,
   AppCustomersIndexRoute: AppCustomersIndexRoute,
   AppDeliveryNotesIndexRoute: AppDeliveryNotesIndexRoute,
   AppInvoicesIndexRoute: AppInvoicesIndexRoute,
@@ -547,10 +719,35 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface PlatformRouteChildren {
+  PlatformAuditRoute: typeof PlatformAuditRoute
+  PlatformOffersRoute: typeof PlatformOffersRoute
+  PlatformPaymentsRoute: typeof PlatformPaymentsRoute
+  PlatformSettingsRoute: typeof PlatformSettingsRoute
+  PlatformIndexRoute: typeof PlatformIndexRoute
+  PlatformWorkshopsIdRoute: typeof PlatformWorkshopsIdRoute
+  PlatformWorkshopsIndexRoute: typeof PlatformWorkshopsIndexRoute
+}
+
+const PlatformRouteChildren: PlatformRouteChildren = {
+  PlatformAuditRoute: PlatformAuditRoute,
+  PlatformOffersRoute: PlatformOffersRoute,
+  PlatformPaymentsRoute: PlatformPaymentsRoute,
+  PlatformSettingsRoute: PlatformSettingsRoute,
+  PlatformIndexRoute: PlatformIndexRoute,
+  PlatformWorkshopsIdRoute: PlatformWorkshopsIdRoute,
+  PlatformWorkshopsIndexRoute: PlatformWorkshopsIndexRoute,
+}
+
+const PlatformRouteWithChildren = PlatformRoute._addFileChildren(
+  PlatformRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,
+  PlatformRoute: PlatformRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

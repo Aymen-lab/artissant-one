@@ -66,6 +66,61 @@ Only collected money changes balances. Pending cheques and traites are shown, ne
 derived from `due_date` in `src/features/invoices/invoice-domain.ts`; the stored `overdue` value is refreshed only
 when a payment changes.
 
+## Subscriptions and platform administration (decision D15)
+
+Migrations `20261207090000`–`20261207093000`. Platform billing is a separate domain: `subscription_plans`,
+`subscription_settings` (one row), `subscription_promotions` and `subscription_promotion_redemptions`,
+`company_subscriptions` (one row per company, keyed by `company_id`), `subscription_payments`,
+`platform_company_notes`, `platform_audit_events` and `platform_admins`. None of these tables has a client grant
+(RLS on, no policy): the workshop RPCs (`get_my_subscription`, `request_subscription_payment`,
+`cancel_subscription_payment_request`, `redeem_subscription_promotion`) and the `platform_*` RPCs are the only access.
+
+- **Lifecycle.** `subscription_status_at(subscription, time)` computes the status from server time on every
+  call; nothing stores it and no scheduled job is needed. Access is `full` for `trialing`, `active`, `past_due`
+  and `complimentary`, and `read_only` for `expired`, `cancelled` and `suspended`.
+- **Enforcement.** The trigger `trg_00_subscription_guard` on every business table calls
+  `assert_company_writable(company)` for any write made for a signed-in user (`subscription_inactive` /
+  `subscription_suspended`). The acceptance-evidence upload policy checks `current_company_writable()`. Account
+  management (companies, profiles, members, invitations, document settings) is not gated.
+  **A new business table must get the same trigger.**
+- **Creation.** `trg_companies_init_subscription` creates the subscription atomically with the company, from the
+  current settings (trial, default plan, grace days snapshotted). A user gets one trial.
+- **Payments.** A workshop declaration is `pending` until `platform_confirm_payment`. `apply_subscription_payment`
+  locks the payment, then the subscription, applies the period once, and returns an already-confirmed payment
+  unchanged. Settled payments cannot be edited or deleted (`guard_subscription_payment`). Only the latest confirmed
+  payment can be reversed, which restores the previous paid-through date.
+
+| Metric (portal)        | Definition                                                                                                             |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| MRR                    | sum of confirmed payments whose period contains now, annual ÷ 12, for `active` workshops not cancelled                 |
+| ARR                    | MRR × 12                                                                                                               |
+| Encaissé ce mois       | sum of `confirmed` payments by `confirmed_at` in the current calendar month (Africa/Tunis); reversed payments excluded |
+| Conversion essai → payant | workshops with a confirmed payment ÷ workshops whose trial has ended                                                |
+| Essais finissant bientôt | `trialing` with `trial_ends_at` within 14 days                                                                       |
+
+### Platform administrators
+
+Platform access is the `platform_admins` table plus an MFA session (`aal2`). No API path can add the first
+administrator, and workshop roles never grant platform access.
+
+1. The future administrator creates an ordinary account (sign-up) and confirms the e-mail address.
+2. The project owner runs, in the Supabase SQL editor of the target project (not through the app):
+   ```sql
+   insert into public.platform_admins (user_id, note)
+   select id, 'Initial platform administrator' from auth.users where email = 'operator@example.com' and email_confirmed_at is not null;
+   ```
+3. The administrator opens `/platform`, enrols an authenticator app (TOTP) on first access and verifies a code.
+   Every platform function refuses calls without `aal2`. TOTP MFA must stay enabled in Authentication settings.
+4. Further administrators are added from Plateforme › Paramètres (audited, reason required). An administrator
+   cannot remove their own access.
+
+### QA scenarios
+
+`node scripts/qa-subscription-fixtures.mjs` (password injected as above) recreates the synthetic workshops of
+`supabase/qa/subscription-fixtures.sql`: a trial ending in 7 days, an expired workshop with data, a user
+without a workshop (onboarding), and `platform.admin@demo.artissant.test` (MFA factors reset). The existing demo
+companies are complimentary and are not touched. `e2e/subscription.spec.ts` runs the module in the browser.
+
 ## Fresh production deployment (baseline)
 
 The baseline is the full migration history, not a squashed dump: it has been replayed and tested on QA, it carries

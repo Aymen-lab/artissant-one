@@ -43,13 +43,31 @@ export const PERMISSIONS = {
   "products.manage": OWNER_ADMIN,
   "followup.manage": ALL,
   "contact.record": ALL,
-  "ai.draft": ALL,
+  "subscription.manage": OWNER_ADMIN,
 } as const satisfies Record<string, readonly AppRole[]>;
 
 export type ActionKey = keyof typeof PERMISSIONS;
 
-export function can(action: ActionKey, role: AppRole | null | undefined): boolean {
+/** Account management that stays available while the subscription is read-only (decision D15.4). */
+const READ_ONLY_ACTIONS: ReadonlySet<ActionKey> = new Set<ActionKey>([
+  "members.manage",
+  "settings.company_basic",
+  "settings.fiscal",
+  "company.transfer_ownership",
+  "subscription.manage",
+]);
+
+/**
+ * Role check, then subscription access. Mirrors the database: `assert_company_role(...)` and the
+ * subscription guard on every business table stay authoritative.
+ */
+export function can(
+  action: ActionKey,
+  role: AppRole | null | undefined,
+  access: "full" | "read_only" | null = null,
+): boolean {
   if (!role) return false;
+  if (access === "read_only" && !READ_ONLY_ACTIONS.has(action)) return false;
   return (PERMISSIONS[action] as readonly AppRole[]).includes(role);
 }
 

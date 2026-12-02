@@ -294,8 +294,12 @@ function Shell() {
     ...(can("payment.record")
       ? [{ label: SHELL_COPY.defaults.payment, icon: Banknote, onClick: () => setDrawer("pay") }]
       : []),
-    { label: SHELL_COPY.defaults.customer, icon: Users, to: "/customers", search: { new: 1 } },
-    { label: SHELL_COPY.defaults.newQuote, icon: Plus, to: "/quotes/new", primary: true },
+    ...(can("customer.create")
+      ? [{ label: SHELL_COPY.defaults.customer, icon: Users, to: "/customers", search: { new: 1 } }]
+      : []),
+    ...(can("quote.draft")
+      ? [{ label: SHELL_COPY.defaults.newQuote, icon: Plus, to: "/quotes/new", primary: true }]
+      : []),
   ];
   // `actions: []` means no buttons; no `actions` and no `action` means the prototype defaults.
   const barActions: HeaderAction[] =

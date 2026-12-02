@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { usePageHeader } from "@/shared/components/PageHeader";
 import { fetchCompany, updateCompany, type Company } from "./settings.api";
 import { MembersCard } from "./MembersCard";
+import { SubscriptionSettingsCard } from "@/features/subscription/SubscriptionPage";
 import { SETTINGS_COPY as C } from "./settings.copy";
 
 type Form = {
@@ -261,6 +262,7 @@ export function SettingsPage() {
           {can("members.manage") && <MembersCard />}
         </div>
         <div className="stack">
+          <SubscriptionSettingsCard />
           <div className="mcard card-pad">
             <h2 style={{ marginBottom: 6 }}>{C.documents}</h2>
             <p className="muted" style={{ margin: "0 0 14px" }}>

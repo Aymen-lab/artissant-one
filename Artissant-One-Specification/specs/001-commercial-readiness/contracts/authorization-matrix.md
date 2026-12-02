@@ -33,7 +33,8 @@ Legend: ✅ allowed · 👁 read-only · ❌ denied. All rows also require the t
 | `members.manage` (invite/role/remove) | `invite_member`, `set_member_role`, `remove_member` | ✅ | ❌ | ❌ |
 | `company.transfer_ownership` | `transfer_ownership` (post-launch only if needed) | ✅ | ❌ | ❌ |
 | `products.manage` | existing RLS (owner/admin) | ✅ | ✅ | ❌ |
-| `followup.manage` / `contact.record` / `ai.draft` | follow-up RPCs, `generateFollowupMessage` | ✅ | ✅ | ✅ |
+| `followup.manage` / `contact.record` | follow-up RPCs | ✅ | ✅ | ✅ |
+| `subscription.manage` (declare a payment, withdraw it, promotion code; D15) | `request_subscription_payment`, `cancel_subscription_payment_request`, `redeem_subscription_promotion` | ✅ | ✅ | ❌ |
 | Financial context (balances, payments, invoices) | SELECT | ✅ | ✅ | 👁 |
 
 ## Interpretation notes (no new decisions)

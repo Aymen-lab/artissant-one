@@ -61,6 +61,31 @@ export function formatTND(n: number | null | undefined) {
   return `${tnd(n)} TND`;
 }
 
+const TN_DATE = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Africa/Tunis",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+const TN_DATE_TIME = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Africa/Tunis",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** A UTC timestamp shown as a Tunisian calendar date: "2 décembre 2026". */
+export function tnDate(iso: string | null | undefined) {
+  return iso ? TN_DATE.format(new Date(iso)) : "—";
+}
+
+/** A UTC timestamp with its Tunisian local time: "2 déc. 2026, 14:05". */
+export function tnDateTime(iso: string | null | undefined) {
+  return iso ? TN_DATE_TIME.format(new Date(iso)) : "—";
+}
+
 export const PRODUCT_TYPES: Record<string, string> = {
   fenetres: "Fenêtres",
   portes: "Portes",

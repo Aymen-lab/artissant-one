@@ -22,6 +22,16 @@ const MESSAGES: Record<string, string> = {
   amendment_unresolved: "Un avenant attend encore la réponse du client.",
   fiscal_not_ready: "Les informations fiscales de l'atelier sont incomplètes.",
   issued_document_immutable: "Un document émis ne peut plus être modifié.",
+  subscription_inactive:
+    "Votre abonnement n'est plus actif. Vos données restent consultables ; activez votre abonnement pour reprendre les opérations.",
+  subscription_suspended:
+    "L'accès de votre atelier est suspendu. Vos données restent consultables ; contactez le support Artissant-One.",
+  payment_request_pending: "Un paiement déclaré attend déjà la confirmation d'Artissant-One.",
+  promotion_invalid: "Ce code n'est pas valable.",
+  promotion_exhausted: "Cette offre n'est plus disponible.",
+  promotion_already_applied: "Une offre est déjà appliquée à votre abonnement.",
+  mfa_required: "Validez la vérification en deux étapes pour continuer.",
+  reason_required: "Indiquez le motif de cette action.",
 };
 
 const SQLSTATE_MESSAGES: Record<string, string> = {

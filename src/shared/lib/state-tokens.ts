@@ -105,6 +105,26 @@ export const CUSTOMER_STATE = {
   inactive: t("Inactif", "void", Ban),
 } as const satisfies Record<string, StateToken>;
 
+/** Platform subscription status (`subscription_status_at`, decision D15.3). */
+export const SUBSCRIPTION_STATE = {
+  trialing: t("Essai", "info", Clock),
+  active: t("Actif", "collected", CheckCircle2),
+  past_due: t("Paiement attendu", "pending", AlertTriangle),
+  expired: t("Expiré", "fault", XCircle),
+  cancelled: t("Résilié", "void", Ban),
+  suspended: t("Suspendu", "fault", Lock),
+  complimentary: t("Offert", "neutral", Check),
+} as const satisfies Record<string, StateToken>;
+
+/** Platform subscription payments: declared, confirmed by the operator, or closed. */
+export const SUBSCRIPTION_PAYMENT_STATE = {
+  pending: t("En attente de confirmation", "pending", Clock),
+  confirmed: t("Confirmé", "collected", CheckCircle2),
+  rejected: t("Refusé", "fault", XCircle),
+  cancelled: t("Retiré", "void", Ban),
+  reversed: t("Annulé par correction", "void", RotateCcw),
+} as const satisfies Record<string, StateToken>;
+
 const UNKNOWN: StateToken = t("Inconnu", "neutral", Circle);
 
 /** Look up a state token with a neutral fallback that still shows the raw value. */
