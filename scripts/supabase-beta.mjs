@@ -12,7 +12,7 @@
 //   verify                    read-only checks: no data, settings, admins (supabase/beta/verify.sql)
 //   types --check             generated API types of Beta must equal a fresh generation from QA
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertBetaTarget, loadEnvironments } from "./supabase-env-guard.mjs";
@@ -26,8 +26,19 @@ const fail = (message) => {
 };
 
 const usage =
-  "Usage: node scripts/supabase-beta.mjs <status|push|verify|types> [--dry-run|--confirm=<ref>|--check]";
-if (!["status", "push", "verify", "types"].includes(command)) {
+  "Usage: node scripts/supabase-beta.mjs <status|push|verify|accounts|bootstrap-admin|synthetic-user|types> [--dry-run|--confirm=<ref>|--check]";
+if (
+  ![
+    "status",
+    "push",
+    "verify",
+    "accounts",
+    "platform-check",
+    "bootstrap-admin",
+    "synthetic-user",
+    "types",
+  ].includes(command)
+) {
   console.error(usage);
   process.exit(2);
 }
@@ -66,6 +77,75 @@ if (command === "status") supabase(["migration", "list"]);
 
 if (command === "verify")
   supabase(["db", "query", "--read-only", "-f", "supabase/beta/verify.sql"]);
+
+if (command === "accounts")
+  supabase(["db", "query", "--read-only", "-f", "supabase/beta/accounts.sql"]);
+
+if (command === "platform-check")
+  supabase(["db", "query", "--read-only", "-f", "supabase/beta/platform-check.sql"]);
+
+// One-time bootstrap of a platform administrator (docs/operations/beta-deployment.md section 7). Later
+// administrators are added from the portal (audited). Only a confirmed address is accepted.
+if (command === "bootstrap-admin") {
+  const email = flag("email")?.slice("--email=".length).trim().toLowerCase() ?? "";
+  if (!/^[^@\s'"\\]+@[^@\s'"\\]+\.[a-z]{2,}$/.test(email))
+    fail("pass --email=<confirmed address>.");
+  if (flag("confirm") !== `--confirm=${betaRef}`)
+    fail(`refusing to write: pass --confirm=${betaRef}.`);
+  const dir = mkdtempSync(join(tmpdir(), "artissant-admin-"));
+  const file = join(dir, "bootstrap.sql");
+  // The address is validated above (no quotes or backslashes), so it is safe as a literal.
+  writeFileSync(
+    file,
+    `insert into public.platform_admins (user_id, note)
+select id, 'Initial platform administrator (bootstrap)' from auth.users
+where lower(email) = '${email}' and email_confirmed_at is not null
+on conflict (user_id) do nothing
+returning user_id;\n`,
+  );
+  supabase(["db", "query", "--yes", "-f", file]);
+}
+
+// Synthetic, pre-confirmed account for hosted smoke tests. Only the reserved, undeliverable domain
+// beta.synthetic.artissant.test is accepted (the Free e-mail provider cannot confirm such addresses). The
+// password comes from SYNTHETIC_PASSWORD (Cortex secret) and is written only to a temporary file.
+if (command === "synthetic-user") {
+  const email = flag("email")?.slice("--email=".length).trim().toLowerCase() ?? "";
+  if (!/^[a-z0-9.]+@beta\.synthetic\.artissant\.test$/.test(email))
+    fail("pass --email=<name>@beta.synthetic.artissant.test.");
+  if (flag("confirm") !== `--confirm=${betaRef}`)
+    fail(`refusing to write: pass --confirm=${betaRef}.`);
+  const password = process.env.SYNTHETIC_PASSWORD ?? "";
+  if (!/^[A-Za-z0-9]{20,}$/.test(password))
+    fail("SYNTHETIC_PASSWORD must be set (20+ letters/digits).");
+  const dir = mkdtempSync(join(tmpdir(), "artissant-synthetic-"));
+  const file = join(dir, "user.sql");
+  writeFileSync(
+    file,
+    `do $$
+declare v_id uuid := gen_random_uuid();
+begin
+  if exists (select 1 from auth.users where lower(email) = '${email}') then
+    raise notice 'synthetic user exists'; return;
+  end if;
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token,
+    email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token,
+    reauthentication_token)
+  values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', '${email}',
+    extensions.crypt('${password}', extensions.gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}',
+    '{"full_name":"Compte synthétique"}', now(), now(), '', '', '', '', '', '', '', '');
+  insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+  values (gen_random_uuid(), v_id, v_id::text, 'email',
+    json_build_object('sub', v_id::text, 'email', '${email}', 'email_verified', true), now(), now(), now());
+end $$;\n`,
+  );
+  try {
+    supabase(["db", "query", "--yes", "-f", file]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 if (command === "push") {
   if (flag("dry-run")) {

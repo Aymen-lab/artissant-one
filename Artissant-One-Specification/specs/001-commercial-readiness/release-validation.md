@@ -47,6 +47,9 @@ All 45 skips are viewport-scoped by design: bottom bar on mobile only, rail on d
 
 ## Blockers
 
+> Superseded on 2026-12-02 by the updated list in [beta-deployment-report.md](beta-deployment-report.md) section 7
+> (C-02 and C-03 closed, password policy enforced on the provider, B-06…B-08 and C-06 added).
+
 ### Beta with real workshop data
 
 - B-01 Fiscal validation by a Tunisian accountant or tax adviser. This covers invoice mentions, numbering, VAT, stamp duty and rounding (spec assumption; G-FIS gates). Invoice cancellation and correction stay as built; credit notes are not implemented and need a decision.

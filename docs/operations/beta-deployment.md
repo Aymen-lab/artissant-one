@@ -135,7 +135,12 @@ rollback note).
 ## 7. Platform administrator and beta access
 
 1. The administrator signs up on Beta and confirms the e-mail (no workshop is needed for platform access).
-2. The project owner, in the Beta SQL editor:
+2. The project owner bootstraps the role (done for the owner on 2026-12-02):
+   ```bash
+   cortex secret run --map artissant_beta_db_password=SUPABASE_BETA_DB_PASSWORD -- node scripts/supabase-beta.mjs bootstrap-admin --email=<operator e-mail> --confirm=<beta-ref>
+   cortex secret run --map artissant_beta_db_password=SUPABASE_BETA_DB_PASSWORD -- node scripts/supabase-beta.mjs accounts   # read-only check
+   ```
+   Equivalent SQL in the Beta SQL editor:
    ```sql
    insert into public.platform_admins (user_id, note)
    select id, 'Initial platform administrator' from auth.users
