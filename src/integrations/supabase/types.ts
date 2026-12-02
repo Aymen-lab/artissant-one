@@ -1,4 +1,10 @@
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
 
 export type Database = {
   // Allows to automatically instantiate createClient with right options
@@ -33,6 +39,42 @@ export type Database = {
   };
   public: {
     Tables: {
+      beta_admissions: {
+        Row: {
+          company_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          email: string;
+          note: string | null;
+          used_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          email: string;
+          note?: string | null;
+          used_at?: string | null;
+        };
+        Update: {
+          company_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          email?: string;
+          note?: string | null;
+          used_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "beta_admissions_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       companies: {
         Row: {
           address: string | null;
@@ -2150,6 +2192,7 @@ export type Database = {
           payment_instructions: string | null;
           payment_methods: string[];
           price_tax_treatment: string | null;
+          registration_mode: string;
           reminder_days: number[];
           support_email: string | null;
           support_phone: string | null;
@@ -2168,6 +2211,7 @@ export type Database = {
           payment_instructions?: string | null;
           payment_methods?: string[];
           price_tax_treatment?: string | null;
+          registration_mode?: string;
           reminder_days?: number[];
           support_email?: string | null;
           support_phone?: string | null;
@@ -2185,6 +2229,7 @@ export type Database = {
           payment_instructions?: string | null;
           payment_methods?: string[];
           price_tax_treatment?: string | null;
+          registration_mode?: string;
           reminder_days?: number[];
           support_email?: string | null;
           support_phone?: string | null;
@@ -2238,20 +2283,20 @@ export type Database = {
     Views: {
       v_payment_effects: {
         Row: {
-          amount: number | null;
+          amount: number;
           collected_amount: number | null;
           collected_at: string | null;
-          company_id: string | null;
-          customer_id: string | null;
+          company_id: string;
+          customer_id: string;
           expected_collection_date: string | null;
-          id: string | null;
+          id: string;
           invoice_id: string | null;
-          method: string | null;
-          paid_at: string | null;
-          payment_type: string | null;
+          method: string;
+          paid_at: string;
+          payment_type: string;
           pending_amount: number | null;
           quote_id: string | null;
-          status: string | null;
+          status: string;
         };
         ComputedFields: never;
         Insert: {
@@ -3308,6 +3353,10 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      platform_add_admission: {
+        Args: { p_email: string; p_note: string; p_reason: string };
+        Returns: undefined;
+      };
       platform_add_note: {
         Args: { p_body: string; p_company: string };
         Returns: string;
@@ -3352,6 +3401,10 @@ export type Database = {
         Returns: string;
       };
       platform_list_admins: { Args: Record<PropertyKey, never>; Returns: Json };
+      platform_list_admissions: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
       platform_list_payments: { Args: { p_status?: string }; Returns: Json };
       platform_list_workshops: {
         Args: { p_search?: string; p_status?: string };
@@ -3435,6 +3488,10 @@ export type Database = {
       platform_reject_payment: {
         Args: { p_payment: string; p_reason: string };
         Returns: Json;
+      };
+      platform_remove_admission: {
+        Args: { p_email: string; p_reason: string };
+        Returns: undefined;
       };
       platform_require_reason: { Args: { p_reason: string }; Returns: string };
       platform_reverse_payment: {
@@ -3625,7 +3682,10 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      redeem_subscription_promotion: { Args: { p_code: string }; Returns: Json };
+      redeem_subscription_promotion: {
+        Args: { p_code: string };
+        Returns: Json;
+      };
       reject_payment: {
         Args: {
           p_payment_id: string;
@@ -4245,7 +4305,13 @@ export type Database = {
       app_role: "owner" | "admin" | "sales";
       customer_status: "lead" | "active" | "inactive";
       followup_priority: "high" | "medium" | "low";
-      followup_status: "new" | "waiting" | "promise" | "partial" | "escalated" | "closed";
+      followup_status:
+        | "new"
+        | "waiting"
+        | "promise"
+        | "partial"
+        | "escalated"
+        | "closed";
       invoice_status: "unpaid" | "partial" | "paid" | "overdue";
       pricing_unit: "m2" | "ml" | "piece" | "forfait";
       product_type:
@@ -4268,7 +4334,10 @@ export type Database = {
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">];
+type DefaultSchema = DatabaseWithoutInternals[Extract<
+  keyof Database,
+  "public"
+>];
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
@@ -4289,8 +4358,10 @@ export type Tables<
     }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
         Row: infer R;
       }
       ? R
@@ -4390,7 +4461,14 @@ export const Constants = {
       app_role: ["owner", "admin", "sales"],
       customer_status: ["lead", "active", "inactive"],
       followup_priority: ["high", "medium", "low"],
-      followup_status: ["new", "waiting", "promise", "partial", "escalated", "closed"],
+      followup_status: [
+        "new",
+        "waiting",
+        "promise",
+        "partial",
+        "escalated",
+        "closed",
+      ],
       invoice_status: ["unpaid", "partial", "paid", "overdue"],
       pricing_unit: ["m2", "ml", "piece", "forfait"],
       product_type: [

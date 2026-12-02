@@ -874,6 +874,7 @@ function Onboarding({ onDone }: { onDone: () => Promise<void> }) {
       });
       if (rpcError) {
         console.error("[onboarding] create_company_with_owner failed", rpcError);
+        if (rpcError.details === "admission_required") throw new Error(O.admission);
         throw new Error(`${O.failed} ${rpcError.message}`);
       }
       toast(O.created);

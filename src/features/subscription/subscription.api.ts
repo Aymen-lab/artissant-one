@@ -263,8 +263,19 @@ export type PlatformSettings = {
   payment_instructions: string | null;
   support_email: string | null;
   support_phone: string | null;
+  registration_mode: RegistrationMode;
   updated_at: string;
 };
+
+export type RegistrationMode = "open" | "invitation";
+export type BetaAdmission = {
+  email: string;
+  note: string | null;
+  created_at: string;
+  used_at: string | null;
+  company_name: string | null;
+};
+export type BetaAdmissions = { registration_mode: RegistrationMode; admissions: BetaAdmission[] };
 
 export type PlatformConfig = {
   settings: PlatformSettings;
@@ -416,3 +427,8 @@ export const platformGrantAdmin = (email: string, reason: string) =>
   rpc<string>("platform_grant_admin", { p_email: email, p_reason: reason });
 export const platformRevokeAdmin = (userId: string, reason: string) =>
   rpc<void>("platform_revoke_admin", { p_user: userId, p_reason: reason });
+export const fetchBetaAdmissions = () => rpc<BetaAdmissions>("platform_list_admissions");
+export const platformAddAdmission = (email: string, note: string, reason: string) =>
+  rpc<void>("platform_add_admission", { p_email: email, p_note: note, p_reason: reason });
+export const platformRemoveAdmission = (email: string, reason: string) =>
+  rpc<void>("platform_remove_admission", { p_email: email, p_reason: reason });

@@ -5,9 +5,14 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { AuthFrame } from "./AuthFrame";
+import { authMessage } from "./auth-message";
 import { AUTH_COPY as C } from "./auth.copy";
+import { PASSWORD_MIN_LENGTH, passwordProblem } from "./password";
 
-type Mode = "in" | "up";
+type Mode = "in" | "up" | "forgot";
+
+// Google sign-in stays off until the provider is configured for the environment (VITE_AUTH_GOOGLE=1).
+const GOOGLE_ENABLED = import.meta.env.VITE_AUTH_GOOGLE === "1";
 
 /** Google "G" mark in its own colours (real brand icon, not redrawn). */
 function GoogleMark() {
@@ -33,18 +38,6 @@ function GoogleMark() {
   );
 }
 
-/** Supabase auth messages are English; show the French one for the common case. */
-function authMessage(error: { message?: string; code?: string } | null | undefined) {
-  if (!error) return C.failed;
-  if (
-    error.code === "invalid_credentials" ||
-    /invalid login credentials/i.test(error.message ?? "")
-  )
-    return C.invalidCredentials;
-  if (error.code && C.errors[error.code]) return C.errors[error.code];
-  return C.failed;
-}
-
 export function LoginPage() {
   const { redirect: target } = useSearch({ from: "/login" });
   const [mode, setMode] = useState<Mode>("in");
@@ -65,10 +58,25 @@ export function LoginPage() {
     setError(null);
     setNotice(null);
     try {
+      if (mode === "forgot") {
+        const { error: e } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        // Same answer whether or not the address has an account; only rate limits are reported.
+        if (e && /rate_limit/.test(e.code ?? "")) throw e;
+        if (e) console.error("[auth] password reset request failed", e);
+        setNotice(C.forgot.sent);
+        return;
+      }
       if (mode === "in") {
         const { error: e } = await supabase.auth.signInWithPassword({ email, password });
         if (e) throw e;
         window.location.href = target ?? "/dashboard";
+        return;
+      }
+      const problem = passwordProblem(password);
+      if (problem) {
+        setError(C.passwordProblems[problem]);
         return;
       }
       const { data, error: e } = await supabase.auth.signUp({
@@ -107,6 +115,63 @@ export function LoginPage() {
     }
   };
 
+  const banners = (
+    <>
+      {notice && (
+        <div className="banner info" role="status" style={{ marginTop: 0 }}>
+          <MailCheck className="i" aria-hidden="true" />
+          <div className="grow">{notice}</div>
+        </div>
+      )}
+      {error && (
+        <div className="banner fault" role="alert" style={{ marginTop: 0 }}>
+          <AlertCircle className="i" aria-hidden="true" />
+          <div className="grow">{error}</div>
+        </div>
+      )}
+    </>
+  );
+
+  const emailField = (
+    <div className="field">
+      <label htmlFor="login-email">{C.email}</label>
+      <input
+        id="login-email"
+        className="inp"
+        type="email"
+        required
+        autoComplete="email"
+        inputMode="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+    </div>
+  );
+
+  if (mode === "forgot")
+    return (
+      <AuthFrame>
+        <h1>{C.forgot.title}</h1>
+        <p className="sub">{C.forgot.sub}</p>
+        <form
+          className="form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          {banners}
+          {emailField}
+          <button type="submit" className="btn btn-dark" disabled={busy}>
+            {busy ? C.forgot.busy : C.forgot.submit}
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => switchMode("in")}>
+            {C.forgot.back}
+          </button>
+        </form>
+      </AuthFrame>
+    );
+
   return (
     <AuthFrame>
       <h1>{C.title}</h1>
@@ -138,31 +203,8 @@ export function LoginPage() {
           void submit();
         }}
       >
-        {notice && (
-          <div className="banner info" role="status" style={{ marginTop: 0 }}>
-            <MailCheck className="i" aria-hidden="true" />
-            <div className="grow">{notice}</div>
-          </div>
-        )}
-        {error && (
-          <div className="banner fault" role="alert" style={{ marginTop: 0 }}>
-            <AlertCircle className="i" aria-hidden="true" />
-            <div className="grow">{error}</div>
-          </div>
-        )}
-        <div className="field">
-          <label htmlFor="login-email">{C.email}</label>
-          <input
-            id="login-email"
-            className="inp"
-            type="email"
-            required
-            autoComplete="email"
-            inputMode="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
+        {banners}
+        {emailField}
         <div className="field">
           <label htmlFor="login-password">{C.password}</label>
           <input
@@ -170,7 +212,7 @@ export function LoginPage() {
             className="inp"
             type="password"
             required
-            minLength={mode === "up" ? 6 : undefined}
+            minLength={mode === "up" ? PASSWORD_MIN_LENGTH : undefined}
             autoComplete={mode === "in" ? "current-password" : "new-password"}
             aria-describedby={mode === "up" ? "login-password-hint" : undefined}
             value={password}
@@ -185,15 +227,24 @@ export function LoginPage() {
         <button type="submit" className="btn btn-dark" disabled={busy}>
           {busy ? C.busy[mode] : C.submit[mode]}
         </button>
+        {mode === "in" && (
+          <button type="button" className="btn btn-ghost" onClick={() => switchMode("forgot")}>
+            {C.forgot.link}
+          </button>
+        )}
       </form>
 
-      <div className="auth-or" aria-hidden="true">
-        {C.or}
-      </div>
-      <button type="button" className="btn auth-alt" disabled={busy} onClick={google}>
-        <GoogleMark />
-        {C.google}
-      </button>
+      {GOOGLE_ENABLED && (
+        <>
+          <div className="auth-or" aria-hidden="true">
+            {C.or}
+          </div>
+          <button type="button" className="btn auth-alt" disabled={busy} onClick={google}>
+            <GoogleMark />
+            {C.google}
+          </button>
+        </>
+      )}
     </AuthFrame>
   );
 }

@@ -19,19 +19,27 @@ function createSupabaseClient() {
     throw new Error(message);
   }
 
-  return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  const client = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: {
       storage: typeof window !== "undefined" ? localStorage : undefined,
       persistSession: true,
       autoRefreshToken: true,
-      // Detect and exchange the OAuth session present in the URL on redirect
-      // back from providers (e.g. Google). Required so the post-login landing
-      // route picks up the session instead of bouncing to /login.
+      // Exchange the `?code=` of an e-mail link (confirmation, password recovery) for a session.
       detectSessionInUrl: true,
       flowType: "pkce",
     },
   });
+  // The recovery link is exchanged once, while the client initialises: remember it for /reset-password.
+  client.auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY") passwordRecovery = true;
+  });
+  return client;
 }
+
+let passwordRecovery = false;
+
+/** True once this page load exchanged a password-recovery link for a session. */
+export const isPasswordRecovery = () => passwordRecovery;
 
 let _supabase: ReturnType<typeof createSupabaseClient> | undefined;
 

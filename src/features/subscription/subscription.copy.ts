@@ -355,6 +355,19 @@ export const PLATFORM_COPY = {
     revoke: "Retirer",
     mfaOk: "2FA active",
     mfaMissing: "2FA à configurer",
+    beta: "Accès bêta",
+    betaSub:
+      "Sur invitation, seules les adresses de cette liste peuvent créer un atelier. Les membres invités par un atelier ne sont pas concernés.",
+    betaMode: { invitation: "Sur invitation", open: "Ouvert à tous" },
+    betaModeLabel: "Création d'atelier",
+    betaModeSave: "Changer le mode",
+    betaEmail: "E-mail à admettre",
+    betaNote: "Note (facultatif)",
+    betaAdd: "Admettre",
+    betaRemove: "Retirer",
+    betaUsed: (workshop: string | null) => `Atelier créé${workshop ? ` : ${workshop}` : ""}`,
+    betaPending: "En attente d'inscription",
+    betaEmpty: "Aucune adresse admise.",
   },
   audit: {
     title: "Journal d'administration",
@@ -392,4 +405,6 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   "settings.updated": "Paramètres commerciaux",
   "admin.granted": "Administrateur ajouté",
   "admin.revoked": "Administrateur retiré",
+  "admission.added": "Accès bêta accordé",
+  "admission.removed": "Accès bêta retiré",
 };

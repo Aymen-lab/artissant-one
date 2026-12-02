@@ -6,15 +6,17 @@ migrations creates users, companies or business rows, and no migration contains 
 
 ## Environments
 
-| Role                | Project ref            | Use                                                       |
-| ------------------- | ---------------------- | --------------------------------------------------------- |
-| QA / test           | `wpdqbbpecwxbhrswdyxw` | migrations, seed, pgTAP, concurrency, browser tests       |
-| Obsolete production | `srvsmcmgcbbigvfnsdjd` | earlier iteration, will be replaced; never a write target |
-| Future production   | to be created          | fresh deploy of the migration history, no seed            |
+| Role                | Project ref            | Use                                                                 |
+| ------------------- | ---------------------- | ------------------------------------------------------------------- |
+| QA / test           | `wpdqbbpecwxbhrswdyxw` | migrations, seed, pgTAP, concurrency, browser tests                 |
+| Beta (→ production) | `beta.projectRef`      | migrations only, no seed, no fixtures; `scripts/supabase-beta.mjs`  |
+| Obsolete production | `srvsmcmgcbbigvfnsdjd` | earlier iteration; never a target, not modified or deleted by tools |
 
-`supabase/environments.json` is the single source of truth; every write tool goes through
-`scripts/supabase-env-guard.mjs`, which refuses the production ref. The DB password is injected from the Cortex
-secret store (`artissant_test_db_password`), never committed.
+`supabase/environments.json` is the single source of truth. `scripts/supabase-env-guard.mjs` makes QA tooling
+refuse Beta and the obsolete project, and Beta tooling refuse QA and the obsolete project; the Vite build refuses
+secret keys in `VITE_*` variables. The DB passwords are injected from the Cortex secret store
+(`artissant_test_db_password`, `artissant_beta_db_password`), never committed. Beta operations:
+[docs/operations/beta-deployment.md](docs/operations/beta-deployment.md).
 
 ```bash
 cortex secret run --map artissant_test_db_password=SUPABASE_TEST_DB_PASSWORD -- node scripts/supabase-test.mjs status
@@ -90,13 +92,13 @@ Migrations `20261207090000`–`20261207093000`. Platform billing is a separate d
   unchanged. Settled payments cannot be edited or deleted (`guard_subscription_payment`). Only the latest confirmed
   payment can be reversed, which restores the previous paid-through date.
 
-| Metric (portal)        | Definition                                                                                                             |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| MRR                    | sum of confirmed payments whose period contains now, annual ÷ 12, for `active` workshops not cancelled                 |
-| ARR                    | MRR × 12                                                                                                               |
-| Encaissé ce mois       | sum of `confirmed` payments by `confirmed_at` in the current calendar month (Africa/Tunis); reversed payments excluded |
-| Conversion essai → payant | workshops with a confirmed payment ÷ workshops whose trial has ended                                                |
-| Essais finissant bientôt | `trialing` with `trial_ends_at` within 14 days                                                                       |
+| Metric (portal)           | Definition                                                                                                             |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| MRR                       | sum of confirmed payments whose period contains now, annual ÷ 12, for `active` workshops not cancelled                 |
+| ARR                       | MRR × 12                                                                                                               |
+| Encaissé ce mois          | sum of `confirmed` payments by `confirmed_at` in the current calendar month (Africa/Tunis); reversed payments excluded |
+| Conversion essai → payant | workshops with a confirmed payment ÷ workshops whose trial has ended                                                   |
+| Essais finissant bientôt  | `trialing` with `trial_ends_at` within 14 days                                                                         |
 
 ### Platform administrators
 
@@ -123,33 +125,35 @@ factors are reset for each browser run). The personal QA operator `platform.admi
 modified: the runner rolls back if its authenticator would change. The existing demo
 companies are complimentary and are not touched. `e2e/subscription.spec.ts` runs the module in the browser.
 
-## Fresh production deployment (baseline)
+## Fresh deployment (Beta, later production)
 
-The baseline is the full migration history, not a squashed dump: it has been replayed and tested on QA, it carries
-the reasoning for each step, and a squash cannot be validated without a second isolated project (Docker and
-`pg_dump` are not available in this environment). Squash only after a fresh project has reproduced the history and
-the dump has been diffed against it.
+The baseline is the full migration history, not a squashed dump: it has been replayed and tested on QA and carries
+the reasoning for each step. Beta is built from it with `scripts/supabase-beta.mjs push` (never `seed.sql`), then
+compared with QA by `scripts/schema-fingerprint.mjs` and `supabase-beta.mjs types --check`. Auth settings that SQL
+cannot express are applied by `scripts/supabase-auth-config.mjs`. The full procedure, the checks and the settings
+are in [docs/operations/beta-deployment.md](docs/operations/beta-deployment.md).
 
-1. Create the project (EU region, same Postgres major as QA: 17). Add its ref to `environments.json` as the new
-   `production` entry **after** QA work is finished, so the guard refuses it for test tooling.
-2. Configure Auth in the dashboard (not representable in SQL; reproduce exactly):
-   - Email sign-in on; **Confirm email ON** (invitations are claimed only by a confirmed address).
-   - Leaked password protection ON (HaveIBeenPwned; requires the Pro plan), minimum password length 10+.
-   - Site URL and redirect allow-list = the production app origin only; custom SMTP for invitation/recovery mail.
-   - JWT expiry 3600 s or less (membership changes apply on the next request regardless).
-   - Anonymous sign-ins OFF.
-3. Data API: expose `public` only (default). Do not add other schemas.
-4. Apply migrations with the CLI linked to the new project (`supabase db push`), never `seed.sql`.
-5. Verify: Security and Performance Advisors; `select count(*) from pg_proc p where p.pronamespace='public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')` = 0; storage buckets `acceptance-evidence` and `company-assets` exist and are private.
-6. App environment: `VITE_SUPABASE_URL` and the publishable key only; the service-role key never reaches the browser.
+Invariants of a fresh database: no users or business rows; one `subscription_settings` row with
+`registration_mode = 'invitation'` (migration `20261208090000`, beta allowlist); the plans created by the
+subscription migrations; private buckets `acceptance-evidence` and `company-assets`; `anon` executes no `public`
+function. Data API: expose `public` only.
+
+### Beta access (allowlist)
+
+`subscription_settings.registration_mode` is `invitation` on a fresh database and `open` on installations that
+already had workshops (QA). In `invitation` mode `create_company_with_owner` accepts only a confirmed address on
+`beta_admissions` (`admission_required` otherwise); invited members join through `accept_member_invitation` and
+are not affected. The list and the mode are managed in Plateforme › Paramètres › Accès bêta (administrator + MFA,
+reason, audited as `admission.added` / `admission.removed` / `settings.updated`).
 
 ## Backup and recovery
 
-- QA: Supabase daily backups depend on the plan; QA holds only synthetic data and is reproducible from migrations + seed.
-- Production: Pro plan daily backups (7 days) are the minimum; enable PITR before real customer money is recorded.
-  Restore drills must use a separate project (restore-to-new-project), never the live one.
-- Schema reproducibility: `supabase/migrations/` + this guide. Data: the backups above. Storage objects are not
-  in database backups; evidence files must be covered by a storage export if the plan's backup does not include them.
+- QA: synthetic data only, reproducible from migrations + seed.
+- Beta on Supabase Free has **no platform backups**. A manual, encrypted logical dump is prepared in
+  `.github/workflows/beta-backup.yml` (`workflow_dispatch` only, nothing scheduled). This is acceptable for
+  synthetic demonstration data only. Before real customer data: Pro plan daily backups (or a scheduled, tested dump)
+  and a restore drill into a separate project, never the live one.
+- Schema reproducibility: `supabase/migrations/` + this guide. Storage objects are not in database dumps.
 - Every RPC is a single transaction; a failure rolls back the whole money movement.
 
 ## Monitoring

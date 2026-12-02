@@ -5,10 +5,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { loadEnv, type Plugin, type PluginOption } from "vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 import { configDefaults, defineConfig } from "vitest/config";
-import { assertTestTarget, loadEnvironments } from "./scripts/supabase-env-guard.mjs";
+import {
+  assertBetaTarget,
+  assertNoSecretInClientEnv,
+  assertTestTarget,
+  loadEnvironments,
+} from "./scripts/supabase-env-guard.mjs";
 
-// T153: a local `.env.local` pointing at production must not be used by a routine `npm run dev`.
-// Opt in explicitly with ALLOW_PRODUCTION_DEV=1 when production really is intended.
+// T153: a local `.env.local` pointing at the obsolete project or at Beta must not be used by a routine
+// `npm run dev`. Opt in explicitly with ALLOW_PRODUCTION_DEV=1 when that really is intended.
 function productionDevGuard(): Plugin {
   return {
     name: "artissant:production-dev-guard",
@@ -17,37 +22,47 @@ function productionDevGuard(): Plugin {
       if (command !== "serve" || mode === "qa" || mode === "test") return;
       if (process.env.ALLOW_PRODUCTION_DEV === "1") return;
       if (!existsSync(".env.local")) return;
-      const { productionRef } = loadEnvironments();
-      if (!readFileSync(".env.local", "utf8").includes(productionRef)) return;
+      const { obsoleteRef, betaRef } = loadEnvironments();
+      const local = readFileSync(".env.local", "utf8");
+      const hit = [obsoleteRef, betaRef].find((ref) => ref && local.includes(ref));
+      if (!hit) return;
       throw new Error(
-        `[production-dev-guard] .env.local targets the PRODUCTION Supabase project (${productionRef}). ` +
-          "Use `npm run dev:qa` for the isolated test project, or set ALLOW_PRODUCTION_DEV=1 to work against production deliberately.",
+        `[production-dev-guard] .env.local targets a non-QA Supabase project (${hit}). ` +
+          "Use `npm run dev:qa` for the isolated test project, or set ALLOW_PRODUCTION_DEV=1 deliberately.",
       );
     },
   };
 }
 
-// `vite --mode qa` runs the app against the isolated Supabase test project (.env.qa.local).
-// Fails fast if any browser- or server-side Supabase setting resolves to production.
-function supabaseTestEnvGuard(): Plugin {
+// `vite --mode qa` runs against the QA project (.env.qa.local); `vite --mode beta` against Beta (.env.beta.local
+// or the deploy environment). Each fails fast if any Supabase setting resolves to another project.
+function supabaseEnvGuard(): Plugin {
   return {
-    name: "artissant:supabase-test-env-guard",
+    name: "artissant:supabase-env-guard",
     enforce: "pre",
-    config(_, { mode }) {
-      if (mode !== "qa") return;
+    config(_, { command, mode }) {
       const env = loadEnv(mode, process.cwd(), "");
-      assertTestTarget(
-        {
-          VITE_SUPABASE_URL: env.VITE_SUPABASE_URL,
-          VITE_SUPABASE_PROJECT_ID: env.VITE_SUPABASE_PROJECT_ID,
-          SUPABASE_URL: env.SUPABASE_URL,
-        },
-        { context: "vite --mode qa" },
-      );
-      // Server functions read process.env, which may already hold production values from .env.
+      if (command === "build") {
+        assertNoSecretInClientEnv(env, { context: `vite build --mode ${mode}` });
+        // A deploy build must say which environment it is for.
+        if (process.env.NITRO_PRESET && mode !== "qa" && mode !== "beta")
+          throw new Error(
+            `[supabase-env-guard] NITRO_PRESET is set but mode is "${mode}": deploy builds use --mode beta (or qa).`,
+          );
+      }
+      if (mode !== "qa" && mode !== "beta") return;
+      const values = {
+        VITE_SUPABASE_URL: env.VITE_SUPABASE_URL,
+        VITE_SUPABASE_PROJECT_ID: env.VITE_SUPABASE_PROJECT_ID,
+        SUPABASE_URL: env.SUPABASE_URL,
+      };
+      const context = `vite --mode ${mode}`;
+      if (mode === "qa") assertTestTarget(values, { context });
+      else assertBetaTarget(values, { context });
+      // Server rendering reads process.env, which may already hold other values from .env.
       process.env.SUPABASE_URL = env.SUPABASE_URL;
       process.env.SUPABASE_PUBLISHABLE_KEY = env.SUPABASE_PUBLISHABLE_KEY;
-      // No server code uses the service-role key; never carry one from .env into a QA run.
+      // No server code uses the service-role key; never carry one into a QA or Beta build.
       delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     },
   };
@@ -64,7 +79,14 @@ async function deployPlugin(command: string): Promise<PluginOption[]> {
       preset,
       output: { dir: "dist", serverDir: "dist/server", publicDir: "dist/client" },
       ...(preset === "cloudflare-module"
-        ? { cloudflare: { nodeCompat: true, deployConfig: true } }
+        ? {
+            cloudflare: {
+              nodeCompat: true,
+              deployConfig: true,
+              // Workers Logs (included in the Free plan) record CPU time per request.
+              wrangler: { name: "artissant-one-beta", observability: { enabled: true } },
+            },
+          }
         : {}),
     }),
   ];
@@ -73,7 +95,7 @@ async function deployPlugin(command: string): Promise<PluginOption[]> {
 export default defineConfig(async ({ command }) => ({
   plugins: [
     productionDevGuard(),
-    supabaseTestEnvGuard(),
+    supabaseEnvGuard(),
     tailwindcss(),
     tsConfigPaths({ projects: ["./tsconfig.json"] }),
     tanstackStart({

@@ -1,0 +1,52 @@
+# Manual logical backup of the Beta database (prepared, not scheduled).
+#
+# Supabase Free has no platform backups. This workflow runs ONLY when started by hand (Actions > "Beta backup"
+# > Run workflow); there is deliberately no `schedule:` trigger. Before real customer data is accepted, either
+# add a schedule here or move Beta to Supabase Pro (daily backups) — see docs/operations/beta-deployment.md.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   BETA_DB_URL             Session pooler connection string of Beta (Supabase > Connect > Session pooler)
+#   BACKUP_PASSPHRASE       Passphrase used to encrypt the dump (store it outside GitHub as well)
+#
+# The artifact is a GPG-encrypted custom-format pg_dump of the schemas `public`, `auth` and `storage`
+# (metadata only: files in Storage buckets are not included), kept 7 days.
+name: Beta backup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dump:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+      - name: Dump and encrypt
+        env:
+          BETA_DB_URL: ${{ secrets.BETA_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$BETA_DB_URL" && test -n "$BACKUP_PASSPHRASE"
+          file="artissant-beta-$(date -u +%Y%m%dT%H%M%SZ).dump"
+          /usr/lib/postgresql/17/bin/pg_dump "$BETA_DB_URL" --format=custom --no-owner --no-privileges \
+            --schema=public --schema=auth --schema=storage --file="$file"
+          /usr/lib/postgresql/17/bin/pg_restore --list "$file" | tail -n 3
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 --output "$file.gpg" "$file"
+          rm "$file"
+          sha256sum "$file.gpg" | tee "$file.gpg.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: artissant-beta-backup
+          path: artissant-beta-*.dump.gpg*
+          retention-days: 7
+          if-no-files-found: error

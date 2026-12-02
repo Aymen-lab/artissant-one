@@ -22,6 +22,14 @@
     "db:test:types": "node scripts/supabase-test.mjs types",
     "db:test:pgtap": "node scripts/pgtap.mjs",
     "qa:subscription-fixtures": "node scripts/qa-subscription-fixtures.mjs",
+    "db:beta:status": "node scripts/supabase-beta.mjs status",
+    "db:beta:push": "node scripts/supabase-beta.mjs push",
+    "db:beta:verify": "node scripts/supabase-beta.mjs verify",
+    "db:beta:types": "node scripts/supabase-beta.mjs types --check",
+    "db:fingerprint": "node scripts/schema-fingerprint.mjs",
+    "auth:config": "node scripts/supabase-auth-config.mjs",
+    "build:beta": "node scripts/deploy-beta.mjs --dry-run",
+    "deploy:beta": "node scripts/deploy-beta.mjs deploy",
     "e2e": "playwright test",
     "e2e:baseline": "playwright test e2e/baseline.spec.ts"
   },
@@ -70,6 +78,7 @@
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",
     "vite": "^7.3.1",
-    "vitest": "^4.1.8"
+    "vitest": "^4.1.8",
+    "wrangler": "^4.170.0"
   }
 }

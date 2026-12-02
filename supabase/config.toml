@@ -1,1 +1,3 @@
-project_id = "srvsmcmgcbbigvfnsdjd"
+# Local project name only (CLI containers). It does not select a hosted project: every hosted command passes its
+# target explicitly through scripts/supabase-test.mjs (QA) or scripts/supabase-beta.mjs (Beta).
+project_id = "artissant-one"

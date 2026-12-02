@@ -1,9 +1,13 @@
 {
-  "$comment": "Single source of truth for Supabase targets. Tooling refuses to write to `production`. Writes (migrations, seeds, browser tests) are allowed only against `test`.",
-  "production": {
+  "$comment": "Single source of truth for Supabase targets. `obsolete` is never a target. QA tooling (migrations, seeds, fixtures, pgTAP, browser tests) writes only to `test`. Beta tooling (scripts/supabase-beta.mjs, scripts/deploy-beta.mjs, vite --mode beta) targets only `beta`, which later becomes production. beta.siteUrl is the public origin of the Beta deployment (Auth site URL and redirect allow-list).",
+  "obsolete": {
     "projectRef": "srvsmcmgcbbigvfnsdjd"
   },
   "test": {
     "projectRef": "wpdqbbpecwxbhrswdyxw"
+  },
+  "beta": {
+    "projectRef": "",
+    "siteUrl": ""
   }
 }

@@ -4,13 +4,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { tnDateTime } from "@/shared/lib/format";
 import {
+  fetchBetaAdmissions,
   fetchPlatformAdmins,
   fetchPlatformConfig,
+  platformAddAdmission,
   platformGrantAdmin,
+  platformRemoveAdmission,
   platformRevokeAdmin,
   platformUpdateSettings,
   type PlatformAdmin,
   type PlatformConfig,
+  type RegistrationMode,
   type SubscriptionPaymentMethod,
   type TaxTreatment,
 } from "@/features/subscription/subscription.api";
@@ -41,7 +45,10 @@ export function PlatformSettingsPage() {
       ) : (
         <div className="grid-2">
           <SettingsForm key={data.settings.updated_at} config={data} />
-          <Admins />
+          <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
+            <BetaAccess />
+            <Admins />
+          </div>
         </div>
       )}
     </>
@@ -241,6 +248,155 @@ function Num({
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
       />
+    </div>
+  );
+}
+
+function BetaAccess() {
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["platform", "admissions"], queryFn: fetchBetaAdmissions });
+  const [email, setEmail] = useState("");
+  const [note, setNote] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [mode, setMode] = useState<RegistrationMode | null>(null);
+  const [confirmMode, setConfirmMode] = useState(false);
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["platform"] });
+  const current = data?.registration_mode;
+  return (
+    <div className="mcard card-pad">
+      <h2 style={{ marginBottom: 6 }}>{C.beta}</h2>
+      <p className="muted" style={{ margin: "0 0 12px" }}>
+        {C.betaSub}
+      </p>
+      {current && (
+        <div className="field">
+          <label htmlFor="registrationMode">{C.betaModeLabel}</label>
+          <div style={{ display: "flex", gap: 8 }}>
+            <select
+              id="registrationMode"
+              className="inp"
+              value={mode ?? current}
+              onChange={(e) => setMode(e.target.value as RegistrationMode)}
+            >
+              {(["invitation", "open"] as const).map((m) => (
+                <option key={m} value={m}>
+                  {C.betaMode[m]}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn"
+              disabled={!mode || mode === current}
+              onClick={() => setConfirmMode(true)}
+            >
+              {C.betaModeSave}
+            </button>
+          </div>
+        </div>
+      )}
+      {confirmMode && mode && (
+        <ActionDrawer
+          open
+          onOpenChange={(o) => !o && setConfirmMode(false)}
+          title={C.betaModeSave}
+          lead={`${C.betaModeLabel} : ${C.betaMode[mode]}`}
+          onDone={() => {
+            setMode(null);
+            refresh();
+          }}
+          onSubmit={(reason) => platformUpdateSettings({ registration_mode: mode }, reason)}
+        />
+      )}
+      <ul style={{ margin: "12px 0 0", padding: 0, listStyle: "none" }}>
+        {data && data.admissions.length === 0 && <li className="muted">{C.betaEmpty}</li>}
+        {(data?.admissions ?? []).map((a) => (
+          <li
+            key={a.email}
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              gap: 8,
+              padding: "8px 0",
+              borderBottom: "1px solid var(--line)",
+            }}
+          >
+            <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+              {a.email}
+              <small className="muted" style={{ display: "block" }}>
+                {a.used_at ? C.betaUsed(a.company_name) : C.betaPending}
+                {a.note ? ` · ${a.note}` : ""}
+              </small>
+            </div>
+            <button type="button" className="btn btn-ghost" onClick={() => setRemoving(a.email)}>
+              {C.betaRemove}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="form"
+        style={{ marginTop: 14 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (email.trim()) setAdding(true);
+        }}
+      >
+        <div className="field">
+          <label htmlFor="betaEmail">{C.betaEmail}</label>
+          <input
+            id="betaEmail"
+            className="inp"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="betaNote">{C.betaNote}</label>
+          <input
+            id="betaNote"
+            className="inp"
+            maxLength={500}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </div>
+        <button
+          type="submit"
+          className="btn"
+          disabled={!email.trim()}
+          style={{ justifySelf: "start" }}
+        >
+          {C.betaAdd}
+        </button>
+      </form>
+      {adding && (
+        <ActionDrawer
+          open
+          onOpenChange={(o) => !o && setAdding(false)}
+          title={C.betaAdd}
+          lead={email}
+          onDone={() => {
+            setEmail("");
+            setNote("");
+            refresh();
+          }}
+          onSubmit={(reason) => platformAddAdmission(email, note, reason)}
+        />
+      )}
+      {removing && (
+        <ActionDrawer
+          open
+          danger
+          onOpenChange={(o) => !o && setRemoving(null)}
+          title={C.betaRemove}
+          lead={removing}
+          onDone={refresh}
+          onSubmit={(reason) => platformRemoveAdmission(removing, reason)}
+        />
+      )}
     </div>
   );
 }

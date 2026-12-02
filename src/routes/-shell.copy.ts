@@ -56,6 +56,8 @@ export const SHELL_COPY = {
     created: "Atelier créé.",
     failed: "La création de l'atelier a échoué :",
     unexpected: "Erreur inattendue. Réessayez.",
+    admission:
+      "Artissant-One est actuellement en bêta sur invitation et cette adresse n'est pas encore admise. Contactez l'équipe Artissant-One pour obtenir un accès.",
     account: (email: string) => `Connecté avec ${email}.`,
     busy: "Création…",
   },
