@@ -93,11 +93,14 @@ export const QUOTE_DETAIL_COPY = {
   money: {
     title: "Argent du chantier",
     contract: "Contrat TTC",
+    retained: "Montant conservé",
     collected: "Encaissé",
     pending: "En attente",
     uncovered: "Non couvert",
     overpayment: "Trop-perçu (dû au client)",
     requested: "Acompte demandé",
+    refunded: "Remboursé au client",
+    refundPending: "Remboursement prévu",
     advancePending: (amount: string) =>
       `dont ${amount} TND couverts par un chèque ou une traite non encore encaissé`,
   },
@@ -290,6 +293,11 @@ export const QUOTE_DETAIL_COPY = {
     collected: "Paiement encaissé",
     rejected: "Paiement rejeté",
     corrected: "Paiement corrigé",
+    overpayment: "Trop-perçu constaté",
+    refundPlanned: "Remboursement prévu",
+    refunded: "Client remboursé",
+    refundCancelled: "Remboursement annulé",
+    cancelled: "Chantier annulé",
   },
 } as const;
 

@@ -12,7 +12,7 @@ import {
 } from "@/features/payments/quote-settlement";
 import { normalizeWorkStatus } from "@/features/quotes/quote-workflow";
 import { todayIso } from "@/shared/lib/format";
-import { sumTnd } from "@/shared/lib/money";
+import { subtractTnd, sumTnd } from "@/shared/lib/money";
 import type {
   CustomerInvoiceFigures,
   CustomerListFigures,
@@ -147,11 +147,14 @@ export function customerMoney({
   quotes,
   invoices,
   payments,
+  refunds = [],
   today = todayIso(),
 }: {
   quotes: RootQuoteLike[];
   invoices: RootInvoiceLike[];
   payments: PaymentLike[];
+  /** customer_refunds of the customer: completed ones are money paid back (I2). */
+  refunds?: { amount: number | string | null; status: string | null }[];
   today?: string;
 }): CustomerMoney {
   const issued = invoices.filter(isIssued).map((f) => invoiceMoney(f, payments));
@@ -160,8 +163,9 @@ export function customerMoney({
       quotes.filter((q) => isRootQuote(q) && q.status !== "rejected").map(contractAmount),
     ),
     invoiced: sumTnd(issued.map((m) => m.summary.invoiceTotal)),
-    collected: sumTnd(
-      payments.filter((p) => paymentState(p) === "collected").map((p) => p.amount ?? 0),
+    collected: subtractTnd(
+      sumTnd(payments.filter((p) => paymentState(p) === "collected").map((p) => p.amount ?? 0)),
+      sumTnd(refunds.filter((r) => r.status === "completed").map((r) => Number(r.amount || 0))),
     ),
     ...owed(quotes, invoices, payments, today),
   };

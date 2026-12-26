@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchQuoteRefunds } from "@/features/payments/refunds.api";
+import { RefundDialog } from "@/features/payments/RefundDialog";
+import { subtractTnd, sumTnd } from "@/shared/lib/money";
 import {
   Banknote,
   CircleAlert,
@@ -68,6 +71,19 @@ export function InvoiceDetailPage({ id }: { id: string }) {
     enabled: !!rootId,
     queryFn: () => fetchFulfilment(rootId!),
   });
+  // Refunds of the job (I2): paid back outside the invoice, which stays unchanged.
+  const { data: refunds = [] } = useQuery({
+    queryKey: ["quote-refunds", rootId],
+    enabled: !!rootId,
+    queryFn: () => fetchQuoteRefunds(rootId!),
+  });
+  const [refundOpen, setRefundOpen] = useState(false);
+  const refundedDone = sumTnd(
+    refunds.filter((r) => r.status === "completed").map((r) => Number(r.amount)),
+  );
+  const refundPlanned = sumTnd(
+    refunds.filter((r) => r.status === "pending").map((r) => Number(r.amount)),
+  );
 
   const inv = data?.inv;
   const no = inv?.invoice_number ?? null;
@@ -90,6 +106,10 @@ export function InvoiceDetailPage({ id }: { id: string }) {
     [data],
   );
   const status = inv && money ? invoiceStatus(inv, money, todayIso()) : null;
+  // Trop-perÃ§u still to pay back: refunds already planned or done are deducted (never the invoice).
+  const toRefund = money
+    ? Math.max(0, subtractTnd(money.overpayment, refundedDone, refundPlanned))
+    : 0;
   const canCollect =
     !!money &&
     status !== "draft" &&
@@ -241,14 +261,36 @@ export function InvoiceDetailPage({ id }: { id: string }) {
         </span>
         <b className="num">{tnd(money.uncovered)}</b>
       </div>
-      {money.overpayment > 0 && (
+      {toRefund > 0 && (
         <div className="mrow">
           <span>
             <i className="dot" style={{ background: "var(--pend-mark)" }} />
             {C.overpayment}
           </span>
-          <b className="num">{tnd(money.overpayment)}</b>
+          <b className="num">{tnd(toRefund)}</b>
         </div>
+      )}
+      {refundPlanned > 0 && (
+        <div className="mrow">
+          <span>{C.refundPlanned}</span>
+          <b className="num">{tnd(refundPlanned)}</b>
+        </div>
+      )}
+      {refundedDone > 0 && (
+        <div className="mrow">
+          <span>{C.refunded}</span>
+          <b className="num">− {tnd(refundedDone)}</b>
+        </div>
+      )}
+      {toRefund > 0 && rootId && can("refund.create") && (
+        <button
+          type="button"
+          className="btn"
+          style={{ marginTop: 10, width: "100%" }}
+          onClick={() => setRefundOpen(true)}
+        >
+          {PAYMENTS_COPY.refundForm.title}
+        </button>
       )}
       <div
         className="mrow"
@@ -464,6 +506,14 @@ export function InvoiceDetailPage({ id }: { id: string }) {
         <InvoiceDocument model={docModel} />
       </PrintArea>
 
+      {rootId && (
+        <RefundDialog
+          quoteId={rootId}
+          open={refundOpen}
+          onOpenChange={setRefundOpen}
+          onSuccess={() => void qc.invalidateQueries()}
+        />
+      )}
       {canCollect && (
         <PaymentDialog
           invoice={{ id, total: money.total, paid: money.paid, pending: money.pending }}

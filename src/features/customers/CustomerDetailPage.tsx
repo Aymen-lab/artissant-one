@@ -156,10 +156,10 @@ export function CustomerDetailPage({
     );
   }
 
-  const { quotes, invoices, payments } = data;
+  const { quotes, invoices, payments, refunds } = data;
   const roots = quotes.filter(isRootQuote);
   const quoteNo = new Map(quotes.map((q) => [q.id, q.quote_number]));
-  const m = customerMoney({ quotes, invoices, payments });
+  const m = customerMoney({ quotes, invoices, payments, refunds });
   const inv = invoices.map((f) => ({ f, ...invoiceMoney(f, payments) }));
   const lateInv = inv.find((x) => x.status === "overdue");
   const type = typeLabel(customer);

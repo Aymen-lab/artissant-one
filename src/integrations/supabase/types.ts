@@ -15,12 +15,7 @@ export type Database = {
     };
     Functions: {
       graphql: {
-        Args: {
-          extensions?: Json;
-          operationName?: string;
-          query?: string;
-          variables?: Json;
-        };
+        Args: { extensions?: Json; operationName?: string; query?: string; variables?: Json };
         Returns: Json;
       };
     };
@@ -259,6 +254,112 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "subscription_promotions";
             referencedColumns: ["id"];
+          },
+        ];
+      };
+      customer_refunds: {
+        Row: {
+          amount: number;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          client_request_id: string | null;
+          company_id: string;
+          completed_at: string | null;
+          completed_by: string | null;
+          completed_on: string | null;
+          customer_id: string;
+          id: string;
+          method: string;
+          notes: string | null;
+          reason: string;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          root_quote_id: string;
+          source_payment_id: string | null;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          client_request_id?: string | null;
+          company_id: string;
+          completed_at?: string | null;
+          completed_by?: string | null;
+          completed_on?: string | null;
+          customer_id: string;
+          id?: string;
+          method: string;
+          notes?: string | null;
+          reason: string;
+          recorded_at?: string;
+          recorded_by?: string | null;
+          reference?: string | null;
+          root_quote_id: string;
+          source_payment_id?: string | null;
+          status?: string;
+        };
+        Update: {
+          amount?: number;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          client_request_id?: string | null;
+          company_id?: string;
+          completed_at?: string | null;
+          completed_by?: string | null;
+          completed_on?: string | null;
+          customer_id?: string;
+          id?: string;
+          method?: string;
+          notes?: string | null;
+          reason?: string;
+          recorded_at?: string;
+          recorded_by?: string | null;
+          reference?: string | null;
+          root_quote_id?: string;
+          source_payment_id?: string | null;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_refunds_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "customer_refunds_customer_id_tenant_fkey";
+            columns: ["customer_id", "company_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["id", "company_id"];
+          },
+          {
+            foreignKeyName: "customer_refunds_root_quote_id_tenant_fkey";
+            columns: ["root_quote_id", "company_id"];
+            isOneToOne: false;
+            referencedRelation: "quotes";
+            referencedColumns: ["id", "company_id"];
+          },
+          {
+            foreignKeyName: "customer_refunds_source_payment_id_tenant_fkey";
+            columns: ["source_payment_id", "company_id"];
+            isOneToOne: false;
+            referencedRelation: "payments";
+            referencedColumns: ["id", "company_id"];
+          },
+          {
+            foreignKeyName: "customer_refunds_source_payment_id_tenant_fkey";
+            columns: ["source_payment_id", "company_id"];
+            isOneToOne: false;
+            referencedRelation: "v_payment_effects";
+            referencedColumns: ["id", "company_id"];
           },
         ];
       };
@@ -1152,8 +1253,9 @@ export type Database = {
           void_reason: string | null;
           voided_at: string | null;
           voided_by: string | null;
+          payment_root_quote_id: string | null;
         };
-        ComputedFields: never;
+        ComputedFields: "payment_root_quote_id";
         Insert: {
           amount: number;
           bank_name?: string | null;
@@ -1791,6 +1893,10 @@ export type Database = {
           archived_at: string | null;
           archived_by: string | null;
           balance_due_date: string | null;
+          cancellation_date: string | null;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -1811,6 +1917,7 @@ export type Database = {
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          retained_amount: number | null;
           rounding_contract_version: string | null;
           site_contact_name: string | null;
           site_contact_phone: string | null;
@@ -1836,6 +1943,10 @@ export type Database = {
           archived_at?: string | null;
           archived_by?: string | null;
           balance_due_date?: string | null;
+          cancellation_date?: string | null;
+          cancellation_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
           company_id: string;
           conditions?: string | null;
           created_at?: string;
@@ -1856,6 +1967,7 @@ export type Database = {
           project_name?: string | null;
           quote_number: string;
           quote_type?: string;
+          retained_amount?: number | null;
           rounding_contract_version?: string | null;
           site_contact_name?: string | null;
           site_contact_phone?: string | null;
@@ -1880,6 +1992,10 @@ export type Database = {
           archived_at?: string | null;
           archived_by?: string | null;
           balance_due_date?: string | null;
+          cancellation_date?: string | null;
+          cancellation_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
           company_id?: string;
           conditions?: string | null;
           created_at?: string;
@@ -1900,6 +2016,7 @@ export type Database = {
           project_name?: string | null;
           quote_number?: string;
           quote_type?: string;
+          retained_amount?: number | null;
           rounding_contract_version?: string | null;
           site_contact_name?: string | null;
           site_contact_phone?: string | null;
@@ -2283,20 +2400,20 @@ export type Database = {
     Views: {
       v_payment_effects: {
         Row: {
-          amount: number | null;
+          amount: number;
           collected_amount: number | null;
           collected_at: string | null;
-          company_id: string | null;
-          customer_id: string | null;
+          company_id: string;
+          customer_id: string;
           expected_collection_date: string | null;
-          id: string | null;
+          id: string;
           invoice_id: string | null;
-          method: string | null;
-          paid_at: string | null;
-          payment_type: string | null;
+          method: string;
+          paid_at: string;
+          payment_type: string;
           pending_amount: number | null;
           quote_id: string | null;
-          status: string | null;
+          status: string;
         };
         ComputedFields: never;
         Insert: {
@@ -2364,10 +2481,7 @@ export type Database = {
       };
     };
     Functions: {
-      accept_member_invitation: {
-        Args: Record<PropertyKey, never>;
-        Returns: string;
-      };
+      accept_member_invitation: { Args: Record<PropertyKey, never>; Returns: string };
       apply_subscription_payment: {
         Args: { p_actor: string; p_note: string; p_payment: string };
         Returns: {
@@ -2445,6 +2559,10 @@ export type Database = {
           archived_at: string | null;
           archived_by: string | null;
           balance_due_date: string | null;
+          cancellation_date: string | null;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -2465,6 +2583,7 @@ export type Database = {
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          retained_amount: number | null;
           rounding_contract_version: string | null;
           site_contact_name: string | null;
           site_contact_phone: string | null;
@@ -2490,25 +2609,11 @@ export type Database = {
         Args: { p_roles: Database["public"]["Enums"]["app_role"][] };
         Returns: undefined;
       };
-      assert_company_writable: {
-        Args: { p_company: string };
-        Returns: undefined;
-      };
-      assert_platform_admin: {
-        Args: Record<PropertyKey, never>;
-        Returns: string;
-      };
-      assert_valid_tax_rate: {
-        Args: { p_tax_rate: number };
-        Returns: undefined;
-      };
+      assert_company_writable: { Args: { p_company: string }; Returns: undefined };
+      assert_platform_admin: { Args: Record<PropertyKey, never>; Returns: string };
+      assert_valid_tax_rate: { Args: { p_tax_rate: number }; Returns: undefined };
       calc_advance_request: {
-        Args: {
-          p_contract_version?: string;
-          p_mode: string;
-          p_total: number;
-          p_value: number;
-        };
+        Args: { p_contract_version?: string; p_mode: string; p_total: number; p_value: number };
         Returns: number;
       };
       calc_line_total: {
@@ -2604,16 +2709,135 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      cancel_subscription_payment_request: {
-        Args: { p_payment_id: string };
-        Returns: undefined;
+      cancel_job: {
+        Args: {
+          p_cancellation_date?: string;
+          p_reason: string;
+          p_retained_amount: number;
+          p_root_quote_id: string;
+        };
+        Returns: {
+          accepted_revision_id: string | null;
+          advance_due_date: string | null;
+          advance_request_amount: number | null;
+          advance_request_mode: string;
+          advance_request_value: number | null;
+          archive_reason: string | null;
+          archived_at: string | null;
+          archived_by: string | null;
+          balance_due_date: string | null;
+          cancellation_date: string | null;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          company_id: string;
+          conditions: string | null;
+          created_at: string;
+          created_by: string | null;
+          current_contract_amount: number | null;
+          current_revision_id: string | null;
+          customer_id: string;
+          customer_notes: string | null;
+          discount: number;
+          id: string;
+          installation: number;
+          installation_address: string | null;
+          internal_notes: string | null;
+          internal_site_notes: string | null;
+          parent_quote_id: string | null;
+          planned_installation_date: string | null;
+          project_label: string | null;
+          project_name: string | null;
+          quote_number: string;
+          quote_type: string;
+          retained_amount: number | null;
+          rounding_contract_version: string | null;
+          site_contact_name: string | null;
+          site_contact_phone: string | null;
+          status: Database["public"]["Enums"]["quote_status"];
+          subtotal: number;
+          tax_amount: number;
+          tax_base: number | null;
+          tax_rate: number;
+          total: number;
+          transport: number;
+          updated_at: string;
+          valid_until: string | null;
+          work_status: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "quotes";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
-      check_fiscal_readiness: {
-        Args: { p_customer_id: string };
-        Returns: string[];
+      cancel_refund: {
+        Args: { p_reason: string; p_refund_id: string };
+        Returns: {
+          amount: number;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          client_request_id: string | null;
+          company_id: string;
+          completed_at: string | null;
+          completed_by: string | null;
+          completed_on: string | null;
+          customer_id: string;
+          id: string;
+          method: string;
+          notes: string | null;
+          reason: string;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          root_quote_id: string;
+          source_payment_id: string | null;
+          status: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "customer_refunds";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
+      cancel_subscription_payment_request: { Args: { p_payment_id: string }; Returns: undefined };
+      check_fiscal_readiness: { Args: { p_customer_id: string }; Returns: string[] };
       company_asset_in_use: { Args: { p_path: string }; Returns: boolean };
       company_doc_snapshot: { Args: { p_company_id: string }; Returns: Json };
+      complete_refund: {
+        Args: { p_completed_on?: string; p_reference?: string; p_refund_id: string };
+        Returns: {
+          amount: number;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          client_request_id: string | null;
+          company_id: string;
+          completed_at: string | null;
+          completed_by: string | null;
+          completed_on: string | null;
+          customer_id: string;
+          id: string;
+          method: string;
+          notes: string | null;
+          reason: string;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          root_quote_id: string;
+          source_payment_id: string | null;
+          status: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "customer_refunds";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       confirm_customer_type: {
         Args: { p_customer_id: string; p_customer_type: string };
         Returns: {
@@ -2699,6 +2923,10 @@ export type Database = {
           archived_at: string | null;
           archived_by: string | null;
           balance_due_date: string | null;
+          cancellation_date: string | null;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -2719,6 +2947,7 @@ export type Database = {
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          retained_amount: number | null;
           rounding_contract_version: string | null;
           site_contact_name: string | null;
           site_contact_phone: string | null;
@@ -2741,18 +2970,10 @@ export type Database = {
         };
       };
       create_company_with_owner: {
-        Args: {
-          p_address?: string;
-          p_email?: string;
-          p_name: string;
-          p_phone?: string;
-        };
+        Args: { p_address?: string; p_email?: string; p_name: string; p_phone?: string };
         Returns: string;
       };
-      create_customer: {
-        Args: { p_allow_duplicate?: boolean; p_payload: Json };
-        Returns: Json;
-      };
+      create_customer: { Args: { p_allow_duplicate?: boolean; p_payload: Json }; Returns: Json };
       create_delivery_note_from_invoice: {
         Args: {
           p_delivery_address?: string;
@@ -2763,12 +2984,7 @@ export type Database = {
         Returns: string;
       };
       create_delivery_note_from_quote: {
-        Args: {
-          p_delivery_address?: string;
-          p_lines: Json;
-          p_notes?: string;
-          p_quote_id: string;
-        };
+        Args: { p_delivery_address?: string; p_lines: Json; p_notes?: string; p_quote_id: string };
         Returns: string;
       };
       create_delivery_note_from_quote_base: {
@@ -2940,6 +3156,10 @@ export type Database = {
           archived_at: string | null;
           archived_by: string | null;
           balance_due_date: string | null;
+          cancellation_date: string | null;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -2960,6 +3180,7 @@ export type Database = {
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          retained_amount: number | null;
           rounding_contract_version: string | null;
           site_contact_name: string | null;
           site_contact_phone: string | null;
@@ -2982,26 +3203,17 @@ export type Database = {
         };
       };
       current_company_id: { Args: Record<PropertyKey, never>; Returns: string };
-      current_company_writable: {
-        Args: Record<PropertyKey, never>;
-        Returns: boolean;
-      };
+      current_company_writable: { Args: Record<PropertyKey, never>; Returns: boolean };
       current_member_role: {
         Args: Record<PropertyKey, never>;
         Returns: Database["public"]["Enums"]["app_role"];
       };
-      current_scope_quote_id: {
-        Args: { p_root_quote_id: string };
-        Returns: string;
-      };
+      current_scope_quote_id: { Args: { p_root_quote_id: string }; Returns: string };
       customer_duplicates: {
         Args: { p_exclude_id: string; p_phone: string; p_tax_id: string };
         Returns: Json;
       };
-      customer_payload_text: {
-        Args: { p_key: string; p_payload: Json };
-        Returns: string;
-      };
+      customer_payload_text: { Args: { p_key: string; p_payload: Json }; Returns: string };
       customer_validated_fields: {
         Args: {
           p_existing: Omit<
@@ -3042,10 +3254,7 @@ export type Database = {
         };
       };
       delete_follow_up: { Args: { p_followup_id: string }; Returns: undefined };
-      delete_unused_customer: {
-        Args: { p_customer_id: string };
-        Returns: string;
-      };
+      delete_unused_customer: { Args: { p_customer_id: string }; Returns: string };
       get_company_members: { Args: Record<PropertyKey, never>; Returns: Json };
       get_invoice_delivery_candidates: {
         Args: { p_invoice_id: string };
@@ -3147,10 +3356,7 @@ export type Database = {
         };
       };
       invite_member: {
-        Args: {
-          p_email: string;
-          p_role?: Database["public"]["Enums"]["app_role"];
-        };
+        Args: { p_email: string; p_role?: Database["public"]["Enums"]["app_role"] };
         Returns: string;
       };
       issue_invoice: {
@@ -3191,6 +3397,16 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      job_refund_position: {
+        Args: { p_root_quote_id: string };
+        Returns: {
+          basis: number;
+          collected: number;
+          pending: number;
+          refundable: number;
+          refunded: number;
+        }[];
       };
       lock_company_payment: {
         Args: { p_payment_id: string };
@@ -3314,20 +3530,13 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      next_document_number: {
-        Args: { p_document_type: string };
-        Returns: string;
-      };
+      next_document_number: { Args: { p_document_type: string }; Returns: string };
       normalize_payment_method: { Args: { p_method: string }; Returns: string };
       normalize_phone: { Args: { p_phone: string }; Returns: string };
       normalize_quote_lines: { Args: { p_lines: Json }; Returns: Json };
       normalize_tax_id: { Args: { p_tax_id: string }; Returns: string };
       offer_quote_revision: {
-        Args: {
-          p_communicated_on: string;
-          p_method: string;
-          p_quote_id: string;
-        };
+        Args: { p_communicated_on: string; p_method: string; p_quote_id: string };
         Returns: {
           backfilled: boolean;
           communicated_method: string | null;
@@ -3359,14 +3568,20 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      payment_root_quote_id: {
+        Args: {
+          p_payment: Omit<
+            Database["public"]["Tables"]["payments"]["Row"],
+            Database["public"]["Tables"]["payments"]["ComputedFields"]
+          >;
+        };
+        Returns: string;
+      };
       platform_add_admission: {
         Args: { p_email: string; p_note: string; p_reason: string };
         Returns: undefined;
       };
-      platform_add_note: {
-        Args: { p_body: string; p_company: string };
-        Returns: string;
-      };
+      platform_add_note: { Args: { p_body: string; p_company: string }; Returns: string };
       platform_audit: {
         Args: {
           p_action: string;
@@ -3379,38 +3594,21 @@ export type Database = {
         };
         Returns: undefined;
       };
-      platform_audit_log: {
-        Args: { p_before?: number; p_limit?: number };
-        Returns: Json;
-      };
+      platform_audit_log: { Args: { p_before?: number; p_limit?: number }; Returns: Json };
       platform_change_plan: {
-        Args: {
-          p_apply_plan_prices: boolean;
-          p_company: string;
-          p_plan: string;
-          p_reason: string;
-        };
+        Args: { p_apply_plan_prices: boolean; p_company: string; p_plan: string; p_reason: string };
         Returns: Json;
       };
-      platform_confirm_payment: {
-        Args: { p_note?: string; p_payment: string };
-        Returns: Json;
-      };
+      platform_confirm_payment: { Args: { p_note?: string; p_payment: string }; Returns: Json };
       platform_dashboard: { Args: Record<PropertyKey, never>; Returns: Json };
       platform_extend_trial: {
         Args: { p_company: string; p_reason: string; p_trial_ends_at: string };
         Returns: Json;
       };
       platform_get_config: { Args: Record<PropertyKey, never>; Returns: Json };
-      platform_grant_admin: {
-        Args: { p_email: string; p_reason: string };
-        Returns: string;
-      };
+      platform_grant_admin: { Args: { p_email: string; p_reason: string }; Returns: string };
       platform_list_admins: { Args: Record<PropertyKey, never>; Returns: Json };
-      platform_list_admissions: {
-        Args: Record<PropertyKey, never>;
-        Returns: Json;
-      };
+      platform_list_admissions: { Args: Record<PropertyKey, never>; Returns: Json };
       platform_list_payments: { Args: { p_status?: string }; Returns: Json };
       platform_list_workshops: {
         Args: { p_search?: string; p_status?: string };
@@ -3491,23 +3689,14 @@ export type Database = {
         };
         Returns: Json;
       };
-      platform_reject_payment: {
-        Args: { p_payment: string; p_reason: string };
-        Returns: Json;
-      };
+      platform_reject_payment: { Args: { p_payment: string; p_reason: string }; Returns: Json };
       platform_remove_admission: {
         Args: { p_email: string; p_reason: string };
         Returns: undefined;
       };
       platform_require_reason: { Args: { p_reason: string }; Returns: string };
-      platform_reverse_payment: {
-        Args: { p_payment: string; p_reason: string };
-        Returns: Json;
-      };
-      platform_revoke_admin: {
-        Args: { p_reason: string; p_user: string };
-        Returns: undefined;
-      };
+      platform_reverse_payment: { Args: { p_payment: string; p_reason: string }; Returns: Json };
+      platform_revoke_admin: { Args: { p_reason: string; p_user: string }; Returns: undefined };
       platform_save_plan: {
         Args: {
           p_annual_price: number;
@@ -3545,31 +3734,18 @@ export type Database = {
         Returns: Json;
       };
       platform_set_complimentary: {
-        Args: {
-          p_company: string;
-          p_enabled: boolean;
-          p_reason: string;
-          p_until: string;
-        };
+        Args: { p_company: string; p_enabled: boolean; p_reason: string; p_until: string };
         Returns: Json;
       };
       platform_set_price: {
-        Args: {
-          p_annual: number;
-          p_company: string;
-          p_monthly: number;
-          p_reason: string;
-        };
+        Args: { p_annual: number; p_company: string; p_monthly: number; p_reason: string };
         Returns: Json;
       };
       platform_set_suspension: {
         Args: { p_company: string; p_reason: string; p_suspended: boolean };
         Returns: Json;
       };
-      platform_update_settings: {
-        Args: { p_reason: string; p_settings: Json };
-        Returns: Json;
-      };
+      platform_update_settings: { Args: { p_reason: string; p_settings: Json }; Returns: Json };
       platform_whoami: { Args: Record<PropertyKey, never>; Returns: Json };
       platform_workshop: { Args: { p_company: string }; Returns: Json };
       quote_line_total_from_jsonb: { Args: { p_line: Json }; Returns: number };
@@ -3688,13 +3864,58 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      redeem_subscription_promotion: { Args: { p_code: string }; Returns: Json };
-      reject_payment: {
+      record_refund: {
         Args: {
-          p_payment_id: string;
-          p_reason?: string;
-          p_rejected_at?: string;
+          p_amount: number;
+          p_completed_on?: string;
+          p_method: string;
+          p_notes?: string;
+          p_reference?: string;
+          p_request_id?: string;
+          p_root_quote_id: string;
         };
+        Returns: {
+          amount: number;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          client_request_id: string | null;
+          company_id: string;
+          completed_at: string | null;
+          completed_by: string | null;
+          completed_on: string | null;
+          customer_id: string;
+          id: string;
+          method: string;
+          notes: string | null;
+          reason: string;
+          recorded_at: string;
+          recorded_by: string | null;
+          reference: string | null;
+          root_quote_id: string;
+          source_payment_id: string | null;
+          status: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "customer_refunds";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      redeem_subscription_promotion: { Args: { p_code: string }; Returns: Json };
+      refund_position: {
+        Args: { p_root_quote_id: string };
+        Returns: {
+          basis: number;
+          collected: number;
+          pending: number;
+          refundable: number;
+          refunded: number;
+        }[];
+      };
+      reject_payment: {
+        Args: { p_payment_id: string; p_reason?: string; p_rejected_at?: string };
         Returns: {
           amount: number;
           bank_name: string | null;
@@ -3872,23 +4093,13 @@ export type Database = {
         };
       };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: string };
-      round_tnd: {
-        Args: { p_contract_version?: string; p_value: number };
-        Returns: number;
-      };
+      round_tnd: { Args: { p_contract_version?: string; p_value: number }; Returns: number };
       set_member_role: {
-        Args: {
-          p_role: Database["public"]["Enums"]["app_role"];
-          p_user_id: string;
-        };
+        Args: { p_role: Database["public"]["Enums"]["app_role"]; p_user_id: string };
         Returns: string;
       };
       set_quote_payment_deadlines: {
-        Args: {
-          p_advance_due_date: string;
-          p_balance_due_date: string;
-          p_quote_id: string;
-        };
+        Args: { p_advance_due_date: string; p_balance_due_date: string; p_quote_id: string };
         Returns: {
           accepted_revision_id: string | null;
           advance_due_date: string | null;
@@ -3899,6 +4110,10 @@ export type Database = {
           archived_at: string | null;
           archived_by: string | null;
           balance_due_date: string | null;
+          cancellation_date: string | null;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -3919,6 +4134,7 @@ export type Database = {
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          retained_amount: number | null;
           rounding_contract_version: string | null;
           site_contact_name: string | null;
           site_contact_phone: string | null;
@@ -3941,11 +4157,7 @@ export type Database = {
         };
       };
       set_quote_work_status: {
-        Args: {
-          p_planned_installation_date?: string;
-          p_quote_id: string;
-          p_work_status: string;
-        };
+        Args: { p_planned_installation_date?: string; p_quote_id: string; p_work_status: string };
         Returns: {
           accepted_revision_id: string | null;
           advance_due_date: string | null;
@@ -3956,6 +4168,10 @@ export type Database = {
           archived_at: string | null;
           archived_by: string | null;
           balance_due_date: string | null;
+          cancellation_date: string | null;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -3976,6 +4192,7 @@ export type Database = {
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          retained_amount: number | null;
           rounding_contract_version: string | null;
           site_contact_name: string | null;
           site_contact_phone: string | null;
@@ -4009,6 +4226,10 @@ export type Database = {
           archived_at: string | null;
           archived_by: string | null;
           balance_due_date: string | null;
+          cancellation_date: string | null;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -4029,6 +4250,7 @@ export type Database = {
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          retained_amount: number | null;
           rounding_contract_version: string | null;
           site_contact_name: string | null;
           site_contact_phone: string | null;
@@ -4105,17 +4327,10 @@ export type Database = {
         };
         Returns: string;
       };
-      sync_invoice_totals: {
-        Args: { p_invoice_id: string };
-        Returns: undefined;
-      };
+      sync_invoice_totals: { Args: { p_invoice_id: string }; Returns: undefined };
       update_company_profile: { Args: { p_payload: Json }; Returns: string };
       update_customer: {
-        Args: {
-          p_allow_duplicate?: boolean;
-          p_customer_id: string;
-          p_payload: Json;
-        };
+        Args: { p_allow_duplicate?: boolean; p_customer_id: string; p_payload: Json };
         Returns: Json;
       };
       update_document_settings: { Args: { p_payload: Json }; Returns: string };
@@ -4227,6 +4442,10 @@ export type Database = {
           archived_at: string | null;
           archived_by: string | null;
           balance_due_date: string | null;
+          cancellation_date: string | null;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -4247,6 +4466,7 @@ export type Database = {
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          retained_amount: number | null;
           rounding_contract_version: string | null;
           site_contact_name: string | null;
           site_contact_phone: string | null;
@@ -4327,6 +4547,10 @@ export type Database = {
           archived_at: string | null;
           archived_by: string | null;
           balance_due_date: string | null;
+          cancellation_date: string | null;
+          cancellation_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -4347,6 +4571,7 @@ export type Database = {
           project_name: string | null;
           quote_number: string;
           quote_type: string;
+          retained_amount: number | null;
           rounding_contract_version: string | null;
           site_contact_name: string | null;
           site_contact_phone: string | null;
@@ -4408,9 +4633,7 @@ export type Tables<
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
     : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R;
@@ -4434,9 +4657,7 @@ export type TablesInsert<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Insert: infer I;
     }
@@ -4459,9 +4680,7 @@ export type TablesUpdate<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Update: infer U;
     }
@@ -4484,9 +4703,7 @@ export type Enums<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
     : never = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
@@ -4501,9 +4718,7 @@ export type CompositeTypes<
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
     : never = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals;
-}
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
     ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]

@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { fetchFollowUps } from "@/features/follow-ups/follow-ups.api";
 import { paymentState } from "@/features/payments/payment-states";
-import type { SettlementPayment } from "@/features/payments/quote-settlement";
+import type { SettlementPayment, SettlementRefund } from "@/features/payments/quote-settlement";
 import { sumTnd } from "@/shared/lib/money";
 import type {
   DashboardActions,
@@ -80,12 +80,15 @@ export async function fetchHomeData(companyId: string): Promise<HomeData> {
       supabase
         .from("quotes")
         .select(
-          `id, quote_number, status, quote_type, parent_quote_id, total, current_contract_amount, work_status, created_at, advance_request_amount, advance_due_date, balance_due_date, ${CUSTOMER}, invoices!invoices_quote_id_fkey(id, invoice_number, issue_state, due_date, total, issued_at, cancelled_at), quote_revisions!quote_revisions_quote_id_fkey(revision_no, status, communicated_on, communicated_method), quote_fulfilments(kind, business_date, voided_at)`,
+          `id, quote_number, status, quote_type, parent_quote_id, total, current_contract_amount, work_status, created_at, advance_request_amount, advance_due_date, balance_due_date, cancelled_at, retained_amount, ${CUSTOMER}, invoices!invoices_quote_id_fkey(id, invoice_number, issue_state, due_date, total, issued_at, cancelled_at), quote_revisions!quote_revisions_quote_id_fkey(revision_no, status, communicated_on, communicated_method), quote_fulfilments(kind, business_date, voided_at)`,
         )
         .eq("company_id", companyId)
         .is("archived_at", null)
-        // Every accepted quote whose work is not cancelled: its money is owed until settled.
-        .or("status.in.(sent,follow_up),and(status.eq.accepted,work_status.neq.cancelled)"),
+        // Every accepted quote whose work is not cancelled: its money is owed until settled. A job
+        // cancelled with cancel_job stays loaded: what it owes back is a regularisation action.
+        .or(
+          "status.in.(sent,follow_up),and(status.eq.accepted,work_status.neq.cancelled),and(status.eq.accepted,cancelled_at.not.is.null)",
+        ),
       fetchFollowUps(companyId),
     ],
   );
@@ -185,6 +188,8 @@ export async function fetchHomeData(companyId: string): Promise<HomeData> {
     // Not yet in the generated DB types (columns landing with set_quote_payment_deadlines).
     advance_due_date?: string | null;
     balance_due_date?: string | null;
+    cancelled_at: string | null;
+    retained_amount: number | null;
     customers: RawCustomer;
     invoices:
       | {
@@ -215,18 +220,33 @@ export async function fetchHomeData(companyId: string): Promise<HomeData> {
     .filter((q) => q.status === "accepted" && q.quote_type !== "amendment")
     .map((q) => q.id);
   const byQuote = new Map<string, SettlementPayment[]>();
+  const refundsByQuote = new Map<string, SettlementRefund[]>();
   for (let i = 0; i < rootIds.length; i += 150) {
-    const { data, error } = await supabase
-      .from("payments")
-      .select("id, quote_id, invoice_id, amount, status, voided_at, payment_type")
-      .eq("company_id", companyId)
-      .in("quote_id", rootIds.slice(i, i + 150));
+    const ids = rootIds.slice(i, i + 150);
+    const [{ data, error }, refundsRes] = await Promise.all([
+      supabase
+        .from("payments")
+        .select("id, quote_id, invoice_id, amount, status, voided_at, payment_type")
+        .eq("company_id", companyId)
+        .in("quote_id", ids),
+      supabase
+        .from("customer_refunds")
+        .select("root_quote_id, amount, status")
+        .eq("company_id", companyId)
+        .in("root_quote_id", ids),
+    ]);
     if (error) throw error;
+    if (refundsRes.error) throw refundsRes.error;
     for (const p of data ?? []) {
       if (!p.quote_id) continue;
       const list = byQuote.get(p.quote_id) ?? [];
       list.push(p);
       byQuote.set(p.quote_id, list);
+    }
+    for (const r of refundsRes.data ?? []) {
+      const list = refundsByQuote.get(r.root_quote_id) ?? [];
+      list.push(r);
+      refundsByQuote.set(r.root_quote_id, list);
     }
   }
 
@@ -266,6 +286,8 @@ export async function fetchHomeData(companyId: string): Promise<HomeData> {
       advanceDueDate: q.advance_due_date ?? null,
       balanceDueDate: q.balance_due_date ?? null,
       payments,
+      refunds: refundsByQuote.get(q.id) ?? [],
+      retained: q.cancelled_at ? Number(q.retained_amount ?? 0) : null,
       invoice: invoice
         ? {
             id: invoice.id,
@@ -279,7 +301,20 @@ export async function fetchHomeData(companyId: string): Promise<HomeData> {
     };
   });
 
-  return { invoices, payments, collected, quotes, followUps };
+  // Completed refunds leave the cash on their completion date (D06.5); pending ones change nothing.
+  const refundedRes = await supabase
+    .from("customer_refunds")
+    .select("amount, completed_on")
+    .eq("company_id", companyId)
+    .eq("status", "completed")
+    .gte("completed_on", since);
+  if (refundedRes.error) throw refundedRes.error;
+  const refunded = (refundedRes.data ?? []).map((r) => ({
+    amount: Number(r.amount || 0),
+    at: (r.completed_on ?? "").slice(0, 10),
+  }));
+
+  return { invoices, payments, collected, refunded, quotes, followUps };
 }
 
 /** Legacy cockpit items; the shell sidebar still counts them (use `useActionList` instead). */

@@ -1,7 +1,7 @@
 // Settlement of one accepted root quote, independent of its fiscal invoice (FR-039).
 // Money owed is the contract (accepted amendments included); every payment of the root counts,
 // advances and invoice payments alike. The invoice only says whether the fiscal document exists.
-import { subtractTnd } from "@/shared/lib/money";
+import { subtractTnd, sumTnd } from "@/shared/lib/money";
 import { summarizeMoney, type MoneySummary, type PaymentLike } from "./payment-states";
 
 export type SettlementPayment = PaymentLike & {
@@ -12,6 +12,12 @@ export type SettlementPayment = PaymentLike & {
 };
 
 export type FiscalStatus = "none" | "draft" | "issued";
+
+/** customer_refunds row (I2): money paid back to the customer, never a payment. */
+export type SettlementRefund = {
+  amount: number | string | null;
+  status: string | null;
+};
 
 export type SettlementInvoice = {
   id: string;
@@ -35,6 +41,14 @@ export type QuoteSettlement = MoneySummary & {
   invoiceId: string | null;
   /** Accepted root with a contract that still needs its issued fiscal invoice. */
   invoiceRequired: boolean;
+  /** Job cancelled (cancel_job): the amount owed is the retained amount. */
+  cancelled: boolean;
+  /** Completed refunds (already deducted from `collected`). */
+  refunded: number;
+  /** Planned refunds, not yet paid back: a liability that changes no cash. */
+  refundPending: number;
+  /** Excess still to regularise: overpayment − pending refunds (same rule as refund_position). */
+  refundable: number;
 };
 
 export function fiscalStatus(invoice: SettlementInvoice | null | undefined): FiscalStatus {
@@ -61,20 +75,32 @@ export function quoteSettlement(input: {
   advanceRequested?: number | string | null;
   /** All payments of the root quote (deposits and invoice payments), any state. */
   payments: SettlementPayment[];
-  refundsCompleted?: number;
+  /** customer_refunds of the root quote, any state. */
+  refunds?: SettlementRefund[];
+  /** quotes.retained_amount when the job is cancelled (cancelled_at set), else null. */
+  retained?: number | string | null;
   invoice?: SettlementInvoice | null;
 }): QuoteSettlement {
   const fiscal = fiscalStatus(input.invoice);
-  // An issued invoice freezes the amount owed (amendments are refused after it).
-  const contract =
-    fiscal === "issued" && input.invoice?.total != null
+  const cancelled = input.retained != null;
+  // A cancelled job owes its retained amount; an issued invoice freezes the amount owed
+  // (amendments are refused after it).
+  const contract = cancelled
+    ? Number(input.retained)
+    : fiscal === "issued" && input.invoice?.total != null
       ? Number(input.invoice.total)
       : Number(input.contract || 0);
-  const requested = Number(input.advanceRequested || 0);
+  const requested = cancelled ? 0 : Number(input.advanceRequested || 0);
+  const refundsIn = (state: string) =>
+    sumTnd(
+      (input.refunds ?? []).filter((r) => r.status === state).map((r) => Number(r.amount || 0)),
+    );
+  const refunded = refundsIn("completed");
+  const refundPending = refundsIn("pending");
   const money = summarizeMoney({
     contract,
     payments: uniquePayments(input.payments),
-    refundsCompleted: input.refundsCompleted,
+    refundsCompleted: refunded,
     requested: requested || null,
   });
   const advanceCollected = Math.min(money.collected, requested);
@@ -98,7 +124,11 @@ export function quoteSettlement(input: {
       money.collected >= money.contract,
     fiscal,
     invoiceId: fiscal === "none" ? null : (input.invoice?.id ?? null),
-    invoiceRequired: accepted && root && money.contract > 0 && fiscal !== "issued",
+    invoiceRequired: !cancelled && accepted && root && money.contract > 0 && fiscal !== "issued",
+    cancelled,
+    refunded,
+    refundPending,
+    refundable: Math.max(subtractTnd(money.overpayment, refundPending), 0),
   };
 }
 
@@ -138,7 +168,7 @@ export function quoteObligation(
 ): QuoteObligation | null {
   if (s.uncovered <= 0) return null;
   const realised = ctx.workStatus === "completed" || !!ctx.fulfilled;
-  if (ctx.workStatus === "cancelled") return null;
+  if (ctx.workStatus === "cancelled" || s.cancelled) return null;
   if (ctx.promisedDate && ctx.promisedDate < ctx.today) {
     return {
       kind: "promise",

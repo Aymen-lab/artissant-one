@@ -106,6 +106,12 @@ export const DASHBOARD_COPY = {
       short: "À régulariser",
       cta: "Ouvrir le dossier",
     },
+    cancelRefund: {
+      title: "Rembourser le client",
+      detail: "Chantier annulé : montant encaissé au-delà du montant conservé, dû au client.",
+      short: "À rembourser",
+      cta: "Ouvrir le dossier",
+    },
     decision: {
       title: "Enregistrer la décision",
       amendmentTitle: "Avenant en attente de réponse",

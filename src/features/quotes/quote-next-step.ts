@@ -185,7 +185,8 @@ export function quoteStepHint(
         ? `Envoyé par ${ctx.sentBy} il y a ${ctx.sentDays ?? 0} jours. Enregistrez la réponse du client.`
         : "Enregistrez la réponse du client.";
     case "pay-advance":
-      return `Acompte demandé : ${ctx.advanceRequested} TND avant de lancer la production.`;
+      // D17.2: a recommended target, never a gate — production may start without it.
+      return `Acompte demandé : ${ctx.advanceRequested} TND, conseillé avant la production.`;
     case "stage":
       return "Faites avancer le chantier quand l'étape est terminée.";
     case "plan":

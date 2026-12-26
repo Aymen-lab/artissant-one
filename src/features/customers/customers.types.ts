@@ -73,6 +73,8 @@ export type CustomerWorkspace = {
   invoices: InvoiceRow[];
   /** Every payment of the customer, whatever its state (the tab shows rejected and corrected too). */
   payments: CustomerPayment[];
+  /** Refunds paid back to the customer (I2); completed ones reduce "Total encaissÃ©". */
+  refunds: { amount: number; status: string }[];
 };
 
 /** Quote fields used for the list figures (prototype custQuotes / custMoney). */

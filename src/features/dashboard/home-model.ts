@@ -154,6 +154,8 @@ export function quoteMoneyList(d: HomeData, today: string): QuoteMoney[] {
       quoteType: q.type,
       advanceRequested: q.advanceRequested,
       payments: q.payments ?? (q.collected ? [{ amount: q.collected, status: "collected" }] : []),
+      refunds: q.refunds,
+      retained: q.retained ?? null,
       invoice: q.invoice
         ? {
             id: q.invoice.id,
@@ -186,6 +188,7 @@ export function quoteMoneyList(d: HomeData, today: string): QuoteMoney[] {
 
 /** Facture à émettre: realised or settled root without any invoice (drafts have their own action). */
 const needsInvoice = ({ q, s }: QuoteMoney) =>
+  !s.cancelled &&
   s.fiscal === "none" &&
   !q.invoiced &&
   s.contract > 0 &&
@@ -204,21 +207,23 @@ export function buildActions(d: HomeData, today: string): HomeAction[] {
   // "rejet" action is the handling action. The obligation shows only the rest beyond them and is
   // omitted when the open rejections explain the whole amount.
   for (const { q, s, o, fu, rejectedOpen } of money) {
-    // Trop-perçu (contract lowered below collected money): a customer liability to regularise,
-    // never a collection reminder. No refund or avoir is created automatically.
-    if (s.overpayment > 0) {
+    // Trop-perçu (contract lowered below collected money) or the refundable part of a cancelled job:
+    // a customer liability to regularise, never a collection reminder. Pending refunds already
+    // reserve their part; nothing is refunded automatically.
+    if (s.refundable > 0) {
+      const R = s.cancelled ? A.cancelRefund : A.overpayment;
       out.push({
         id: `o-${q.id}`,
         kind: "overpayment",
         rank: 2,
         tone: "pending",
-        title: A.overpayment.title,
+        title: R.title,
         customer: q.customer ?? noCustomer(),
         doc: q.number,
-        detail: A.overpayment.detail,
-        short: A.overpayment.short,
-        amount: s.overpayment,
-        cta: A.overpayment.cta,
+        detail: R.detail,
+        short: R.short,
+        amount: s.refundable,
+        cta: R.cta,
         target: { to: "/quotes/$id", id: q.id, tab: "finance" },
         quote: q,
       });
@@ -505,7 +510,10 @@ export function buildMoney(d: HomeData, today: string): HomeMoney {
     const key = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}`;
     cash.push({
       m: C.months[at.getMonth()],
-      v: sumTnd(d.collected.filter((p) => p.at.startsWith(key)).map((p) => p.amount)),
+      v: subtractTnd(
+        sumTnd(d.collected.filter((p) => p.at.startsWith(key)).map((p) => p.amount)),
+        sumTnd((d.refunded ?? []).filter((r) => r.at.startsWith(key)).map((r) => r.amount)),
+      ),
       ...(i === 0 ? { current: true } : {}),
     });
   }

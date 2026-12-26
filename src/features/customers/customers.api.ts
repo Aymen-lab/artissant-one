@@ -155,7 +155,7 @@ export async function fetchCustomerListFigures(companyId: string): Promise<{
 
 /** Aggregate workspace (customer + related quotes, invoices, payments) for the detail page. */
 export async function fetchCustomerWorkspace(customerId: string): Promise<CustomerWorkspace> {
-  const [customerRes, quotesRes, invoicesRes, paymentsRes] = await Promise.all([
+  const [customerRes, quotesRes, invoicesRes, paymentsRes, refundsRes] = await Promise.all([
     supabase.from("customers").select("*").eq("id", customerId).maybeSingle(),
     supabase
       .from("quotes")
@@ -174,17 +174,20 @@ export async function fetchCustomerWorkspace(customerId: string): Promise<Custom
       .select("*, invoices(invoice_number), quotes(quote_number)")
       .eq("customer_id", customerId)
       .order("paid_at", { ascending: false }),
+    supabase.from("customer_refunds").select("amount, status").eq("customer_id", customerId),
   ]);
 
   if (customerRes.error) throw customerRes.error;
   if (quotesRes.error) throw quotesRes.error;
   if (invoicesRes.error) throw invoicesRes.error;
   if (paymentsRes.error) throw paymentsRes.error;
+  if (refundsRes.error) throw refundsRes.error;
 
   return {
     customer: (customerRes.data as Customer | null) ?? null,
     quotes: quotesRes.data ?? [],
     invoices: invoicesRes.data ?? [],
     payments: (paymentsRes.data ?? []) as unknown as CustomerPayment[],
+    refunds: refundsRes.data ?? [],
   };
 }

@@ -111,4 +111,67 @@ export const PAYMENTS_COPY = {
     immediate: "Confirmation annulée immédiatement",
     done: "Encaissement annulé",
   },
+
+  // Refunds (I2, D06.5): money paid back to the customer, never a payment and never an invoice change.
+  refunds: {
+    title: "Remboursements",
+    overpayment: "Trop-perçu",
+    cancellation: "Annulation",
+    states: { pending: "À rembourser", completed: "Remboursé", cancelled: "Annulé" } as Record<
+      string,
+      string
+    >,
+    complete: "Marquer remboursé",
+    cancel: "Annuler le remboursement",
+    cancelReason: "Motif de l'annulation",
+    completedDone: "Remboursement effectué",
+    cancelledDone: "Remboursement annulé",
+  },
+  refundForm: {
+    title: "Rembourser le client",
+    cta: "Rembourser",
+    body: (amount: string) =>
+      `À rembourser : ${amount} TND. Les factures émises ne sont pas modifiées.`,
+    amount: "Montant remboursé (TND)",
+    method: "Mode de remboursement",
+    reference: "Référence (n° de virement, de chèque…)",
+    done: "Déjà remboursé",
+    doneOn: "Remboursé le",
+    pendingHint: "Non coché : le remboursement reste « à rembourser » et ne change pas la caisse.",
+    note: "Note (optionnel)",
+    amountMissing: "Indiquez un montant.",
+    overCap: (cap: string) => `Le montant dépasse le montant à rembourser (${cap} TND).`,
+    confirm: "Enregistrer le remboursement",
+    savedPending: "Remboursement prévu",
+    savedDone: "Remboursement enregistré",
+  },
+  cancelJob: {
+    menu: "Annuler le chantier",
+    title: "Annuler le chantier ?",
+    contract: "Contrat TTC",
+    collected: "Encaissé",
+    refunded: "Déjà remboursé",
+    pending: "Chèques et traites en attente",
+    pendingBlock:
+      "Un chèque ou une traite est en attente : confirmez l'encaissement ou marquez-le rejeté avant d'annuler.",
+    invoiceBlock:
+      "Une facture existe. Abandonnez d'abord le brouillon ; une facture émise ne peut pas être annulée ici (avoir non disponible).",
+    amendmentBlock: "Un avenant est en cours : retirez-le avant d'annuler.",
+    retained: "Montant conservé par l'atelier (TND) *",
+    retainedHint:
+      "Ce que vous gardez (travail réalisé, matériel acheté…). Saisissez 0 si tout est à rembourser.",
+    retainedMissing: "Indiquez le montant conservé, même 0.",
+    retainedOver: (max: string) => `Le montant conservé ne peut pas dépasser ${max} TND.`,
+    refundable: "À rembourser au client",
+    reason: "Motif de l'annulation *",
+    reasonMissing: "Indiquez le motif.",
+    date: "Date d'annulation",
+    after:
+      "Le chantier est fermé : plus de paiement, de facture ni d'avenant. Le remboursement se fait ensuite depuis Finance.",
+    confirm: "Annuler le chantier",
+    back: "Retour",
+    done: "Chantier annulé",
+    banner: (date: string, reason: string) => `Chantier annulé le ${date} · ${reason}`,
+    bannerRetained: (amount: string) => `Montant conservé : ${amount} TND`,
+  },
 } as const;

@@ -65,6 +65,8 @@ export const INVOICES_COPY = {
     totalInvoice: "Total facture",
     alreadyCollected: "Déjà encaissé",
     overpayment: "Trop-perçu (dû au client)",
+    refundPlanned: "Remboursement prévu",
+    refunded: "Remboursé au client",
     pending: "En attente",
     uncovered: "Non couvert",
     rest: "Reste à payer",

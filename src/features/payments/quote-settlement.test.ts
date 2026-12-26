@@ -163,3 +163,66 @@ describe("quoteObligation", () => {
     expect(quoteObligation(rest, { today, workStatus: "completed" })).toBeNull();
   });
 });
+
+describe("refunds and cancellation (I2)", () => {
+  it("a pending refund reserves part of the trop-perçu without changing cash", () => {
+    const s = quoteSettlement({
+      contract: 595,
+      payments: [pay(1190, "collected")],
+      refunds: [{ amount: 200, status: "pending" }],
+    });
+    expect(s).toMatchObject({
+      collected: 1190,
+      overpayment: 595,
+      refundPending: 200,
+      refundable: 395,
+    });
+  });
+
+  it("a completed refund leaves the cash; cancelled refunds count for nothing", () => {
+    const s = quoteSettlement({
+      contract: 595,
+      payments: [pay(1190, "collected")],
+      refunds: [
+        { amount: 595, status: "completed" },
+        { amount: 50, status: "cancelled" },
+      ],
+    });
+    expect(s).toMatchObject({
+      collected: 595,
+      overpayment: 0,
+      refunded: 595,
+      refundable: 0,
+      settled: true,
+    });
+  });
+
+  it("a cancelled job owes only its retained amount: no advance, no obligation, no invoice", () => {
+    const s = quoteSettlement({
+      contract: 1190,
+      advanceRequested: 595,
+      payments: [pay(300, "collected")],
+      retained: 100,
+    });
+    expect(s).toMatchObject({
+      cancelled: true,
+      contract: 100,
+      uncovered: 0,
+      overpayment: 200,
+      refundable: 200,
+      advanceMissing: 0,
+      invoiceRequired: false,
+    });
+    expect(quoteObligation(s, { today })).toBeNull();
+  });
+
+  it("a cancelled job with nothing retained and everything refunded owes nothing", () => {
+    const s = quoteSettlement({
+      contract: 1190,
+      payments: [pay(300, "collected")],
+      refunds: [{ amount: 300, status: "completed" }],
+      retained: 0,
+    });
+    expect(s).toMatchObject({ collected: 0, refundable: 0, uncovered: 0 });
+  });
+});

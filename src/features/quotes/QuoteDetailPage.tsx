@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
+  Ban,
   Banknote,
   CircleCheck,
   CircleX,
@@ -43,6 +44,11 @@ import { PaymentDialog } from "@/features/payments/PaymentDialog";
 import { PaymentRows } from "@/features/payments/PaymentHistory";
 import { methodLabel } from "@/features/payments/payment-states";
 import { quoteObligation, quoteSettlement } from "@/features/payments/quote-settlement";
+import { fetchQuoteRefunds } from "@/features/payments/refunds.api";
+import { RefundDialog } from "@/features/payments/RefundDialog";
+import { RefundRows } from "@/features/payments/RefundRows";
+import { CancelJobDialog } from "@/features/payments/CancelJobDialog";
+import { PAYMENTS_COPY } from "@/features/payments/payments.copy";
 import { RelanceDrawer } from "@/features/follow-ups/RelanceDrawer";
 import {
   calculateInvoiceFinancialSummary,
@@ -140,6 +146,8 @@ export function QuoteDetailPage({ id }: { id: string }) {
   });
   const [printing, setPrinting] = useState(false);
   const [relanceOpen, setRelanceOpen] = useState(false);
+  const [refundOpen, setRefundOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [dueEdit, setDueEdit] = useState<{ advance: string; balance: string } | null>(null);
   const [dueBusy, setDueBusy] = useState(false);
   const close = () => setDrawer(null);
@@ -162,6 +170,11 @@ export function QuoteDetailPage({ id }: { id: string }) {
     queryKey: ["quote-payments", id, invoice?.id ?? null],
     enabled: isRoot,
     queryFn: () => fetchQuotePayments(id, invoice?.id),
+  });
+  const { data: refunds = [] } = useQuery({
+    queryKey: ["quote-refunds", id],
+    enabled: isRoot && q?.status === "accepted",
+    queryFn: () => fetchQuoteRefunds(id),
   });
   const { data: history } = useQuery({
     queryKey: ["quote-revisions", id],
@@ -224,6 +237,8 @@ export function QuoteDetailPage({ id }: { id: string }) {
       quoteType: q.quote_type,
       advanceRequested: advReq,
       payments,
+      refunds,
+      retained: q.cancelled_at ? q.retained_amount : null,
       invoice: invoice
         ? {
             id: invoice.id,
@@ -279,6 +294,16 @@ export function QuoteDetailPage({ id }: { id: string }) {
     if (fulfilment) caps.canCompleteWork = false;
     if (openAm || finalIssued) caps.canCreateAmendment = false;
     if (openAm) caps.canCreateInvoice = false;
+    // A cancelled job is closed (cancel_job): no payment, invoice, amendment or work change.
+    if (money.cancelled) {
+      caps.canRecordDeposit = false;
+      caps.canRecordPayment = false;
+      caps.canCreateAmendment = false;
+      caps.canCreateInvoice = false;
+      caps.canCompleteWork = false;
+      caps.canChangeWorkStatus = false;
+      caps.canCreateDeliveryNote = false;
+    }
     const stage = quoteStage({
       status,
       workStatus: work,
@@ -342,8 +367,9 @@ export function QuoteDetailPage({ id }: { id: string }) {
           )
         : 0,
       latestFollowUp,
+      cancelled: money.cancelled,
     };
-  }, [q, data, amendments, payments, history, fulfilment, invoice, role, followUps]);
+  }, [q, data, amendments, payments, refunds, history, fulfilment, invoice, role, followUps]);
 
   const customer: DocTarget["customer"] = {
     name: q?.customers?.name ?? "",
@@ -421,6 +447,9 @@ export function QuoteDetailPage({ id }: { id: string }) {
           ? [{ label: D.menu.amend, icon: GitBranch, onClick: () => setDrawer({ kind: "amend" }) }]
           : []),
         { label: D.menu.print, icon: Printer, onClick: () => setPrinting(true) },
+        ...(m && m.status === "accepted" && !m.cancelled && can("job.cancel")
+          ? [{ label: PAYMENTS_COPY.cancelJob.menu, icon: Ban, onClick: () => setCancelOpen(true) }]
+          : []),
         ...(canArchive
           ? [
               {
@@ -664,10 +693,11 @@ export function QuoteDetailPage({ id }: { id: string }) {
     <div className="mcard card-pad">
       <div className="card-h">
         <h2>{D.money.title}</h2>
-        <span className="muted">{D.money.contract}</span>
+        <span className="muted">{m.cancelled ? D.money.retained : D.money.contract}</span>
       </div>
       <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-.02em" }} className="num">
-        <Money value={m.contract} />
+        {/* A cancelled job owes only its retained amount (cancel_job). */}
+        <Money value={m.cancelled ? money.contract : m.contract} />
       </div>
       <div className="moneybar" aria-hidden="true">
         <i style={{ flex: money.collected || 0.0001, background: "var(--in)" }} />
@@ -704,7 +734,19 @@ export function QuoteDetailPage({ id }: { id: string }) {
           <b className="num">{tnd(money.overpayment)}</b>
         </div>
       )}
-      {m.advReq > 0 && (
+      {money.refunded > 0 && (
+        <div className="mrow">
+          <span>{D.money.refunded}</span>
+          <b className="num">− {tnd(money.refunded)}</b>
+        </div>
+      )}
+      {money.refundPending > 0 && (
+        <div className="mrow">
+          <span>{D.money.refundPending}</span>
+          <b className="num">{tnd(money.refundPending)}</b>
+        </div>
+      )}
+      {m.advReq > 0 && !m.cancelled && (
         <div
           className="mrow"
           style={{ borderTop: "1px solid var(--line-2)", marginTop: 6, paddingTop: 10 }}
@@ -1070,6 +1112,11 @@ export function QuoteDetailPage({ id }: { id: string }) {
             <div className="card-h">
               <h2>{D.finance.payments}</h2>
               <div className="head-actions">
+                {money.refundable > 0 && can("refund.create") && (
+                  <button type="button" className="btn" onClick={() => setRefundOpen(true)}>
+                    {PAYMENTS_COPY.refundForm.cta}
+                  </button>
+                )}
                 {m.obligation && can("followup.manage") && (
                   <button type="button" className="btn" onClick={() => setRelanceOpen(true)}>
                     <MessageCircle className="i" aria-hidden="true" />
@@ -1100,11 +1147,12 @@ export function QuoteDetailPage({ id }: { id: string }) {
               onChanged={refresh}
               emptyText={D.finance.noPayments}
             />
+            <RefundRows refunds={refunds} canManage={can("refund.complete")} onChanged={refresh} />
           </div>
         </div>
         <div className="stack">
           {moneyCard}
-          {m.status === "accepted" && !m.archived && can("payment.record") && (
+          {m.status === "accepted" && !m.archived && !m.cancelled && can("payment.record") && (
             <div className="mcard card-pad">
               <div className="card-h">
                 <h2>{D.finance.deadlines}</h2>
@@ -1169,6 +1217,12 @@ export function QuoteDetailPage({ id }: { id: string }) {
                 </button>
               )}
             </div>
+          )}
+          {m.status === "accepted" && !m.cancelled && can("job.cancel") && (
+            <button type="button" className="btn" onClick={() => setCancelOpen(true)}>
+              <Ban className="i" aria-hidden="true" />
+              {PAYMENTS_COPY.cancelJob.menu}
+            </button>
           )}
           <div className="mcard card-pad">
             <div className="card-h">
@@ -1263,11 +1317,18 @@ export function QuoteDetailPage({ id }: { id: string }) {
               {D.send}
             </button>
           )}
-          {n.allowed && (
-            <button type="button" className="btn btn-dark" onClick={runNext}>
-              {n.label}
-            </button>
-          )}
+          {m.cancelled
+            ? money.refundable > 0 &&
+              can("refund.create") && (
+                <button type="button" className="btn btn-dark" onClick={() => setRefundOpen(true)}>
+                  {PAYMENTS_COPY.refundForm.title}
+                </button>
+              )
+            : n.allowed && (
+                <button type="button" className="btn btn-dark" onClick={runNext}>
+                  {n.label}
+                </button>
+              )}
         </div>
       </div>
       <div className="steps" aria-label={D.steps}>
@@ -1282,6 +1343,20 @@ export function QuoteDetailPage({ id }: { id: string }) {
           </div>
         ))}
       </div>
+      {m.cancelled && (
+        <div className="banner warn" role="status">
+          <Ban className="i" aria-hidden="true" />
+          <div className="grow">
+            <b>
+              {PAYMENTS_COPY.cancelJob.banner(
+                dfmt(q.cancellation_date),
+                q.cancellation_reason ?? "",
+              )}
+            </b>{" "}
+            {PAYMENTS_COPY.cancelJob.bannerRetained(tnd(q.retained_amount))}
+          </div>
+        </div>
+      )}
       {openAm && (
         <div className="banner info">
           <GitBranch className="i" aria-hidden="true" />
@@ -1467,6 +1542,21 @@ export function QuoteDetailPage({ id }: { id: string }) {
         onOpenChange={(o) => !o && close()}
         defaultAddress={q.installation_address || c.address}
       />
+      <RefundDialog
+        quoteId={id}
+        open={refundOpen}
+        onOpenChange={setRefundOpen}
+        onSuccess={refresh}
+      />
+      <CancelJobDialog
+        quoteId={id}
+        contract={m.contract}
+        hasInvoice={!!invoice}
+        openAmendment={!!m.openAm}
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        onDone={refresh}
+      />
       <PaymentDialog
         deposit={
           pay.kind === "deposit"
@@ -1602,6 +1692,21 @@ function eventItem(e: TimelineEvent, amendment: boolean): EventItem | null {
     case "payment_reversed":
     case "payment_voided":
       return { ...base, what: D.ev.corrected, detail: amount, icon: RotateCcw };
+    case "overpayment_recorded":
+      return {
+        ...base,
+        what: D.ev.overpayment,
+        detail: md.overpayment != null ? `${tnd(md.overpayment)} TND` : "",
+        icon: Banknote,
+      };
+    case "refund_recorded":
+      return { ...base, what: D.ev.refundPlanned, detail: amount, icon: Banknote };
+    case "refund_completed":
+      return { ...base, what: D.ev.refunded, detail: amount, icon: Banknote };
+    case "refund_cancelled":
+      return { ...base, what: D.ev.refundCancelled, detail: md.reason ?? amount, icon: RotateCcw };
+    case "job_cancelled":
+      return { ...base, what: D.ev.cancelled, detail: md.reason ?? "", icon: Ban };
     default:
       return null;
   }

@@ -1,5 +1,5 @@
 import type { ContactCustomer, FollowUpRow } from "@/features/follow-ups/follow-ups.types";
-import type { SettlementPayment } from "@/features/payments/quote-settlement";
+import type { SettlementPayment, SettlementRefund } from "@/features/payments/quote-settlement";
 
 export type OverdueInvoiceItem = {
   id: string;
@@ -114,6 +114,10 @@ export type HomeQuote = {
   balanceDueDate?: string | null;
   /** Accepted roots: every payment of the root quote, any state (settlement input). */
   payments?: SettlementPayment[];
+  /** Accepted roots: customer refunds of the root quote, any state (I2). */
+  refunds?: SettlementRefund[];
+  /** Cancelled job (cancel_job): the retained amount, else null. */
+  retained?: number | null;
   /** Accepted roots: the active (non-cancelled) invoice, draft or issued. */
   invoice?: {
     id: string;
@@ -131,6 +135,8 @@ export type HomeData = {
   payments: HomePayment[];
   /** Collected money of the last six months, dated by collection. */
   collected: { amount: number; at: string }[];
+  /** Completed refunds of the last six months, dated by completion: they reduce cash (D06.5). */
+  refunded?: { amount: number; at: string }[];
   quotes: HomeQuote[];
   followUps: FollowUpRow[];
 };
