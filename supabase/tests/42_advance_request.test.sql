@@ -9,7 +9,7 @@ select set_config('t42.none', (public.create_quote_with_lines(tests.id('company_
   0, 0, 0, 19, null, 'initial', null, '[{"unit":"piece","quantity":1,"unit_price":1000}]'::jsonb)).id::text, true);
 select is((select concat_ws('|', advance_request_mode, coalesce(advance_request_value::text, '<null>'), coalesce(advance_request_amount::text, '<null>'))
              from public.quotes where id = current_setting('t42.none')::uuid),
-  'none|<null>|<null>', 'no advance request by default');
+  'percent|50.000|595.000', 'a 50 % advance request by default (settlement decoupling)');
 
 select set_config('t42.pct', (public.create_quote_with_lines(tests.id('company_a'), tests.id('customer_a'), 'Acompte 30 %', null, null,
   0, 0, 0, 19, null, 'initial', null, '[{"unit":"piece","quantity":1,"unit_price":1000}]'::jsonb,

@@ -85,6 +85,22 @@ export const FOLLOW_UPS_COPY = {
       final: (no: string, amount: string, late: number, company: string) =>
         `Bonjour, malgré nos relances, la facture ${no} (${amount} TND) reste impayée après ${late} jours. Sans règlement sous 5 jours, nous serons contraints d'engager une procédure. ${company}`.trim(),
     },
+    /** Relance on a quote before its invoice is issued (acompte, solde, engagement). */
+    subject: {
+      advance: (no: string) => `l'acompte du devis ${no}`,
+      balance: (no: string) => `le solde du devis ${no}`,
+      promise: (no: string) => `le règlement promis du devis ${no}`,
+    },
+    quoteTemplates: {
+      friendly: (subject: string, amount: string, due: string | null, company: string) =>
+        `Bonjour, nous espérons que tout va bien. Petit rappel : ${subject} (${amount} TND) reste à régler${due ? `, échéance le ${due}` : ""}. Merci de nous indiquer la date de règlement prévue. ${company}`.trim(),
+      firm: (subject: string, amount: string, late: number, company: string) =>
+        `Bonjour, ${subject} (${amount} TND) reste à régler${late > 0 ? ` avec ${late} jours de retard` : ""}. Merci de procéder au règlement cette semaine ou de nous appeler. ${company}`.trim(),
+      final: (subject: string, amount: string, late: number, company: string) =>
+        `Bonjour, malgré nos relances, ${subject} (${amount} TND) reste impayé${late > 0 ? ` après ${late} jours` : ""}. Sans règlement sous 5 jours, nous serons contraints d'engager une procédure. ${company}`.trim(),
+    },
+    deadline: "Échéance",
+    noDeadline: "Sans échéance",
   },
   contact: {
     title: "Contact effectué ?",

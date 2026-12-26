@@ -120,7 +120,7 @@ export function summarizeMoney(input: {
 
 export type AdvanceRequestMode = "none" | "fixed" | "percent";
 
-/** FR-021/FR-022: an optional advance request, off by default; never a payment by itself. */
+/** FR-021/FR-022: an advance request (50 % on a new quote, D17.1); never a payment by itself. */
 export function advanceRequestAmount(input: {
   mode: AdvanceRequestMode;
   value: number;

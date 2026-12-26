@@ -1,4 +1,5 @@
 import type { ContactCustomer, FollowUpRow } from "@/features/follow-ups/follow-ups.types";
+import type { SettlementPayment } from "@/features/payments/quote-settlement";
 
 export type OverdueInvoiceItem = {
   id: string;
@@ -105,8 +106,23 @@ export type HomeQuote = {
   fulfilment: { kind: string; date: string } | null;
   /** A non-cancelled invoice (draft or issued) exists for this quote. */
   invoiced: boolean;
-  /** Collected money on this quote (advances), for "À facturer". */
+  /** Collected money on this quote (advances and invoice payments). */
   collected: number;
+  /** Accepted roots: requested advance and payment deadlines (quotes.advance_due_date, …). */
+  advanceRequested?: number;
+  advanceDueDate?: string | null;
+  balanceDueDate?: string | null;
+  /** Accepted roots: every payment of the root quote, any state (settlement input). */
+  payments?: SettlementPayment[];
+  /** Accepted roots: the active (non-cancelled) invoice, draft or issued. */
+  invoice?: {
+    id: string;
+    number: string | null;
+    issueState: string;
+    dueDate: string | null;
+    total: number;
+    issuedAt: string | null;
+  } | null;
 };
 
 export type HomeData = {

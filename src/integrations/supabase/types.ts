@@ -1,10 +1,4 @@
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[];
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   // Allows to automatically instantiate createClient with right options
@@ -1789,12 +1783,14 @@ export type Database = {
       quotes: {
         Row: {
           accepted_revision_id: string | null;
+          advance_due_date: string | null;
           advance_request_amount: number | null;
           advance_request_mode: string;
           advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
+          balance_due_date: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -1832,12 +1828,14 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           accepted_revision_id?: string | null;
+          advance_due_date?: string | null;
           advance_request_amount?: number | null;
           advance_request_mode?: string;
           advance_request_value?: number | null;
           archive_reason?: string | null;
           archived_at?: string | null;
           archived_by?: string | null;
+          balance_due_date?: string | null;
           company_id: string;
           conditions?: string | null;
           created_at?: string;
@@ -1874,12 +1872,14 @@ export type Database = {
         };
         Update: {
           accepted_revision_id?: string | null;
+          advance_due_date?: string | null;
           advance_request_amount?: number | null;
           advance_request_mode?: string;
           advance_request_value?: number | null;
           archive_reason?: string | null;
           archived_at?: string | null;
           archived_by?: string | null;
+          balance_due_date?: string | null;
           company_id?: string;
           conditions?: string | null;
           created_at?: string;
@@ -2283,20 +2283,20 @@ export type Database = {
     Views: {
       v_payment_effects: {
         Row: {
-          amount: number;
+          amount: number | null;
           collected_amount: number | null;
           collected_at: string | null;
-          company_id: string;
-          customer_id: string;
+          company_id: string | null;
+          customer_id: string | null;
           expected_collection_date: string | null;
-          id: string;
+          id: string | null;
           invoice_id: string | null;
-          method: string;
-          paid_at: string;
-          payment_type: string;
+          method: string | null;
+          paid_at: string | null;
+          payment_type: string | null;
           pending_amount: number | null;
           quote_id: string | null;
-          status: string;
+          status: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -2437,12 +2437,14 @@ export type Database = {
         Args: { p_quote_id: string; p_reason?: string };
         Returns: {
           accepted_revision_id: string | null;
+          advance_due_date: string | null;
           advance_request_amount: number | null;
           advance_request_mode: string;
           advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
+          balance_due_date: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -2689,12 +2691,14 @@ export type Database = {
         Args: { p_root_quote_id: string };
         Returns: {
           accepted_revision_id: string | null;
+          advance_due_date: string | null;
           advance_request_amount: number | null;
           advance_request_mode: string;
           advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
+          balance_due_date: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -2928,12 +2932,14 @@ export type Database = {
         };
         Returns: {
           accepted_revision_id: string | null;
+          advance_due_date: string | null;
           advance_request_amount: number | null;
           advance_request_mode: string;
           advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
+          balance_due_date: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -3682,10 +3688,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      redeem_subscription_promotion: {
-        Args: { p_code: string };
-        Returns: Json;
-      };
+      redeem_subscription_promotion: { Args: { p_code: string }; Returns: Json };
       reject_payment: {
         Args: {
           p_payment_id: string;
@@ -3880,6 +3883,63 @@ export type Database = {
         };
         Returns: string;
       };
+      set_quote_payment_deadlines: {
+        Args: {
+          p_advance_due_date: string;
+          p_balance_due_date: string;
+          p_quote_id: string;
+        };
+        Returns: {
+          accepted_revision_id: string | null;
+          advance_due_date: string | null;
+          advance_request_amount: number | null;
+          advance_request_mode: string;
+          advance_request_value: number | null;
+          archive_reason: string | null;
+          archived_at: string | null;
+          archived_by: string | null;
+          balance_due_date: string | null;
+          company_id: string;
+          conditions: string | null;
+          created_at: string;
+          created_by: string | null;
+          current_contract_amount: number | null;
+          current_revision_id: string | null;
+          customer_id: string;
+          customer_notes: string | null;
+          discount: number;
+          id: string;
+          installation: number;
+          installation_address: string | null;
+          internal_notes: string | null;
+          internal_site_notes: string | null;
+          parent_quote_id: string | null;
+          planned_installation_date: string | null;
+          project_label: string | null;
+          project_name: string | null;
+          quote_number: string;
+          quote_type: string;
+          rounding_contract_version: string | null;
+          site_contact_name: string | null;
+          site_contact_phone: string | null;
+          status: Database["public"]["Enums"]["quote_status"];
+          subtotal: number;
+          tax_amount: number;
+          tax_base: number | null;
+          tax_rate: number;
+          total: number;
+          transport: number;
+          updated_at: string;
+          valid_until: string | null;
+          work_status: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "quotes";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       set_quote_work_status: {
         Args: {
           p_planned_installation_date?: string;
@@ -3888,12 +3948,14 @@ export type Database = {
         };
         Returns: {
           accepted_revision_id: string | null;
+          advance_due_date: string | null;
           advance_request_amount: number | null;
           advance_request_mode: string;
           advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
+          balance_due_date: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -3939,12 +4001,14 @@ export type Database = {
         Args: { p_quote_id: string };
         Returns: {
           accepted_revision_id: string | null;
+          advance_due_date: string | null;
           advance_request_amount: number | null;
           advance_request_mode: string;
           advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
+          balance_due_date: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -4155,12 +4219,14 @@ export type Database = {
         };
         Returns: {
           accepted_revision_id: string | null;
+          advance_due_date: string | null;
           advance_request_amount: number | null;
           advance_request_mode: string;
           advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
+          balance_due_date: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -4253,12 +4319,14 @@ export type Database = {
         Args: { p_amendment_id: string; p_reason?: string };
         Returns: {
           accepted_revision_id: string | null;
+          advance_due_date: string | null;
           advance_request_amount: number | null;
           advance_request_mode: string;
           advance_request_value: number | null;
           archive_reason: string | null;
           archived_at: string | null;
           archived_by: string | null;
+          balance_due_date: string | null;
           company_id: string;
           conditions: string | null;
           created_at: string;
@@ -4305,13 +4373,7 @@ export type Database = {
       app_role: "owner" | "admin" | "sales";
       customer_status: "lead" | "active" | "inactive";
       followup_priority: "high" | "medium" | "low";
-      followup_status:
-        | "new"
-        | "waiting"
-        | "promise"
-        | "partial"
-        | "escalated"
-        | "closed";
+      followup_status: "new" | "waiting" | "promise" | "partial" | "escalated" | "closed";
       invoice_status: "unpaid" | "partial" | "paid" | "overdue";
       pricing_unit: "m2" | "ml" | "piece" | "forfait";
       product_type:
@@ -4334,10 +4396,7 @@ export type Database = {
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<
-  keyof Database,
-  "public"
->];
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">];
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
@@ -4358,10 +4417,8 @@ export type Tables<
     }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
         Row: infer R;
       }
       ? R
@@ -4461,14 +4518,7 @@ export const Constants = {
       app_role: ["owner", "admin", "sales"],
       customer_status: ["lead", "active", "inactive"],
       followup_priority: ["high", "medium", "low"],
-      followup_status: [
-        "new",
-        "waiting",
-        "promise",
-        "partial",
-        "escalated",
-        "closed",
-      ],
+      followup_status: ["new", "waiting", "promise", "partial", "escalated", "closed"],
       invoice_status: ["unpaid", "partial", "paid", "overdue"],
       pricing_unit: ["m2", "ml", "piece", "forfait"],
       product_type: [

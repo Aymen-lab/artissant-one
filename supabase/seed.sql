@@ -163,7 +163,7 @@ begin
   );
   update public.companies
      set tax_id = '0000001/A/M/000', legal_name = name, default_tax = 19,
-         payment_terms = 'Acompte 30 % à la commande, solde à la livraison'
+         payment_terms = 'Solde à la livraison'
    where id = company_a;
   perform pg_temp.add_member(a_owner, a_admin, company_a, 'admin');
   perform pg_temp.add_member(a_owner, a_sales, company_a, 'sales');

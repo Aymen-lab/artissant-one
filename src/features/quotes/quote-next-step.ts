@@ -26,17 +26,21 @@ export function quoteListState(
 // Permissions mirror next-action.ts: a step the role may not run is returned with `allowed: false`
 // and never replaced by a lower-priority one.
 
-/** Prototype work stages of an accepted quote (D.STAGES). */
-export type QuoteStage = "start" | "prod" | "ready" | "planned" | "done" | "invoiced";
+/** Prototype work stages of an accepted quote (D.STAGES), plus "settled" (Soldé). */
+export type QuoteStage = "start" | "prod" | "ready" | "planned" | "done" | "invoiced" | "settled";
 
 export function quoteStage(input: {
   status: string;
   workStatus?: string | null;
+  /** An issued (fiscal) invoice exists. */
   hasInvoice: boolean;
+  /** The quote settlement is complete (collected ≥ contract, nothing pending). */
+  settled?: boolean;
 }): QuoteStage | null {
   if (input.status !== "accepted") return null;
   const work = normalizeWorkStatus(input.workStatus);
-  if (work === "completed") return input.hasInvoice ? "invoiced" : "done";
+  if (work === "completed")
+    return input.settled ? "settled" : input.hasInvoice ? "invoiced" : "done";
   if (work === "in_production" || work === "materials_purchase") return "prod";
   if (work === "ready") return "ready";
   if (work === "installation_scheduled") return "planned";
@@ -106,6 +110,12 @@ export type QuoteNextStepInput = {
   advanceRequested?: number | null;
   /** Advances recorded and not rejected or corrected (collected + pending). */
   advanceRecorded?: number;
+  /**
+   * Quote settlement (quote-settlement.ts). When given, the payment steps follow it rather than
+   * the invoice balance: pending cheques/traites are not "to collect".
+   */
+  uncovered?: number;
+  settled?: boolean;
   role: AppRole | null;
 };
 
@@ -130,13 +140,15 @@ export function quoteNextStep(input: QuoteNextStepInput): QuoteNextStep {
   const f = input.invoice;
   if (f) {
     if (f.issue_state === "draft") return step("open-invoice", role, { invoiceId: f.id });
-    if (Number(f.balance ?? 0) > 0) return step("pay-invoice", role, { invoiceId: f.id });
+    if (Number(input.uncovered ?? f.balance ?? 0) > 0)
+      return step("pay-invoice", role, { invoiceId: f.id });
     return step("open-invoice", role, { invoiceId: f.id, label: "Voir la facture" });
   }
   const stage = quoteStage({
     status: input.status,
     workStatus: input.workStatus,
     hasInvoice: false,
+    settled: input.settled,
   });
   const req = Number(input.advanceRequested ?? 0);
   if (req > 0 && (input.advanceRecorded ?? 0) < req && stage === "start")
@@ -145,7 +157,8 @@ export function quoteNextStep(input: QuoteNextStepInput): QuoteNextStep {
   if (stage === "prod") return step("stage", role, { to: "ready", label: "Marquer comme prêt" });
   if (stage === "ready") return step("plan", role);
   if (stage === "planned") return step("fulfil", role);
-  if (stage === "done") return step("prepare-invoice", role);
+  // Realised without an issued invoice: "Facture à émettre", settled or not.
+  if (stage === "done" || stage === "settled") return step("prepare-invoice", role);
   return { ...step("none", role), allowed: false };
 }
 
@@ -159,6 +172,7 @@ export function quoteStepHint(
     advanceRequested?: string;
     fulfilment?: string | null;
     invoiceRest?: string;
+    settled?: boolean;
   },
 ) {
   if (ctx.archived) return NEXT_STEP_TEXT.archived;
@@ -179,9 +193,11 @@ export function quoteStepHint(
     case "fulfil":
       return "Une fois livré ou posé, enregistrez la réalisation pour préparer la facture.";
     case "prepare-invoice":
-      return `${ctx.fulfilment || "Réalisé"}. La facture finale peut être préparée.`;
+      return ctx.settled
+        ? "Soldé. La facture finale reste à émettre."
+        : `${ctx.fulfilment || "Réalisé"}. La facture finale peut être préparée.`;
     case "open-invoice":
-      return "La facture est prête à être vérifiée.";
+      return ctx.settled ? "Soldé." : "La facture est prête à être vérifiée.";
     case "pay-invoice":
       return `Reste ${ctx.invoiceRest} TND à encaisser sur la facture.`;
     case "open-amendment":

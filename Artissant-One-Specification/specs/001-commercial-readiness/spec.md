@@ -204,7 +204,7 @@ The owner sees urgent, upcoming and routine work with four reconciled KPIs and o
 - **FR-018**: Quote totals MUST use one verified calculation and TND rounding contract across preview, persistence, acceptance, invoice and correction.
 - **FR-019**: A quote MUST support fixed discount, accessory transport, accessory installation, one document VAT rate and optional advance request.
 - **FR-020**: VAT MUST default from company settings and MUST NOT be hardcoded; unsupported mixed-rate transactions MUST be blocked before issuance.
-- **FR-021**: An advance request MUST be disabled by default and support either fixed TND or percentage of total TTC.
+- **FR-021**: An advance request ~~MUST be disabled by default and~~ MUST default to 50 % of total TTC on a new initial quote (D17.1), can be changed or removed per quote, and must support either fixed TND or percentage of total TTC. It is a recommended payment target and never blocks production (D17.2).
 - **FR-022**: Percentage requests MUST recalculate with draft TTC; fixed requests MUST remain unchanged subject to validation; accepted terms MUST be preserved.
 - **FR-023**: A request MUST have no cash, balance or KPI effect until a payment is recorded.
 - **FR-024**: Quotes MUST store and display a structured validity date.

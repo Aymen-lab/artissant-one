@@ -241,6 +241,15 @@ export function InvoiceDetailPage({ id }: { id: string }) {
         </span>
         <b className="num">{tnd(money.uncovered)}</b>
       </div>
+      {money.overpayment > 0 && (
+        <div className="mrow">
+          <span>
+            <i className="dot" style={{ background: "var(--pend-mark)" }} />
+            {C.overpayment}
+          </span>
+          <b className="num">{tnd(money.overpayment)}</b>
+        </div>
+      )}
       <div
         className="mrow"
         style={{ borderTop: "1px solid var(--line)", marginTop: 6, paddingTop: 10 }}
@@ -510,13 +519,16 @@ export function InvoiceDetailPage({ id }: { id: string }) {
         <RelanceDrawer
           open={relanceOpen}
           onOpenChange={setRelanceOpen}
-          invoice={{
-            id: inv.id,
+          target={{
+            quoteId: inv.quote_id ?? null,
+            invoiceId: inv.id,
             number: no,
             customer: { ...cust, name },
-            rest: money.rest,
+            // Pending cheques and traites already cover their share: relance the uncovered rest.
+            rest: money.uncovered,
             dueDate: inv.due_date,
             issuedAt: inv.issued_at,
+            kind: "invoice",
           }}
           latest={followup}
           companyId={cid}

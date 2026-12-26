@@ -1,5 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import { fetchFollowUps } from "@/features/follow-ups/follow-ups.api";
+import { paymentState } from "@/features/payments/payment-states";
+import type { SettlementPayment } from "@/features/payments/quote-settlement";
+import { sumTnd } from "@/shared/lib/money";
 import type {
   DashboardActions,
   DeliveryInvoiceActionItem,
@@ -77,11 +80,12 @@ export async function fetchHomeData(companyId: string): Promise<HomeData> {
       supabase
         .from("quotes")
         .select(
-          `id, quote_number, status, quote_type, parent_quote_id, total, current_contract_amount, work_status, created_at, ${CUSTOMER}, invoices!invoices_quote_id_fkey(id, cancelled_at), quote_revisions!quote_revisions_quote_id_fkey(revision_no, status, communicated_on, communicated_method), quote_fulfilments(kind, business_date, voided_at)`,
+          `id, quote_number, status, quote_type, parent_quote_id, total, current_contract_amount, work_status, created_at, advance_request_amount, advance_due_date, balance_due_date, ${CUSTOMER}, invoices!invoices_quote_id_fkey(id, invoice_number, issue_state, due_date, total, issued_at, cancelled_at), quote_revisions!quote_revisions_quote_id_fkey(revision_no, status, communicated_on, communicated_method), quote_fulfilments(kind, business_date, voided_at)`,
         )
         .eq("company_id", companyId)
         .is("archived_at", null)
-        .or("status.in.(sent,follow_up),and(status.eq.accepted,work_status.eq.completed)"),
+        // Every accepted quote whose work is not cancelled: its money is owed until settled.
+        .or("status.in.(sent,follow_up),and(status.eq.accepted,work_status.neq.cancelled)"),
       fetchFollowUps(companyId),
     ],
   );
@@ -177,8 +181,22 @@ export async function fetchHomeData(companyId: string): Promise<HomeData> {
     current_contract_amount: number | null;
     work_status: string;
     created_at: string;
+    advance_request_amount: number | null;
+    // Not yet in the generated DB types (columns landing with set_quote_payment_deadlines).
+    advance_due_date?: string | null;
+    balance_due_date?: string | null;
     customers: RawCustomer;
-    invoices: { id: string; cancelled_at: string | null }[] | null;
+    invoices:
+      | {
+          id: string;
+          invoice_number: string | null;
+          issue_state: string;
+          due_date: string | null;
+          total: number;
+          issued_at: string | null;
+          cancelled_at: string | null;
+        }[]
+      | null;
     quote_revisions:
       | {
           revision_no: number;
@@ -191,21 +209,24 @@ export async function fetchHomeData(companyId: string): Promise<HomeData> {
   };
   const rawQuotes = (quotesRes.data ?? []) as unknown as RawQuote[];
 
-  // "À facturer": collected advances on the realised, not yet invoiced root quotes.
-  const doneIds = rawQuotes
+  // Every payment of the accepted root quotes, any state: their settlement (quote-settlement.ts).
+  // Invoice payments carry the root quote_id, advances too.
+  const rootIds = rawQuotes
     .filter((q) => q.status === "accepted" && q.quote_type !== "amendment")
     .map((q) => q.id);
-  const advances = new Map<string, number>();
-  if (doneIds.length) {
+  const byQuote = new Map<string, SettlementPayment[]>();
+  for (let i = 0; i < rootIds.length; i += 150) {
     const { data, error } = await supabase
       .from("payments")
-      .select("quote_id, amount")
+      .select("id, quote_id, invoice_id, amount, status, voided_at, payment_type")
       .eq("company_id", companyId)
-      .eq("status", "collected")
-      .in("quote_id", doneIds);
+      .in("quote_id", rootIds.slice(i, i + 150));
     if (error) throw error;
     for (const p of data ?? []) {
-      if (p.quote_id) advances.set(p.quote_id, (advances.get(p.quote_id) ?? 0) + Number(p.amount));
+      if (!p.quote_id) continue;
+      const list = byQuote.get(p.quote_id) ?? [];
+      list.push(p);
+      byQuote.set(p.quote_id, list);
     }
   }
 
@@ -216,6 +237,8 @@ export async function fetchHomeData(companyId: string): Promise<HomeData> {
     const fulfilment = (q.quote_fulfilments ?? [])
       .filter((x) => !x.voided_at)
       .sort((a, b) => (a.business_date < b.business_date ? 1 : -1))[0];
+    const invoice = (q.invoices ?? []).find((i) => !i.cancelled_at);
+    const payments = byQuote.get(q.id) ?? [];
     return {
       id: q.id,
       number: q.quote_number,
@@ -235,8 +258,24 @@ export async function fetchHomeData(companyId: string): Promise<HomeData> {
           }
         : null,
       fulfilment: fulfilment ? { kind: fulfilment.kind, date: fulfilment.business_date } : null,
-      invoiced: (q.invoices ?? []).some((i) => !i.cancelled_at),
-      collected: advances.get(q.id) ?? 0,
+      invoiced: !!invoice,
+      collected: sumTnd(
+        payments.filter((p) => paymentState(p) === "collected").map((p) => p.amount ?? 0),
+      ),
+      advanceRequested: Number(q.advance_request_amount || 0),
+      advanceDueDate: q.advance_due_date ?? null,
+      balanceDueDate: q.balance_due_date ?? null,
+      payments,
+      invoice: invoice
+        ? {
+            id: invoice.id,
+            number: invoice.invoice_number,
+            issueState: invoice.issue_state,
+            dueDate: invoice.due_date,
+            total: Number(invoice.total || 0),
+            issuedAt: invoice.issued_at,
+          }
+        : null,
     };
   });
 
@@ -262,7 +301,9 @@ export async function fetchDashboardActions(companyId: string): Promise<Dashboar
       .select("id,invoice_number,balance,due_date,customers(name,phone,whatsapp)")
       .eq("company_id", companyId)
       .is("cancelled_at", null)
-      .neq("status", "paid")
+      // issue_state/balance, not the stale invoices.status.
+      .eq("issue_state", "issued")
+      .gt("balance", 0)
       .lt("due_date", todayDate)
       .order("due_date")
       .limit(5),

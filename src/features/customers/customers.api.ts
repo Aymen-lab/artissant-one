@@ -8,6 +8,7 @@ import type {
   CustomerInvoiceFigures,
   CustomerPayment,
   CustomerQuoteFigures,
+  CustomerPaymentFigures,
   CustomerWorkspace,
   SaveCustomerResult,
 } from "./customers.types";
@@ -115,28 +116,41 @@ export async function restoreCustomer(customerId: string): Promise<string> {
   return data as string;
 }
 
-/** Quote and invoice fields behind the Clients list columns (Devis, Reste à payer). */
+/** Quote, invoice and payment fields behind the Clients list columns (Devis, Reste à payer). */
 export async function fetchCustomerListFigures(companyId: string): Promise<{
   quotes: CustomerQuoteFigures[];
   invoices: CustomerInvoiceFigures[];
+  payments: CustomerPaymentFigures[];
 }> {
-  const [quotesRes, invoicesRes] = await Promise.all([
+  const [quotesRes, invoicesRes, paymentsRes] = await Promise.all([
     supabase
       .from("quotes")
-      .select("customer_id, status, total, current_contract_amount, parent_quote_id")
+      .select(
+        "id, customer_id, status, total, current_contract_amount, parent_quote_id, quote_type, work_status, advance_request_amount, advance_due_date, balance_due_date",
+      )
       .eq("company_id", companyId)
       .is("archived_at", null),
     supabase
       .from("invoices")
       .select(
-        "customer_id, status, total, paid, balance, due_date, cancelled_at, created_at, issue_state",
+        "id, quote_id, customer_id, status, total, paid, balance, due_date, cancelled_at, created_at, issue_state",
       )
       .eq("company_id", companyId)
       .is("cancelled_at", null),
+    supabase
+      .from("payments")
+      .select("customer_id, quote_id, invoice_id, amount, status, voided_at, payment_type")
+      .eq("company_id", companyId),
   ]);
   if (quotesRes.error) throw quotesRes.error;
   if (invoicesRes.error) throw invoicesRes.error;
-  return { quotes: quotesRes.data ?? [], invoices: invoicesRes.data ?? [] };
+  if (paymentsRes.error) throw paymentsRes.error;
+  return {
+    // advance_due_date / balance_due_date are not in the generated types yet.
+    quotes: (quotesRes.data ?? []) as unknown as CustomerQuoteFigures[],
+    invoices: invoicesRes.data ?? [],
+    payments: paymentsRes.data ?? [],
+  };
 }
 
 /** Aggregate workspace (customer + related quotes, invoices, payments) for the detail page. */

@@ -121,10 +121,14 @@ export function QuoteForm({
     if (company.default_tax != null) setTaxRate((t) => t ?? Number(company.default_tax));
     if (company.payment_terms) setConditions((c) => c || company.payment_terms || "");
     setDetails((d) => {
-      if (d.valid_until) return d;
+      // New quotes ask for a 50 % advance by default (the backend default since the deadlines change).
+      const advance = d.advance_request_mode
+        ? {}
+        : { advance_request_mode: "percent" as const, advance_request_value: 50 };
+      if (d.valid_until) return { ...d, ...advance };
       const until = new Date(`${todayIso()}T12:00:00`);
       until.setDate(until.getDate() + Number(company.default_quote_validity_days || 30));
-      return { ...d, valid_until: until.toISOString().slice(0, 10) };
+      return { ...d, ...advance, valid_until: until.toISOString().slice(0, 10) };
     });
   }, [company, isNew]);
 
@@ -185,7 +189,7 @@ export function QuoteForm({
       ...d,
       advance_request_mode: m,
       advance_request_value:
-        m === "none" ? null : d.advance_request_value || (m === "percent" ? 30 : 0),
+        m === "none" ? null : d.advance_request_value || (m === "percent" ? 50 : 0),
     }));
   };
 

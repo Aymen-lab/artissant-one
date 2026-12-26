@@ -43,19 +43,22 @@ export function ActionFlow({ action, open, onClose, companyId, companyName }: Pr
   const refresh = () => void qc.invalidateQueries();
   const onOpenChange = (o: boolean) => !o && onClose();
 
-  if (action.kind === "relance" && action.invoice) {
+  if (action.kind === "relance" && action.obligation) {
+    const o = action.obligation;
     return (
       <RelanceDrawer
         key={action.id}
         open={open}
         onOpenChange={onOpenChange}
-        invoice={{
-          id: action.invoice.id,
-          number: action.invoice.number,
+        target={{
+          quoteId: o.quoteId,
+          invoiceId: o.invoiceId,
+          number: o.label,
           customer: action.customer,
           rest: action.amount,
-          dueDate: action.invoice.dueDate ?? "",
-          issuedAt: action.invoice.issuedAt,
+          dueDate: o.deadline,
+          issuedAt: action.invoice?.issuedAt ?? action.quote?.invoice?.issuedAt ?? null,
+          kind: o.invoiceId ? "invoice" : o.kind,
         }}
         latest={action.followUp}
         companyId={companyId}
@@ -207,7 +210,9 @@ function ActionDrawer({
         ? can("payment.record")
         : a.kind === "decision"
           ? can("quote.accept")
-          : can("invoice.draft");
+          : a.kind === "overpayment"
+            ? true
+            : can("invoice.draft");
 
   if (step === "contact") {
     return (

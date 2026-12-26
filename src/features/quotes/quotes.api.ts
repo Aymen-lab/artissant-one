@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { throwRpcError } from "@/shared/lib/rpc-errors";
 import { sqlNull } from "@/integrations/supabase/rpc-args";
 import type { Json } from "@/integrations/supabase/types";
+import type { FollowUpRow } from "@/features/follow-ups/follow-ups.types";
 import type {
   AdvanceRequestMode,
   QuoteCustomerOption,
@@ -488,6 +489,43 @@ export async function fetchQuotePayments(quoteId: string, invoiceId?: string | n
     .order("paid_at", { ascending: false });
   if (error) throw error;
   return data ?? [];
+}
+
+/** Follow-ups of a root quote's obligation: logged on the quote or on its invoice, newest first. */
+export async function fetchQuoteFollowUps(
+  quoteId: string,
+  invoiceId?: string | null,
+): Promise<FollowUpRow[]> {
+  const { data, error } = await supabase
+    .from("follow_ups")
+    .select("*")
+    .or(invoiceId ? `quote_id.eq.${quoteId},invoice_id.eq.${invoiceId}` : `quote_id.eq.${quoteId}`)
+    .order("created_at", { ascending: false })
+    .limit(5);
+  if (error) throw error;
+  return (data ?? []) as FollowUpRow[];
+}
+
+/** Advance and balance deadlines of an accepted root quote (null clears a date). */
+export async function setQuotePaymentDeadlines(params: {
+  quoteId: string;
+  advanceDueDate: string | null;
+  balanceDueDate: string | null;
+}) {
+  // The RPC lands with the deadlines migration; cast until the DB types are regenerated.
+  const client = supabase as unknown as {
+    rpc: (
+      fn: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+  };
+  const { data, error } = await client.rpc("set_quote_payment_deadlines", {
+    p_quote_id: params.quoteId,
+    p_advance_due_date: params.advanceDueDate,
+    p_balance_due_date: params.balanceDueDate,
+  });
+  if (error) throwRpcError(error as never);
+  return data;
 }
 
 export type TimelineEvent = {

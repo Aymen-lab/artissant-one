@@ -242,10 +242,14 @@ export function SettingsPage() {
                 <textarea
                   className="inp"
                   id="st"
+                  aria-describedby="st-hint"
                   value={v.payment_terms}
                   onChange={set("payment_terms")}
                   disabled={disabled}
                 />
+                <span className="hint" id="st-hint">
+                  {C.fields.termsHint}
+                </span>
               </div>
               {canEdit ? (
                 <div>

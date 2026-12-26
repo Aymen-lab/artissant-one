@@ -12,6 +12,7 @@ import {
   FileText,
   GitBranch,
   Hammer,
+  MessageCircle,
   Paperclip,
   Pencil,
   Plus,
@@ -35,12 +36,14 @@ import {
   type StateToken,
   type StateTone,
 } from "@/shared/lib/state-tokens";
-import { days, dfmt, formatTND, PRODUCT_TYPES, tnd, UNITS } from "@/shared/lib/format";
+import { days, dfmt, formatTND, PRODUCT_TYPES, tnd, todayIso, UNITS } from "@/shared/lib/format";
 import { CreateDeliveryNoteDialog } from "@/features/delivery-notes/CreateDeliveryNoteDialog";
 import { useQuoteDeliveryNotes } from "@/features/delivery-notes/delivery-notes.hooks";
 import { PaymentDialog } from "@/features/payments/PaymentDialog";
 import { PaymentRows } from "@/features/payments/PaymentHistory";
-import { paymentState, summarizeMoney, methodLabel } from "@/features/payments/payment-states";
+import { methodLabel } from "@/features/payments/payment-states";
+import { quoteObligation, quoteSettlement } from "@/features/payments/quote-settlement";
+import { RelanceDrawer } from "@/features/follow-ups/RelanceDrawer";
 import {
   calculateInvoiceFinancialSummary,
   getInvoiceDisplayStatus,
@@ -53,11 +56,13 @@ import {
   fetchChildAmendments,
   fetchFulfilment,
   fetchQuoteDetail,
+  fetchQuoteFollowUps,
   fetchQuotePayments,
   fetchQuoteTimeline,
   fetchScopeDocument,
   isOpenAmendment,
   recordFulfilment,
+  setQuotePaymentDeadlines,
   setQuoteWorkStatus,
   withdrawAmendment,
   type TimelineEvent,
@@ -134,6 +139,9 @@ export function QuoteDetailPage({ id }: { id: string }) {
     kind: "deposit",
   });
   const [printing, setPrinting] = useState(false);
+  const [relanceOpen, setRelanceOpen] = useState(false);
+  const [dueEdit, setDueEdit] = useState<{ advance: string; balance: string } | null>(null);
+  const [dueBusy, setDueBusy] = useState(false);
   const close = () => setDrawer(null);
 
   const { data, error, isLoading } = useQuery({
@@ -159,6 +167,11 @@ export function QuoteDetailPage({ id }: { id: string }) {
     queryKey: ["quote-revisions", id],
     enabled: isRoot,
     queryFn: () => fetchQuoteRevisionHistory(id),
+  });
+  const { data: followUps = [] } = useQuery({
+    queryKey: ["quote-follow-ups", id, invoice?.id ?? null],
+    enabled: isRoot && q?.status === "accepted",
+    queryFn: () => fetchQuoteFollowUps(id, invoice?.id),
   });
   const { data: fulfilment } = useQuery({
     queryKey: ["quote-fulfilment", id],
@@ -204,15 +217,44 @@ export function QuoteDetailPage({ id }: { id: string }) {
       .sort((a, b) => a.created_at.localeCompare(b.created_at));
     const scopeId = accepted.at(-1)?.id ?? q.id;
     const advReq = Number(q.advance_request_amount || 0);
-    const money = summarizeMoney({ contract, payments, requested: advReq || null });
-    const deposits = payments.filter((p) => p.payment_type === "deposit");
-    const advGot = deposits
-      .filter((p) => paymentState(p) === "collected")
-      .reduce((s, p) => s + Number(p.amount || 0), 0);
-    const advRecorded = deposits
-      .filter((p) => ["collected", "pending"].includes(paymentState(p)))
-      .reduce((s, p) => s + Number(p.amount || 0), 0);
-    const finalIssued = invoice?.issue_state === "issued";
+    // One settlement for the whole case: every payment of the root, independent of the invoice.
+    const money = quoteSettlement({
+      contract,
+      status,
+      quoteType: q.quote_type,
+      advanceRequested: advReq,
+      payments,
+      invoice: invoice
+        ? {
+            id: invoice.id,
+            issue_state: invoice.issue_state,
+            cancelled_at: invoice.cancelled_at,
+            due_date: invoice.due_date,
+            total: invoice.total,
+          }
+        : null,
+    });
+    const advGot = money.advanceCollected;
+    const advRecorded = money.advanceCollected + money.advancePending;
+    const finalIssued = money.fiscal === "issued";
+    // Columns not yet in the generated DB types (set_quote_payment_deadlines).
+    const deadlines = q as unknown as {
+      advance_due_date?: string | null;
+      balance_due_date?: string | null;
+    };
+    const latestFollowUp = followUps[0] ?? null;
+    const obligation =
+      status === "accepted"
+        ? quoteObligation(money, {
+            today: todayIso(),
+            workStatus: work,
+            fulfilled: !!fulfilment,
+            advanceDueDate: deadlines.advance_due_date,
+            balanceDueDate: deadlines.balance_due_date,
+            invoiceDueDate: finalIssued ? invoice?.due_date : null,
+            promisedDate: latestFollowUp?.promised_date,
+          })
+        : null;
     const readyToSend = canSendQuote({
       quoteStatus: status as never,
       archivedAt: q.archived_at,
@@ -227,6 +269,8 @@ export function QuoteDetailPage({ id }: { id: string }) {
       hasInvoice: !!invoice,
       invoiceStatus: invoice?.status,
       invoiceBalance: invoice?.balance,
+      fiscal: money.fiscal,
+      settled: money.settled,
       hasPhone: !!(q.customers?.whatsapp || q.customers?.phone),
       readyToSend,
       role,
@@ -235,7 +279,12 @@ export function QuoteDetailPage({ id }: { id: string }) {
     if (fulfilment) caps.canCompleteWork = false;
     if (openAm || finalIssued) caps.canCreateAmendment = false;
     if (openAm) caps.canCreateInvoice = false;
-    const stage = quoteStage({ status, workStatus: work, hasInvoice: !!invoice });
+    const stage = quoteStage({
+      status,
+      workStatus: work,
+      hasInvoice: finalIssued,
+      settled: money.settled,
+    });
     const n = quoteNextStep({
       status,
       archived,
@@ -244,6 +293,8 @@ export function QuoteDetailPage({ id }: { id: string }) {
       invoice,
       advanceRequested: advReq,
       advanceRecorded: advRecorded,
+      uncovered: money.uncovered,
+      settled: money.settled,
       role,
     });
     const revisions = history?.revisions ?? [];
@@ -271,9 +322,28 @@ export function QuoteDetailPage({ id }: { id: string }) {
         invoice && fm
           ? stateToken(INVOICE_STATE, getInvoiceDisplayStatus(invoice as never, fm))
           : null,
-      invoiceRest: Number(invoice?.balance ?? 0),
+      // Uncovered rest of the case (pending cheques/traites excluded), invoice or not.
+      invoiceRest: money.uncovered,
+      deadlines,
+      obligation,
+      // Same rule as Actions: an open rejet is handled by its own action, not by the relance.
+      relanceRest: obligation
+        ? Math.max(
+            0,
+            obligation.due -
+              payments
+                .filter(
+                  (p) =>
+                    p.status === "rejected" &&
+                    !p.rejection_handled_at &&
+                    !payments.some((r) => r.replacement_of_payment_id === p.id),
+                )
+                .reduce((sum, p) => sum + Number(p.amount || 0), 0),
+          )
+        : 0,
+      latestFollowUp,
     };
-  }, [q, data, amendments, payments, history, fulfilment, invoice, role]);
+  }, [q, data, amendments, payments, history, fulfilment, invoice, role, followUps]);
 
   const customer: DocTarget["customer"] = {
     name: q?.customers?.name ?? "",
@@ -572,7 +642,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
   const stateChip = quoteListState({ status: m.status, archived_at: q.archived_at }, m.openAm);
   const STAGE_TEXT: Record<QuoteStage, string> = D.stage;
   const stageIndex = stage
-    ? ["start", "prod", "ready", "planned", "done", "invoiced"].indexOf(stage)
+    ? ["start", "prod", "ready", "planned", "done", "invoiced", "settled"].indexOf(stage)
     : -1;
   const steps: [string, boolean][] = [
     [D.step.draft, true],
@@ -585,7 +655,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
     [D.step.production, stageIndex >= 2],
     [D.step.delivery, stageIndex >= 4],
     [D.step.invoice, m.finalIssued],
-    [D.step.paid, m.finalIssued && m.invoiceRest <= 0],
+    [D.step.paid, money.settled],
   ];
   const now = steps.findIndex(([, done]) => !done);
   const unc = money.uncovered;
@@ -625,6 +695,15 @@ export function QuoteDetailPage({ id }: { id: string }) {
         </span>
         <b className="num">{tnd(unc)}</b>
       </div>
+      {money.overpayment > 0 && (
+        <div className="mrow">
+          <span>
+            <i className="dot" style={{ background: "var(--pend-mark)" }} />
+            {D.money.overpayment}
+          </span>
+          <b className="num">{tnd(money.overpayment)}</b>
+        </div>
+      )}
       {m.advReq > 0 && (
         <div
           className="mrow"
@@ -641,6 +720,11 @@ export function QuoteDetailPage({ id }: { id: string }) {
             )}
           </b>
         </div>
+      )}
+      {m.advReq > 0 && money.advancePending > 0 && (
+        <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>
+          {D.money.advancePending(tnd(money.advancePending))}
+        </p>
       )}
     </div>
   );
@@ -667,6 +751,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
         )
       : null,
     invoiceRest: tnd(m.invoiceRest),
+    settled: money.settled,
   });
 
   const trackable =
@@ -984,16 +1069,31 @@ export function QuoteDetailPage({ id }: { id: string }) {
           <div className="mcard card-pad">
             <div className="card-h">
               <h2>{D.finance.payments}</h2>
-              {m.status === "accepted" && !invoice && caps.canRecordDeposit && (
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => setPay({ open: true, kind: "deposit" })}
-                >
-                  <Plus className="i" aria-hidden="true" />
-                  {D.finance.recordAdvance}
-                </button>
-              )}
+              <div className="head-actions">
+                {m.obligation && can("followup.manage") && (
+                  <button type="button" className="btn" onClick={() => setRelanceOpen(true)}>
+                    <MessageCircle className="i" aria-hidden="true" />
+                    {D.finance.relance}
+                  </button>
+                )}
+                {/* Advances (record_quote_deposit) until the invoice is issued, then invoice payments. */}
+                {m.status === "accepted" &&
+                  caps.canRecordPayment &&
+                  (m.finalIssued || caps.canRecordDeposit) && (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() =>
+                        setPay({ open: true, kind: m.finalIssued ? "invoice" : "deposit" })
+                      }
+                    >
+                      <Plus className="i" aria-hidden="true" />
+                      {!m.finalIssued && money.advanceMissing > 0
+                        ? D.finance.recordAdvance
+                        : D.finance.recordPayment}
+                    </button>
+                  )}
+              </div>
             </div>
             <PaymentRows
               payments={payments as never}
@@ -1004,6 +1104,72 @@ export function QuoteDetailPage({ id }: { id: string }) {
         </div>
         <div className="stack">
           {moneyCard}
+          {m.status === "accepted" && !m.archived && can("payment.record") && (
+            <div className="mcard card-pad">
+              <div className="card-h">
+                <h2>{D.finance.deadlines}</h2>
+              </div>
+              <div className="form">
+                <div className="row-2">
+                  <div className="field">
+                    <label htmlFor="advDue">{D.finance.advanceDue}</label>
+                    <input
+                      className="inp"
+                      id="advDue"
+                      type="date"
+                      value={dueEdit?.advance ?? m.deadlines.advance_due_date ?? ""}
+                      onChange={(e) =>
+                        setDueEdit({
+                          advance: e.target.value,
+                          balance: dueEdit?.balance ?? m.deadlines.balance_due_date ?? "",
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="balDue">{D.finance.balanceDue}</label>
+                    <input
+                      className="inp"
+                      id="balDue"
+                      type="date"
+                      value={dueEdit?.balance ?? m.deadlines.balance_due_date ?? ""}
+                      onChange={(e) =>
+                        setDueEdit({
+                          advance: dueEdit?.advance ?? m.deadlines.advance_due_date ?? "",
+                          balance: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+                <span className="hint">{D.finance.deadlinesHint}</span>
+              </div>
+              {dueEdit && (
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ marginTop: 12, width: "100%" }}
+                  disabled={dueBusy}
+                  onClick={async () => {
+                    setDueBusy(true);
+                    const ok = await run(
+                      () =>
+                        setQuotePaymentDeadlines({
+                          quoteId: id,
+                          advanceDueDate: dueEdit.advance || null,
+                          balanceDueDate: dueEdit.balance || null,
+                        }),
+                      D.finance.deadlinesSaved,
+                    );
+                    setDueBusy(false);
+                    if (ok) setDueEdit(null);
+                  }}
+                >
+                  {D.finance.saveDeadlines}
+                </button>
+              )}
+            </div>
+          )}
           <div className="mcard card-pad">
             <div className="card-h">
               <h2>{D.finance.invoice}</h2>
@@ -1016,7 +1182,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
                 </div>
                 <div className="mrow">
                   <span>{D.finance.rest}</span>
-                  <b className="num">{tnd(m.invoiceRest)}</b>
+                  <b className="num">{tnd(money.uncovered + money.pending)}</b>
                 </div>
                 <Link
                   className="btn"
@@ -1032,16 +1198,18 @@ export function QuoteDetailPage({ id }: { id: string }) {
                 <p className="muted" style={{ margin: "0 0 12px" }}>
                   {D.finance.noInvoice}
                 </p>
-                {stage === "done" && caps.canCreateInvoice && can("invoice.draft") && (
-                  <button
-                    type="button"
-                    className="btn btn-dark"
-                    style={{ width: "100%" }}
-                    onClick={prepareInvoice}
-                  >
-                    {D.finance.prepare}
-                  </button>
-                )}
+                {(stage === "done" || stage === "settled") &&
+                  caps.canCreateInvoice &&
+                  can("invoice.draft") && (
+                    <button
+                      type="button"
+                      className="btn btn-dark"
+                      style={{ width: "100%" }}
+                      onClick={prepareInvoice}
+                    >
+                      {D.finance.prepare}
+                    </button>
+                  )}
               </>
             )}
           </div>
@@ -1300,7 +1468,17 @@ export function QuoteDetailPage({ id }: { id: string }) {
         defaultAddress={q.installation_address || c.address}
       />
       <PaymentDialog
-        deposit={pay.kind === "deposit" ? { quoteId: id, remaining: money.uncovered } : undefined}
+        deposit={
+          pay.kind === "deposit"
+            ? {
+                quoteId: id,
+                remaining: money.uncovered,
+                total: m.contract,
+                // D17.3: while the advance is the open obligation, prefill only its missing part.
+                suggested: m.obligation?.kind === "advance" ? money.advanceMissing : undefined,
+              }
+            : undefined
+        }
         invoice={
           pay.kind === "invoice" && invoice
             ? {
@@ -1314,6 +1492,34 @@ export function QuoteDetailPage({ id }: { id: string }) {
         onOpenChange={(o) => setPay((p) => ({ ...p, open: o }))}
         onSuccess={refresh}
       />
+      {relanceOpen && m.obligation && cid && (
+        <RelanceDrawer
+          open={relanceOpen}
+          onOpenChange={setRelanceOpen}
+          target={{
+            quoteId: id,
+            invoiceId: m.finalIssued ? (invoice?.id ?? null) : null,
+            number: (m.finalIssued && invoice?.invoice_number) || q.quote_number,
+            customer: {
+              id: q.customer_id,
+              name,
+              address: c.address ?? null,
+              phone: c.phone ?? null,
+              whatsapp: c.whatsapp ?? null,
+            },
+            rest: Math.round(m.relanceRest * 1000) / 1000,
+            dueDate: m.obligation.deadline,
+            issuedAt: null,
+            kind: m.finalIssued ? "invoice" : m.obligation.kind,
+          }}
+          latest={m.latestFollowUp}
+          companyId={cid}
+          companyName={data.company?.name ?? ""}
+          canManage={can("followup.manage")}
+          canRecord={can("contact.record")}
+          onSaved={refresh}
+        />
+      )}
       <QuotePrintArea {...docProps} open={printing} onDone={() => setPrinting(false)} />
     </>
   );

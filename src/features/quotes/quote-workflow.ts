@@ -1,4 +1,8 @@
-import { paymentState } from "@/features/payments/payment-states";
+import {
+  quoteSettlement,
+  type QuoteSettlement,
+  type SettlementPayment,
+} from "@/features/payments/quote-settlement";
 export const QUOTE_WORK_STATUSES = [
   "not_started",
   "materials_purchase",
@@ -38,6 +42,11 @@ export type QuoteWorkflowInput = {
   plannedInstallationDate?: string | null;
   quoteLines: { id: string; quantity: number | string | null }[];
   deposits: { amount: number | string | null; voided_at?: string | null; status?: string | null }[];
+  /** Contract of the root (current_contract_amount ?? total); defaults to the invoice total. */
+  contract?: number | null;
+  advanceRequested?: number | null;
+  /** Every payment of the root (advances and invoice payments); defaults to `deposits`. */
+  payments?: SettlementPayment[];
   deliveryNotes: {
     status: string;
     delivery_note_lines?: {
@@ -48,6 +57,8 @@ export type QuoteWorkflowInput = {
   invoice?: {
     id?: string | null;
     status?: string | null;
+    issue_state?: string | null;
+    total?: number | string | null;
     paid?: number | string | null;
     balance?: number | string | null;
     cancelled_at?: string | null;
@@ -56,22 +67,40 @@ export type QuoteWorkflowInput = {
 
 export type QuoteWorkflow = {
   milestones: WorkflowMilestone[];
+  /** Collected money on the root quote (advances and invoice payments). */
   depositTotal: number;
   orderedQuantity: number;
   reservedQuantity: number;
   confirmedDeliveredQuantity: number;
   remainingQuantity: number;
   deliveryStatus: "none" | "reserved" | "partial" | "delivered";
-  paymentStatus: "not_invoiced" | "unpaid" | "partial" | "paid";
+  /** From the quote settlement, independent of the invoice. */
+  paymentStatus: "unpaid" | "partial" | "paid";
+  /** Uncovered rest of the contract (pending cheques/traites excluded). */
   invoiceBalance: number;
+  settlement: QuoteSettlement;
   recommendedAction: string;
 };
 
 export function deriveQuoteWorkflow(input: QuoteWorkflowInput): QuoteWorkflow {
-  const activeDeposits = input.deposits.filter((payment) => paymentState(payment) === "collected");
-  const depositTotal = sum(activeDeposits.map((payment) => Number(payment.amount || 0)));
   const workStatus = normalizeWorkStatus(input.workStatus);
   const activeInvoice = input.invoice && !input.invoice.cancelled_at ? input.invoice : null;
+  // Payment state from the quote settlement (every payment of the root), not from the invoice.
+  const settlement = quoteSettlement({
+    contract: Number(input.contract ?? activeInvoice?.total ?? 0),
+    status: input.quoteStatus,
+    advanceRequested: input.advanceRequested,
+    payments: input.payments ?? input.deposits,
+    invoice: activeInvoice
+      ? {
+          id: activeInvoice.id ?? "invoice",
+          issue_state: activeInvoice.issue_state,
+          total: activeInvoice.total,
+        }
+      : null,
+  });
+  const depositTotal = settlement.collected;
+  const invoiceIssued = settlement.fiscal === "issued";
   const orderedByLine = new Map(
     input.quoteLines.map((line) => [line.id, Number(line.quantity || 0)] as const),
   );
@@ -81,15 +110,12 @@ export function deriveQuoteWorkflow(input: QuoteWorkflowInput): QuoteWorkflow {
   const remainingQuantity = Math.max(orderedQuantity - confirmedDeliveredQuantity, 0);
   const laterActivityStarted =
     workStatus !== "not_started" || input.deliveryNotes.length > 0 || !!activeInvoice;
-  const invoiceBalance = activeInvoice ? Number(activeInvoice.balance || 0) : 0;
-  const paid = activeInvoice ? Number(activeInvoice.paid || 0) : 0;
-  const paymentStatus = !activeInvoice
-    ? "not_invoiced"
-    : invoiceBalance <= 0
-      ? "paid"
-      : paid > 0
-        ? "partial"
-        : "unpaid";
+  const invoiceBalance = settlement.uncovered;
+  const paymentStatus: QuoteWorkflow["paymentStatus"] = settlement.settled
+    ? "paid"
+    : settlement.collected > 0
+      ? "partial"
+      : "unpaid";
   const deliveryStatus =
     confirmedDeliveredQuantity > 0
       ? isFullyDelivered
@@ -147,18 +173,12 @@ export function deriveQuoteWorkflow(input: QuoteWorkflowInput): QuoteWorkflow {
     {
       key: "invoice",
       label: "Facture",
-      state: activeInvoice ? "complete" : "pending",
+      state: invoiceIssued ? "complete" : activeInvoice ? "active" : "pending",
     },
     {
       key: "paid",
-      label: "Paye",
-      state: !activeInvoice
-        ? "pending"
-        : invoiceBalance <= 0
-          ? "complete"
-          : paid > 0
-            ? "partial"
-            : "pending",
+      label: "Soldé",
+      state: settlement.settled ? "complete" : depositTotal > 0 ? "partial" : "pending",
     },
   ];
 
@@ -172,12 +192,13 @@ export function deriveQuoteWorkflow(input: QuoteWorkflowInput): QuoteWorkflow {
     deliveryStatus,
     paymentStatus,
     invoiceBalance,
+    settlement,
     recommendedAction: getRecommendedAction({
       quoteStatus: input.quoteStatus,
       workStatus,
       depositTotal,
       deliveryStatus,
-      activeInvoice: !!activeInvoice,
+      activeInvoice: invoiceIssued,
       paymentStatus,
     }),
   };
@@ -237,8 +258,9 @@ function getRecommendedAction({
   if (quoteStatus !== "accepted") return "Finaliser le devis avec le client";
   if (workStatus === "cancelled") return "Consulter l'historique";
   if (workStatus === "completed") {
-    if (paymentStatus === "paid") return "Dossier termine";
-    return activeInvoice ? "Suivre l'encaissement" : "Creer la facture";
+    // The fiscal invoice is due even when the money is already settled.
+    if (!activeInvoice) return "Creer la facture";
+    return paymentStatus === "paid" ? "Dossier termine" : "Suivre l'encaissement";
   }
   if (depositTotal <= 0) return "Demander l'acompte";
   if (workStatus === "not_started") return "Demarrer le travail";

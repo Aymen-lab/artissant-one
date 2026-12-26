@@ -278,11 +278,27 @@ export async function fetchInvoiceDetail(invoiceId: string, companyId: string) {
     }
   }
 
+  // Follow-ups logged on the root quote before the invoice was issued stay in its history.
+  let followups = followupsRes.data ?? [];
+  if (rootId) {
+    const { data: quoteFollowups, error } = await supabase
+      .from("follow_ups")
+      .select("*")
+      .eq("quote_id", rootId)
+      .is("invoice_id", null)
+      .order("created_at", { ascending: false })
+      .limit(5);
+    if (error) throw error;
+    followups = [...followups, ...(quoteFollowups ?? [])]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, 5);
+  }
+
   return {
     inv: { ...invoice, customers: customerRes.data, quotes: quoteRes.data },
     payments: paymentsRes.data ?? [],
     deposits: depositsRes.data ?? [],
-    followups: followupsRes.data ?? [],
+    followups,
     company: companyRes.data,
     deliveryNotes,
     amendments: (amendmentsRes.data ?? []).filter((a) => !a.archived_at),

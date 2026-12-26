@@ -25,6 +25,7 @@ import { usePageHeader } from "@/shared/components/PageHeader";
 import { useShellActions } from "@/shared/components/ShellActions";
 import { BTabs, Kebab, Kpi, Logo, Money } from "@/shared/bplus";
 import { dfmt, tnd } from "@/shared/lib/format";
+import { subtractTnd } from "@/shared/lib/money";
 import {
   INVOICE_STATE,
   PAYMENT_STATE,
@@ -628,8 +629,9 @@ export function CustomerDetailPage({
         <RelanceDrawer
           open={!!relanceFor}
           onOpenChange={(o) => !o && setRelanceFor(null)}
-          invoice={{
-            id: relanceFor.id,
+          target={{
+            quoteId: relanceFor.quote_id ?? null,
+            invoiceId: relanceFor.id,
             number: relanceFor.invoice_number,
             customer: {
               id: customer.id,
@@ -638,9 +640,14 @@ export function CustomerDetailPage({
               phone: customer.phone,
               whatsapp: customer.whatsapp,
             },
-            rest: lateInv.summary.remainingBalance,
+            // Pending cheques and traites already cover their share: relance the uncovered rest.
+            rest: Math.max(
+              0,
+              subtractTnd(lateInv.summary.remainingBalance, lateInv.summary.pendingTotal),
+            ),
             dueDate: relanceFor.due_date,
             issuedAt: relanceFor.issued_at,
+            kind: "invoice",
           }}
           companyId={cid}
           companyName={company?.name ?? ""}

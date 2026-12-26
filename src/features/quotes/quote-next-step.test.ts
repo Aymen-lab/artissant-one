@@ -66,4 +66,15 @@ describe("quoteNextStep (prototype D.nextStep)", () => {
       "invoiced",
     );
   });
+
+  it("follows the settlement, not the invoice: Soldé, pending cheques and Facture à émettre", () => {
+    const done = { ...base, status: "accepted", workStatus: "completed" };
+    expect(quoteStage({ ...done, hasInvoice: false, settled: true })).toBe("settled");
+    // Settled without an issued invoice: the invoice is still to issue.
+    expect(quoteNextStep({ ...done, settled: true }).id).toBe("prepare-invoice");
+    const issued = { id: "f1", issue_state: "issued", balance: 400 };
+    // Only a pending cheque remains: nothing to collect now.
+    expect(quoteNextStep({ ...done, invoice: issued, uncovered: 0 }).label).toBe("Voir la facture");
+    expect(quoteNextStep({ ...done, invoice: issued, uncovered: 400 }).id).toBe("pay-invoice");
+  });
 });

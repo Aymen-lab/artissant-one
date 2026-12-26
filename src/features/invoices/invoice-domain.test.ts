@@ -8,6 +8,25 @@ import {
   invoiceStatus,
 } from "./invoice-domain";
 
+describe("invoiceMoney with a trop-perçu", () => {
+  it("caps the amount applied at the total and keeps the excess separate", () => {
+    const m = invoiceMoney({
+      total: 595,
+      deposits: [
+        { amount: 1000, status: "collected", payment_type: "deposit" },
+        { amount: 190, status: "pending", payment_type: "deposit" },
+      ],
+    });
+    expect(m).toMatchObject({
+      paid: 595,
+      collected: 1000,
+      overpayment: 405,
+      rest: 0,
+      uncovered: 0,
+    });
+  });
+});
+
 describe("invoiceMoney / invoiceStatus (prototype invMoney / invStatus)", () => {
   const m = invoiceMoney({
     total: 1000,
@@ -29,6 +48,8 @@ describe("invoiceMoney / invoiceStatus (prototype invMoney / invStatus)", () => 
     expect(m).toEqual({
       total: 1000,
       paid: 500,
+      collected: 500,
+      overpayment: 0,
       pending: 250,
       advances: 200,
       rest: 500,

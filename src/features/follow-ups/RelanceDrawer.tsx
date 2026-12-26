@@ -15,21 +15,32 @@ const C = FOLLOW_UPS_COPY.relance;
 const CC = FOLLOW_UPS_COPY.contact;
 const TONES: RelanceTone[] = ["friendly", "firm", "final"];
 
-export type RelanceInvoice = {
-  id: string;
+/**
+ * What a relance is about: the root quote's obligation, with its invoice once issued. The
+ * follow-up is logged on the root quote (and the invoice when present), so its history survives
+ * the invoice issue.
+ */
+export type RelanceTarget = {
+  /** Root quote (null only for an invoice without a quote). */
+  quoteId: string | null;
+  invoiceId: string | null;
+  /** Document number shown and quoted in the message. */
   number: string | null;
   customer: ContactCustomer;
-  /** Remaining amount (collected money only). */
+  /** Amount still to obtain (collected money and pending instruments excluded). */
   rest: number;
-  dueDate: string;
-  issuedAt: string | null;
+  /** Applicable deadline, if any. */
+  dueDate: string | null;
+  issuedAt?: string | null;
+  /** "invoice": an issued invoice; otherwise the quote obligation before its invoice. */
+  kind: "invoice" | "advance" | "balance" | "promise";
 };
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  invoice: RelanceInvoice;
-  /** Latest logged follow-up of the invoice. */
+  target: RelanceTarget;
+  /** Latest logged follow-up of the obligation. */
   latest?: FollowUpRow | null;
   companyId: string;
   companyName: string;
@@ -50,7 +61,7 @@ const addDays = (iso: string, n: number) => {
 export function RelanceDrawer({
   open,
   onOpenChange,
-  invoice: f,
+  target: f,
   latest,
   companyId,
   companyName,
@@ -58,12 +69,24 @@ export function RelanceDrawer({
   canRecord,
   onSaved,
 }: Props) {
-  const late = Math.max(0, days(f.dueDate));
+  const late = f.dueDate ? Math.max(0, days(f.dueDate)) : 0;
   const no = f.number ?? "—";
-  const message = (t: RelanceTone) =>
-    t === "friendly"
-      ? C.templates.friendly(no, tnd(f.rest), dfmt(f.dueDate), companyName)
-      : C.templates[t](no, tnd(f.rest), late, companyName);
+  const message = (t: RelanceTone) => {
+    if (f.kind === "invoice") {
+      return t === "friendly"
+        ? C.templates.friendly(no, tnd(f.rest), dfmt(f.dueDate), companyName)
+        : C.templates[t](no, tnd(f.rest), late, companyName);
+    }
+    const subject = C.subject[f.kind](no);
+    return t === "friendly"
+      ? C.quoteTemplates.friendly(
+          subject,
+          tnd(f.rest),
+          f.dueDate ? dfmt(f.dueDate) : null,
+          companyName,
+        )
+      : C.quoteTemplates[t](subject, tnd(f.rest), late, companyName);
+  };
   const initialTone: RelanceTone = late > 30 ? "firm" : "friendly";
 
   const [step, setStep] = useState<"compose" | "contact">("compose");
@@ -78,8 +101,8 @@ export function RelanceDrawer({
   const base = () => ({
     company_id: companyId,
     customer_id: f.customer.id,
-    invoice_id: f.id,
-    quote_id: null,
+    invoice_id: f.invoiceId,
+    quote_id: f.quoteId,
     channel: "whatsapp",
     promised_date: promise || null,
     next_action_date: next || null,
@@ -174,15 +197,23 @@ export function RelanceDrawer({
               <dd className="num">{tnd(f.rest)} TND</dd>
             </div>
             <div>
-              <dt>{C.late}</dt>
+              <dt>{late > 0 ? C.late : C.deadline}</dt>
               <dd>
-                <span className="st fault">{C.lateDays(late)}</span>
+                {late > 0 ? (
+                  <span className="st fault">{C.lateDays(late)}</span>
+                ) : f.dueDate ? (
+                  dfmt(f.dueDate)
+                ) : (
+                  C.noDeadline
+                )}
               </dd>
             </div>
-            <div>
-              <dt>{C.sent}</dt>
-              <dd>{C.sentOn(dfmt(f.issuedAt))}</dd>
-            </div>
+            {f.issuedAt && (
+              <div>
+                <dt>{C.sent}</dt>
+                <dd>{C.sentOn(dfmt(f.issuedAt))}</dd>
+              </div>
+            )}
           </dl>
           <div className="form">
             <div className="field">

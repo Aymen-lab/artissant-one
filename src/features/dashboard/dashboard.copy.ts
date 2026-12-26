@@ -21,11 +21,12 @@ export const DASHBOARD_COPY = {
   },
   stats: {
     pending: "Chèques et traites en attente",
-    pendingScope: (n: number) => `${n} instrument${n > 1 ? "s" : ""} · non encaissés`,
+    pendingScope: (n: number) =>
+      `${n} chèque${n > 1 ? "s" : ""} ou traite${n > 1 ? "s" : ""} · non encaissé${n > 1 ? "s" : ""}`,
     pendingLink: "Voir les encaissements",
-    overdue: "Factures en retard",
+    overdue: "Paiements en retard",
     overdueScope: (n: number, pending: string | null) =>
-      `${n} facture${n > 1 ? "s" : ""}${pending ? ` · dont ${pending} en attente` : ""}`,
+      `${n} dossier${n > 1 ? "s" : ""}${pending ? ` · + ${pending} en chèques attendus` : ""}`,
     overdueLink: "Relancer",
     toInvoice: "À facturer",
     toInvoiceScope: (n: number) => `${n} ${n > 1 ? "travaux réalisés" : "travail réalisé"}`,
@@ -64,6 +65,17 @@ export const DASHBOARD_COPY = {
       short: (late: number) => `${late} j de retard`,
       cta: "Relancer sur WhatsApp",
     },
+    /** One financial obligation per accepted quote (acompte, engagement, solde). */
+    obligation: {
+      advance: "Acompte manquant",
+      promise: "Engagement de paiement dépassé",
+      balance: "Solde à encaisser",
+      promisedLate: (date: string, late: number) =>
+        `Promis pour le ${date} · ${jours(late)} de retard`,
+      expected: (date: string) => `Attendu le ${date}`,
+      noDeadline: "Sans échéance",
+      toCollect: "À encaisser",
+    },
     cheque: {
       title: (traite: boolean) => (traite ? "Encaisser la traite" : "Encaisser le chèque"),
       today: "Encaissement prévu aujourd'hui",
@@ -88,6 +100,12 @@ export const DASHBOARD_COPY = {
       note: (method: string, traite: boolean) =>
         `WhatsApp · ${method} ${traite ? "rejetée" : "rejeté"}`,
     },
+    overpayment: {
+      title: "Trop-perçu à régulariser",
+      detail: "Encaissé au-delà du contrat (avenant accepté). Montant dû au client, à régulariser.",
+      short: "À régulariser",
+      cta: "Ouvrir le dossier",
+    },
     decision: {
       title: "Enregistrer la décision",
       amendmentTitle: "Avenant en attente de réponse",
@@ -102,6 +120,7 @@ export const DASHBOARD_COPY = {
       title: "Préparer la facture finale",
       detail: (how: string, date: string) => `${how} le ${date}`,
       done: "Réalisé",
+      settled: "Soldé · facture non émise",
       cta: "Préparer la facture",
     },
     issue: {

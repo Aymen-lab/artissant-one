@@ -78,12 +78,26 @@ export type CustomerWorkspace = {
 /** Quote fields used for the list figures (prototype custQuotes / custMoney). */
 export type CustomerQuoteFigures = Pick<
   QuoteRow,
-  "customer_id" | "status" | "total" | "current_contract_amount" | "parent_quote_id"
->;
+  | "id"
+  | "customer_id"
+  | "status"
+  | "total"
+  | "current_contract_amount"
+  | "parent_quote_id"
+  | "quote_type"
+  | "work_status"
+  | "advance_request_amount"
+> & {
+  // Not yet in the generated DB types (set_quote_payment_deadlines).
+  advance_due_date?: string | null;
+  balance_due_date?: string | null;
+};
 
 /** Invoice fields used for the list figures. */
 export type CustomerInvoiceFigures = Pick<
   InvoiceRow,
+  | "id"
+  | "quote_id"
   | "customer_id"
   | "status"
   | "total"
@@ -93,6 +107,12 @@ export type CustomerInvoiceFigures = Pick<
   | "cancelled_at"
   | "created_at"
   | "issue_state"
+>;
+
+/** Payment fields used for the list figures (settlement per root quote). */
+export type CustomerPaymentFigures = Pick<
+  PaymentRow,
+  "customer_id" | "quote_id" | "invoice_id" | "amount" | "status" | "voided_at" | "payment_type"
 >;
 
 /** Per-customer figures of the Clients list: root quote count, balance and late balance. */

@@ -39,6 +39,44 @@ describe("getQuoteCapabilities", () => {
     expect(caps.canRecordPayment).toBe(true);
   });
 
+  it("records payments on an accepted quote invoice or not, deposits until the invoice is issued", () => {
+    const before = getQuoteCapabilities({
+      quoteStatus: "accepted",
+      workStatus: "completed",
+      hasInvoice: false,
+      fiscal: "none",
+      settled: false,
+    });
+    expect(before.canRecordPayment).toBe(true);
+    expect(before.canRecordDeposit).toBe(true);
+
+    const draft = getQuoteCapabilities({
+      quoteStatus: "accepted",
+      hasInvoice: true,
+      fiscal: "draft",
+      settled: false,
+    });
+    expect(draft.canRecordDeposit).toBe(true);
+
+    const issued = getQuoteCapabilities({
+      quoteStatus: "accepted",
+      hasInvoice: true,
+      fiscal: "issued",
+      settled: false,
+    });
+    expect(issued.canRecordDeposit).toBe(false);
+    expect(issued.canRecordPayment).toBe(true);
+
+    const settled = getQuoteCapabilities({
+      quoteStatus: "accepted",
+      hasInvoice: false,
+      fiscal: "none",
+      settled: true,
+    });
+    expect(settled.canRecordPayment).toBe(false);
+    expect(settled.canCreateInvoice).toBe(true);
+  });
+
   it("allows sent quotes to be accepted or rejected", () => {
     const caps = getQuoteCapabilities({
       quoteStatus: "sent",

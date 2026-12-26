@@ -45,7 +45,7 @@ export function CustomersPage() {
 
   const { data: list = [], error, isLoading } = useCustomers(cid);
   const { data: raw } = useCustomerListFigures(cid);
-  const figures = raw ? listFigures(raw.quotes, raw.invoices) : null;
+  const figures = raw ? listFigures(raw.quotes, raw.invoices, raw.payments) : null;
 
   useEffect(() => {
     if (error) console.error("[customers] failed to load customers", error);

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { BDrawer } from "@/shared/components/BDrawer";
 import { tnd } from "@/shared/lib/format";
+import { subtractTnd } from "@/shared/lib/money";
 import { confirmCustomerType } from "@/features/customers/customers.api";
 import {
   InvoiceIssueError,
@@ -58,6 +59,9 @@ export function InvoiceIssueDrawer({
   const company = companyMissing(detail.company);
   const customerAddressMissing = ent && blank(cust?.billing_address) && blank(cust?.address);
   const isEarly = !fulfilled;
+  // Advances are applied up to the invoice total (issue_invoice); any excess is trop-perçu, never a negative net.
+  const deducted = Math.min(money.advances, money.total);
+  const overpayment = Math.max(money.overpayment, subtractTnd(money.advances, money.total));
   const disabled =
     busy ||
     company.length > 0 ||
@@ -132,7 +136,7 @@ export function InvoiceIssueDrawer({
         </div>
         <div>
           <dt>{C.advances}</dt>
-          <dd className="num">− {tnd(money.advances)}</dd>
+          <dd className="num">− {tnd(deducted)}</dd>
         </div>
         <div>
           <dt>{C.pending}</dt>
@@ -143,9 +147,15 @@ export function InvoiceIssueDrawer({
             <b style={{ color: "var(--ink)" }}>{C.net}</b>
           </dt>
           <dd className="num">
-            <b>{tnd(money.total - money.advances)} TND</b>
+            <b>{tnd(subtractTnd(money.total, deducted))} TND</b>
           </dd>
         </div>
+        {overpayment > 0 && (
+          <div>
+            <dt>{C.overpayment}</dt>
+            <dd className="num">{tnd(overpayment)} TND</dd>
+          </div>
+        )}
       </dl>
       {!knownType && (
         <div className="field" style={{ marginTop: 16 }}>

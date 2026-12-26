@@ -28,6 +28,9 @@ export async function createQuote(
   await page.locator("#fp").fill(project);
   await page.getByRole("button", { name: "Ajouter une ligne libre" }).click();
   const line = page.locator("table.editor tbody tr").last();
+  // The editor focuses the new line's first field after a short delay; filling before that
+  // lets the late focus steal the next fill (height typed into width, total 0).
+  await expect(line.getByLabel("Largeur en mm")).toBeFocused();
   await line.getByLabel("Largeur en mm").fill("1200");
   await line.getByLabel("Hauteur en mm").fill("1500");
   await line.getByLabel("Prix unitaire HT").fill("300");

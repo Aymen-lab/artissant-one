@@ -193,7 +193,9 @@ function MoneyBlock({
     [
       C.stats.overdue,
       "var(--late)",
-      M.overdue,
+      // Same figure as the bar's "En retard, non couvert": pending cheques/traites are not chased
+      // (D01.2), so they are named separately instead of being added to the late amount.
+      M.lateUncovered,
       C.stats.overdueScope(M.overdueCount, M.overduePending ? tnd(M.overduePending) : null),
       C.stats.overdueLink,
       { to: "/follow-ups", search: { k: "relance" } },

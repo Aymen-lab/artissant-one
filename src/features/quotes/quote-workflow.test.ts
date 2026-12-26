@@ -110,19 +110,57 @@ describe("deriveQuoteWorkflow", () => {
     expect(state("work", workflow)).toBe("complete");
   });
 
-  it("marks partially paid invoice balance as partial", () => {
+  it("marks a partially paid case as partial, whether or not invoiced", () => {
     const workflow = deriveQuoteWorkflow({
       ...base,
+      contract: 1000,
+      payments: [{ amount: 400, status: "collected" }],
       invoice: { id: "invoice-1", paid: 400, balance: 600, cancelled_at: null },
     });
 
+    expect(state("paid", workflow)).toBe("partial");
+    expect(workflow.paymentStatus).toBe("partial");
+    expect(workflow.invoiceBalance).toBe(600);
+  });
+
+  it("marks a settled case complete (Soldé) without an invoice and still asks for it", () => {
+    const workflow = deriveQuoteWorkflow({
+      ...base,
+      workStatus: "completed",
+      contract: 1000,
+      payments: [
+        { amount: 500, status: "collected", payment_type: "deposit" },
+        { amount: 500, status: "collected", payment_type: "deposit" },
+      ],
+    });
+
+    expect(state("paid", workflow)).toBe("complete");
+    expect(state("invoice", workflow)).toBe("pending");
+    expect(workflow.paymentStatus).toBe("paid");
+    expect(workflow.recommendedAction).toBe("Creer la facture");
+  });
+
+  it("does not count pending cheques as paid", () => {
+    const workflow = deriveQuoteWorkflow({
+      ...base,
+      contract: 1000,
+      payments: [
+        { amount: 600, status: "collected" },
+        { amount: 400, status: "pending" },
+      ],
+      invoice: { id: "invoice-1", issue_state: "issued", total: 1000, cancelled_at: null },
+    });
+
+    expect(workflow.settlement.settled).toBe(false);
+    expect(workflow.invoiceBalance).toBe(0);
     expect(state("paid", workflow)).toBe("partial");
   });
 
   it("marks zero invoice balance as complete", () => {
     const workflow = deriveQuoteWorkflow({
       ...base,
-      invoice: { id: "invoice-1", paid: 1000, balance: 0, cancelled_at: null },
+      payments: [{ amount: 1000, status: "collected" }],
+      invoice: { id: "invoice-1", total: 1000, paid: 1000, balance: 0, cancelled_at: null },
     });
 
     expect(state("paid", workflow)).toBe("complete");

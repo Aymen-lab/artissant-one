@@ -63,7 +63,7 @@ export const QUOTE_DETAIL_COPY = {
     production: "Production",
     delivery: "Livraison/Pose",
     invoice: "Facture",
-    paid: "Payé",
+    paid: "Soldé",
   },
   stage: {
     start: "À démarrer",
@@ -72,6 +72,7 @@ export const QUOTE_DETAIL_COPY = {
     planned: "Pose prévue",
     done: "Réalisé",
     invoiced: "Facturé",
+    settled: "Soldé",
   },
   amendmentState: { draft: "Avenant en brouillon", sent: "Avenant envoyé" },
   amBanner: (no: string, draft: boolean) =>
@@ -95,7 +96,10 @@ export const QUOTE_DETAIL_COPY = {
     collected: "Encaissé",
     pending: "En attente",
     uncovered: "Non couvert",
+    overpayment: "Trop-perçu (dû au client)",
     requested: "Acompte demandé",
+    advancePending: (amount: string) =>
+      `dont ${amount} TND couverts par un chèque ou une traite non encore encaissé`,
   },
   quoteTab: {
     lead: "Aperçu du document envoyé au client",
@@ -127,6 +131,7 @@ export const QUOTE_DETAIL_COPY = {
   finance: {
     payments: "Acomptes et paiements",
     recordAdvance: "Enregistrer un acompte",
+    recordPayment: "Enregistrer un paiement",
     noPayments: "Aucun paiement enregistré.",
     invoice: "Facture et encaissement",
     draft: "Brouillon",
@@ -134,6 +139,13 @@ export const QUOTE_DETAIL_COPY = {
     openInvoice: "Ouvrir la facture",
     noInvoice: "Pas encore de facture.",
     prepare: "Préparer la facture finale",
+    relance: "Relancer sur WhatsApp",
+    deadlines: "Échéances de paiement",
+    advanceDue: "Acompte attendu le",
+    balanceDue: "Solde attendu le",
+    deadlinesHint: "Sans date, le montant reste à encaisser sans être en retard.",
+    saveDeadlines: "Enregistrer les échéances",
+    deadlinesSaved: "Échéances enregistrées",
   },
   // Drawers
   cancel: "Annuler",

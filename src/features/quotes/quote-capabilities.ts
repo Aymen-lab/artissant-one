@@ -8,6 +8,13 @@ export type QuoteCapabilityInput = {
   hasInvoice: boolean;
   invoiceStatus?: string | null;
   invoiceBalance?: number | string | null;
+  /**
+   * Fiscal status of the invoice (quote-settlement.ts). Advances are refused only once the
+   * invoice is issued (a draft still accepts them). Omitted: any invoice counts as issued.
+   */
+  fiscal?: "none" | "draft" | "issued";
+  /** Quote settlement complete: nothing left to record. Omitted: the invoice balance decides. */
+  settled?: boolean;
   hasPhone?: boolean;
   readyToSend?: boolean;
   /** Hides actions the role may not run (the RPCs refuse them anyway). Omitted: no role filter. */
@@ -25,6 +32,8 @@ export function getQuoteCapabilities(input: QuoteCapabilityInput) {
   const workStatus = normalizeWorkStatus(input.workStatus);
   const invoiceBalance = Number(input.invoiceBalance || 0);
   const invoicePaid = input.invoiceStatus === "paid" || (input.hasInvoice && invoiceBalance <= 0);
+  const issued = input.fiscal ? input.fiscal === "issued" : input.hasInvoice;
+  const settled = input.settled ?? invoicePaid;
   const allowed = (action: Parameters<typeof can>[0]) =>
     input.role === undefined || can(action, input.role);
   const money = allowed("payment.record");
@@ -40,7 +49,7 @@ export function getQuoteCapabilities(input: QuoteCapabilityInput) {
     canArchiveQuote: !archived && !accepted && !input.hasInvoice,
     canDuplicateQuote: !archived,
     canCreateAmendment: !archived && accepted,
-    canRecordDeposit: money && !archived && accepted && !input.hasInvoice,
+    canRecordDeposit: money && !archived && accepted && !issued,
     canStartWork: fulfilment && !archived && accepted && workStatus === "not_started",
     canChangeWorkStatus:
       fulfilment &&
@@ -67,6 +76,8 @@ export function getQuoteCapabilities(input: QuoteCapabilityInput) {
       accepted &&
       workStatus !== "completed" &&
       workStatus !== "cancelled",
-    canRecordPayment: money && !archived && input.hasInvoice && !invoicePaid,
+    // Accepted root, invoice or not: record_quote_deposit until the invoice is issued, then
+    // create_payment on the invoice.
+    canRecordPayment: money && !archived && accepted && !settled,
   };
 }

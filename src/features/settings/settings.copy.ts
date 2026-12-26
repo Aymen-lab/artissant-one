@@ -21,6 +21,8 @@ export const SETTINGS_COPY = {
     vat: "TVA par défaut (%)",
     validity: "Validité des devis (jours)",
     terms: "Conditions de paiement",
+    termsHint:
+      "L'acompte demandé s'imprime automatiquement depuis chaque devis : n'indiquez pas de pourcentage d'acompte ici.",
   },
   save: "Enregistrer le profil",
   saved: "Profil enregistré",

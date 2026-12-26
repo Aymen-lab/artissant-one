@@ -50,7 +50,12 @@ export type InvoiceRecommendedAction =
 /** Money of one invoice (prototype data.js invMoney): collected advances count as paid. */
 export type InvoiceMoney = {
   total: number;
+  /** Amount applied to the invoice: collected money, capped at the total. */
   paid: number;
+  /** All collected money of the case (advances and invoice payments). */
+  collected: number;
+  /** Collected beyond the total: a customer liability (trop-perçu), not revenue. */
+  overpayment: number;
   /** Cheques and traites not yet collected (advances and invoice payments). */
   pending: number;
   advances: number;
@@ -72,12 +77,16 @@ export function invoiceMoney({
   const amount = (items: InvoicePaymentLike[], state: string) =>
     sumTnd(items.filter((p) => paymentState(p) === state).map((p) => p.amount ?? 0));
   const advances = amount(deposits, "collected");
-  const paid = sumTnd([advances, amount(own, "collected")]);
+  const collected = sumTnd([advances, amount(own, "collected")]);
   const pending = sumTnd([amount(deposits, "pending"), amount(own, "pending")]);
   const t = roundTnd(total);
+  // Applied to the invoice is capped at its total; the excess is a trop-perçu owed to the customer.
+  const paid = Math.min(collected, t);
   return {
     total: t,
     paid,
+    collected,
+    overpayment: Math.max(0, subtractTnd(collected, t)),
     pending,
     advances,
     rest: Math.max(0, subtractTnd(t, paid)),
