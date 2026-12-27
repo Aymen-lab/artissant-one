@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { customerMoney, listFigures, quoteStep } from "./customer-money";
-import { CUSTOMERS_COPY as C } from "./customers.copy";
 
 const inv = (over: Record<string, unknown> = {}) => ({
   id: "f1",
@@ -99,9 +98,9 @@ describe("customer figures", () => {
 
   it("derives the next step label like the prototype", () => {
     const q = quote();
-    expect(quoteStep(quote({ status: "draft" }), [], [], [], C.step).label).toBe(C.step.edit);
-    expect(quoteStep(q, [q], [], [], C.step)).toEqual({ label: C.step.start, tab: "work" });
-    expect(quoteStep(q, [q], [inv()], [], C.step).label).toBe(C.step.collect);
+    expect(quoteStep(quote({ status: "draft" }), [], [], []).label).toBe("Continuer le devis");
+    expect(quoteStep(q, [q], [], [])).toEqual({ label: "Démarrer le travail", tab: "work" });
+    expect(quoteStep(q, [q], [inv()], []).label).toBe("Encaisser");
   });
 
   it("asks for the advance until collected or pending covers it, invoice or not", () => {
@@ -112,14 +111,14 @@ describe("customer figures", () => {
       quote_id: "q1",
       payment_type: "deposit",
     });
-    expect(quoteStep(q, [q], [], [dep(200, "collected")], C.step).label).toBe(C.step.advance);
-    expect(quoteStep(q, [q], [], [dep(200, "collected"), dep(300, "pending")], C.step).label).toBe(
-      C.step.start,
+    expect(quoteStep(q, [q], [], [dep(200, "collected")]).label).toBe("Enregistrer un acompte");
+    expect(quoteStep(q, [q], [], [dep(200, "collected"), dep(300, "pending")]).label).toBe(
+      "Démarrer le travail",
     );
     // A rejected cheque does not cover the advance.
-    expect(quoteStep(q, [q], [], [dep(500, "rejected")], C.step).label).toBe(C.step.advance);
+    expect(quoteStep(q, [q], [], [dep(500, "rejected")]).label).toBe("Enregistrer un acompte");
     // An issued invoice settled by earlier advances and invoice payments: nothing to collect.
     const paid = [dep(500, "collected"), { amount: 500, status: "collected", invoice_id: "f1" }];
-    expect(quoteStep(q, [q], [inv()], paid, C.step).label).toBe(C.step.invoice);
+    expect(quoteStep(q, [q], [inv()], paid).label).toBe("Voir la facture");
   });
 });

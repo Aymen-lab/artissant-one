@@ -63,23 +63,6 @@ export const CUSTOMERS_COPY = {
     action: "Action",
   },
   amendmentSent: "Avenant envoyé",
-  /** Prototype data.js nextStep labels. */
-  step: {
-    edit: "Continuer le devis",
-    accept: "Enregistrer l'acceptation",
-    duplicate: "Dupliquer le devis",
-    amendment: "Ouvrir l'avenant",
-    issue: "Émettre la facture",
-    collect: "Encaisser",
-    invoice: "Voir la facture",
-    advance: "Enregistrer un acompte",
-    start: "Démarrer le travail",
-    ready: "Marquer comme prêt",
-    plan: "Planifier la pose",
-    fulfil: "Enregistrer la réalisation",
-    prepare: "Préparer la facture finale",
-    view: "Voir le devis",
-  },
   paymentCols: {
     payment: "Paiement",
     date: "Date",

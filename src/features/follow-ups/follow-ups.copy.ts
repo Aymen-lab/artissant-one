@@ -15,14 +15,14 @@ export type RelanceTone = "friendly" | "firm" | "final";
 
 export const FOLLOW_UPS_COPY = {
   title: "Actions",
-  sub: "Toutes les relances et décisions en cours, avec leur suivi.",
+  sub: "Votre liste du jour : l'urgent d'abord, le reste quand vous avez le temps.",
   summary: "Résumé",
   kpi: {
-    today: "À faire aujourd'hui",
-    late: "Factures en retard",
+    today: "Urgent",
+    late: "Relances en retard",
     noAnswer: "Devis sans réponse",
     overdue: "Montant en retard",
-    overduePending: (amount: string) => `dont ${amount} en attente`,
+    overduePending: (amount: string) => `+ ${amount} en chèques attendus`,
   },
   tabs: {
     all: "Tout",
@@ -31,12 +31,18 @@ export const FOLLOW_UPS_COPY = {
     decision: "Décisions",
     invoice: "Facturation",
   },
-  when: {
-    label: "Échéance",
-    all: "Tout",
+  // Daily queue groups (home-model ActionGroup, D06.6).
+  groups: {
+    urgent: "Urgent",
+    upcoming: "À venir cette semaine",
+    routine: "Plus tard",
+    urgentHint: "Argent en retard, chèques à encaisser ou rejetés, client à rembourser.",
+    upcomingHint: "Décisions attendues, factures à préparer, échéances des 7 prochains jours.",
+    routineHint: "Montants à encaisser sans échéance et chèques attendus plus tard.",
+    show: (n: number) => `Afficher (${n})`,
+    hide: "Masquer",
     today: "Aujourd'hui",
-    week: "Cette semaine",
-    later: "Plus tard",
+    urgentEmpty: "Rien d'urgent aujourd'hui.",
   },
   cols: {
     customer: "Client / action",

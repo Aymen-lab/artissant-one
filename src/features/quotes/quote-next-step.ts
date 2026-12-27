@@ -60,6 +60,7 @@ export type QuoteStepId =
   | "plan"
   | "fulfil"
   | "prepare-invoice"
+  | "refund"
   | "none";
 
 const QUOTE_STEP_LABEL: Record<QuoteStepId, string> = {
@@ -74,6 +75,7 @@ const QUOTE_STEP_LABEL: Record<QuoteStepId, string> = {
   plan: "Planifier la pose",
   fulfil: "Enregistrer la réalisation",
   "prepare-invoice": "Préparer la facture finale",
+  refund: "Rembourser le client",
   none: "Voir le devis",
 };
 
@@ -87,6 +89,7 @@ const PERMISSION: Partial<Record<QuoteStepId, ActionKey>> = {
   plan: "fulfilment.record",
   fulfil: "fulfilment.record",
   "prepare-invoice": "invoice.draft",
+  refund: "refund.create",
 };
 
 export type QuoteNextStep = {
@@ -116,6 +119,10 @@ export type QuoteNextStepInput = {
    */
   uncovered?: number;
   settled?: boolean;
+  /** Job cancelled with cancel_job (I2): only the refund of what is owed back remains. */
+  cancelled?: boolean;
+  /** Money still to pay back to the customer (quote-settlement `refundable`). */
+  refundable?: number;
   role: AppRole | null;
 };
 
@@ -135,6 +142,10 @@ export function quoteNextStep(input: QuoteNextStepInput): QuoteNextStep {
   if (input.status === "draft") return step("edit", role);
   if (input.status === "sent" || input.status === "follow_up") return step("accept", role);
   if (input.status !== "accepted") return step("duplicate", role);
+  if (input.cancelled)
+    return (input.refundable ?? 0) > 0
+      ? step("refund", role)
+      : { ...step("none", role), allowed: false };
   if (input.openAmendmentId)
     return step("open-amendment", role, { amendmentId: input.openAmendmentId });
   const f = input.invoice;
@@ -201,6 +212,8 @@ export function quoteStepHint(
       return ctx.settled ? "Soldé." : "La facture est prête à être vérifiée.";
     case "pay-invoice":
       return `Reste ${ctx.invoiceRest} TND à encaisser sur la facture.`;
+    case "refund":
+      return "Chantier annulé : remboursez au client ce qui n'est pas conservé.";
     case "open-amendment":
       return "Un avenant attend la réponse du client.";
     default:

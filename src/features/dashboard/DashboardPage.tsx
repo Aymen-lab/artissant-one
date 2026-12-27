@@ -64,7 +64,7 @@ export function DashboardPage() {
         <MoneyBlock
           M={M}
           monthName={monthName}
-          onPay={can("payment.record") ? openPayAny : undefined}
+          onPay={can("payment.record") ? () => openPayAny() : undefined}
         />
       ) : (
         <section className="money-grid" aria-labelledby="bal" aria-busy={isLoading}>

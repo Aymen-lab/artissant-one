@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { loadEnv } from "vite";
 import { storageStateFor } from "./fixtures/demo-users";
 import { horizontalOverflow } from "./fixtures/no-overflow";
+import { openActions } from "./fixtures/actions";
 import { settled } from "./fixtures/page-ready";
 import {
   acceptQuote,
@@ -108,9 +109,7 @@ const moneyRow = (page: Page, label: string) =>
   page.locator(".mcard", { hasText: "Argent du chantier" }).locator(".mrow", { hasText: label });
 
 async function actionRows(page: Page, doc: string) {
-  await page.goto("/follow-ups");
-  await settled(page);
-  await expect(page.locator("tbody td.empty", { hasText: "Chargement" })).toHaveCount(0);
+  await openActions(page);
   return page.locator("tbody tr.row", { hasText: doc });
 }
 

@@ -4,17 +4,11 @@ import { paymentState } from "@/features/payments/payment-states";
 import type { SettlementPayment, SettlementRefund } from "@/features/payments/quote-settlement";
 import { sumTnd } from "@/shared/lib/money";
 import type {
-  DashboardActions,
-  DeliveryInvoiceActionItem,
-  DeliveryNoteActionItem,
   HomeCustomer,
   HomeData,
   HomeInvoice,
   HomePayment,
   HomeQuote,
-  PendingInstrumentItem,
-  OverdueInvoiceItem,
-  QuoteActionItem,
 } from "./dashboard.types";
 
 const CUSTOMER = "customers(id, name, address, phone, whatsapp)";
@@ -315,115 +309,6 @@ export async function fetchHomeData(companyId: string): Promise<HomeData> {
   }));
 
   return { invoices, payments, collected, refunded, quotes, followUps };
-}
-
-/** Legacy cockpit items; the shell sidebar still counts them (use `useActionList` instead). */
-export async function fetchDashboardActions(companyId: string): Promise<DashboardActions> {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayDate = toLocalDate(today);
-
-  const [
-    overdueRes,
-    acceptedRes,
-    pendingRes,
-    deliveryInvoicesRes,
-    draftDeliveryNotesRes,
-    instrumentsRes,
-  ] = await Promise.all([
-    supabase
-      .from("invoices")
-      .select("id,invoice_number,balance,due_date,customers(name,phone,whatsapp)")
-      .eq("company_id", companyId)
-      .is("cancelled_at", null)
-      // issue_state/balance, not the stale invoices.status.
-      .eq("issue_state", "issued")
-      .gt("balance", 0)
-      .lt("due_date", todayDate)
-      .order("due_date")
-      .limit(5),
-    supabase
-      .from("quotes")
-      .select("id,quote_number,total,project_name,customers(name)")
-      .eq("company_id", companyId)
-      .is("archived_at", null)
-      .eq("status", "accepted")
-      .order("created_at", { ascending: false })
-      .limit(5),
-    supabase
-      .from("quotes")
-      .select("id,quote_number,total,project_name,customers(name)")
-      .eq("company_id", companyId)
-      .is("archived_at", null)
-      .in("status", ["sent", "follow_up"])
-      .order("created_at", { ascending: false })
-      .limit(5),
-    supabase
-      .from("invoices")
-      .select(
-        "id, invoice_number, customers(name), quotes!invoices_quote_id_fkey(quote_lines(id, quantity)), delivery_notes(status, delivery_note_lines(source_quote_line_id, quantity))",
-      )
-      .eq("company_id", companyId)
-      .is("cancelled_at", null)
-      .limit(25),
-    supabase
-      .from("delivery_notes")
-      .select("id, delivery_number, customers(name)")
-      .eq("company_id", companyId)
-      .eq("status", "draft")
-      .order("created_at", { ascending: false })
-      .limit(5),
-    // Cheques and traites to present or follow up, due first.
-    supabase
-      .from("payments")
-      .select(
-        "id,amount,method,reference,expected_collection_date,invoice_id,quote_id,customers(name)",
-      )
-      .eq("company_id", companyId)
-      .eq("status", "pending")
-      .order("expected_collection_date", { ascending: true, nullsFirst: false })
-      .limit(5),
-  ]);
-
-  if (overdueRes.error) throw overdueRes.error;
-  if (acceptedRes.error) throw acceptedRes.error;
-  if (pendingRes.error) throw pendingRes.error;
-  if (deliveryInvoicesRes.error) throw deliveryInvoicesRes.error;
-  if (draftDeliveryNotesRes.error) throw draftDeliveryNotesRes.error;
-  if (instrumentsRes.error) throw instrumentsRes.error;
-
-  const undeliveredInvoices: DeliveryInvoiceActionItem[] = [];
-  const partiallyDeliveredInvoices: DeliveryInvoiceActionItem[] = [];
-  for (const invoice of deliveryInvoicesRes.data ?? []) {
-    const quoteLines = invoice.quotes?.quote_lines ?? [];
-    const ordered = quoteLines.reduce(
-      (sum: number, line: any) => sum + Number(line.quantity || 0),
-      0,
-    );
-    const delivered = (invoice.delivery_notes ?? [])
-      .filter((note) => note.status !== "cancelled")
-      .flatMap((note) => note.delivery_note_lines ?? [])
-      .reduce((sum: number, line: any) => sum + Number(line.quantity || 0), 0);
-
-    if (ordered <= 0) continue;
-    const item = {
-      id: invoice.id,
-      invoice_number: invoice.invoice_number,
-      customers: invoice.customers,
-    };
-    if (delivered <= 0) undeliveredInvoices.push(item);
-    else if (delivered < ordered) partiallyDeliveredInvoices.push(item);
-  }
-
-  return {
-    overdueInvoices: (overdueRes.data ?? []) as OverdueInvoiceItem[],
-    acceptedQuotes: (acceptedRes.data ?? []) as QuoteActionItem[],
-    pendingQuotes: (pendingRes.data ?? []) as QuoteActionItem[],
-    undeliveredInvoices: undeliveredInvoices.slice(0, 5),
-    partiallyDeliveredInvoices: partiallyDeliveredInvoices.slice(0, 5),
-    draftDeliveryNotes: (draftDeliveryNotesRes.data ?? []) as DeliveryNoteActionItem[],
-    pendingInstruments: (instrumentsRes.data ?? []) as PendingInstrumentItem[],
-  };
 }
 
 function toLocalDate(date: Date) {

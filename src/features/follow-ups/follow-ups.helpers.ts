@@ -13,9 +13,8 @@ export function openWhatsApp(customer: Pick<ContactCustomer, "phone" | "whatsapp
   return true;
 }
 
-/** Actions page URL state (prototype `#/actions?w=&k=`). */
+/** Actions page URL state: the category tab (`?k=`). */
 export type ActionsTab = "all" | "relance" | "cheque" | "decision" | "invoice";
-export type ActionsWhen = "all" | "today" | "week" | "later";
 export const ACTIONS_TABS: readonly ActionsTab[] = [
   "all",
   "relance",
@@ -23,4 +22,3 @@ export const ACTIONS_TABS: readonly ActionsTab[] = [
   "decision",
   "invoice",
 ];
-export const ACTIONS_WHEN: readonly ActionsWhen[] = ["all", "today", "week", "later"];

@@ -106,7 +106,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
     [data],
   );
   const status = inv && money ? invoiceStatus(inv, money, todayIso()) : null;
-  // Trop-perÃ§u still to pay back: refunds already planned or done are deducted (never the invoice).
+  // Trop-perçu still to pay back: refunds already planned or done are deducted (never the invoice).
   const toRefund = money
     ? Math.max(0, subtractTnd(money.overpayment, refundedDone, refundPlanned))
     : 0;

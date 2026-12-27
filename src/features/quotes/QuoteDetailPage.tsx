@@ -320,6 +320,8 @@ export function QuoteDetailPage({ id }: { id: string }) {
       advanceRecorded: advRecorded,
       uncovered: money.uncovered,
       settled: money.settled,
+      cancelled: money.cancelled,
+      refundable: money.refundable,
       role,
     });
     const revisions = history?.revisions ?? [];
@@ -664,6 +666,8 @@ export function QuoteDetailPage({ id }: { id: string }) {
         return setDrawer({ kind: "fulfil" });
       case "prepare-invoice":
         return prepareInvoice();
+      case "refund":
+        return setRefundOpen(true);
     }
   };
 
@@ -1317,18 +1321,11 @@ export function QuoteDetailPage({ id }: { id: string }) {
               {D.send}
             </button>
           )}
-          {m.cancelled
-            ? money.refundable > 0 &&
-              can("refund.create") && (
-                <button type="button" className="btn btn-dark" onClick={() => setRefundOpen(true)}>
-                  {PAYMENTS_COPY.refundForm.title}
-                </button>
-              )
-            : n.allowed && (
-                <button type="button" className="btn btn-dark" onClick={runNext}>
-                  {n.label}
-                </button>
-              )}
+          {n.allowed && (
+            <button type="button" className="btn btn-dark" onClick={runNext}>
+              {n.label}
+            </button>
+          )}
         </div>
       </div>
       <div className="steps" aria-label={D.steps}>

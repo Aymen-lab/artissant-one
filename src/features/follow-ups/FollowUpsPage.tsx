@@ -8,24 +8,38 @@ import { BTabs, CustCell, Kpi, Money } from "@/shared/bplus";
 import { dfmt, tnd, todayIso } from "@/shared/lib/format";
 import { fetchCompany } from "@/features/settings/settings.api";
 import { useHomeData } from "@/features/dashboard/dashboard.hooks";
-import { buildActions, buildMoney, type HomeAction } from "@/features/dashboard/home-model";
+import {
+  buildActions,
+  buildMoney,
+  type ActionGroup,
+  type HomeAction,
+} from "@/features/dashboard/home-model";
 import { ActionFlow } from "@/features/dashboard/components/ActionFlow";
 import { FOLLOW_UPS_COPY as C } from "./follow-ups.copy";
-import type { ActionsTab, ActionsWhen } from "./follow-ups.helpers";
+import type { ActionsTab } from "./follow-ups.helpers";
 
-const GROUPS: [ActionsTab, string, (a: HomeAction) => boolean][] = [
+const KINDS: [ActionsTab, string, (a: HomeAction) => boolean][] = [
   ["all", C.tabs.all, () => true],
   ["relance", C.tabs.relance, (a) => a.kind === "relance"],
   ["cheque", C.tabs.cheque, (a) => a.kind === "cheque" || a.kind === "rejet"],
   ["decision", C.tabs.decision, (a) => a.kind === "decision"],
-  ["invoice", C.tabs.invoice, (a) => a.kind === "invoice"],
+  ["invoice", C.tabs.invoice, (a) => a.kind === "invoice" || a.kind === "overpayment"],
 ];
 
-/** Actions (prototype app.js route "/actions"), ported 1:1 on the real ranked actions. */
+const SECTIONS: [ActionGroup, string, string][] = [
+  ["urgent", C.groups.urgent, C.groups.urgentHint],
+  ["upcoming", C.groups.upcoming, C.groups.upcomingHint],
+  ["routine", C.groups.routine, C.groups.routineHint],
+];
+
+/**
+ * Actions: the daily work queue (D06.6, D17.8). One ranked list (home-model buildActions, the same
+ * as Home and the sidebar badge), shown as Urgent (open) / À venir / Plus tard (collapsed).
+ */
 export function FollowUpsPage() {
   const { profile } = useAuth();
   const cid = profile?.company_id;
-  const { k = "all", w = "all" } = useSearch({ from: "/_app/follow-ups" });
+  const { k = "all" } = useSearch({ from: "/_app/follow-ups" });
   const nav = useNavigate();
   const { data, isLoading, error } = useHomeData(cid);
   const { data: company } = useQuery({
@@ -35,6 +49,11 @@ export function FollowUpsPage() {
   });
   const [selected, setSelected] = useState<HomeAction | null>(null);
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState<Record<ActionGroup, boolean>>({
+    urgent: true,
+    upcoming: false,
+    routine: false,
+  });
 
   usePageHeader({ title: C.title, ownHead: true, actions: undefined });
 
@@ -42,28 +61,63 @@ export function FollowUpsPage() {
   const acts = useMemo(() => (data ? buildActions(data, today) : []), [data, today]);
   const M = useMemo(() => (data ? buildMoney(data, today) : null), [data, today]);
 
-  const setSearch = (next: { k?: ActionsTab; w?: ActionsWhen }) => {
-    const s = { k, w, ...next };
-    void nav({
-      to: "/follow-ups",
-      search: { k: s.k === "all" ? undefined : s.k, w: s.w === "all" ? undefined : s.w },
-      replace: true,
-    });
-  };
-  const byWhen = (a: HomeAction) => w === "all" || a.bucket === w;
-  const group = GROUPS.find(([key]) => key === k) ?? GROUPS[0];
-  const list = acts.filter(group[2]).filter(byWhen);
-  const W: [ActionsWhen, string][] = [
-    ["all", C.when.all],
-    ["today", C.when.today],
-    ["week", C.when.week],
-    ["later", C.when.later],
-  ];
+  const kind = KINDS.find(([key]) => key === k) ?? KINDS[0];
+  const list = acts.filter(kind[2]);
 
   const openAction = (a: HomeAction) => {
     setSelected(a);
     setOpen(true);
   };
+
+  const rows = (items: HomeAction[]) =>
+    items.map((a) => {
+      const isToday = a.next <= today;
+      return (
+        <tr
+          key={a.id}
+          className="row"
+          tabIndex={0}
+          onClick={() => openAction(a)}
+          onKeyDown={(e) => e.key === "Enter" && openAction(a)}
+        >
+          <td>
+            <CustCell
+              name={a.customer.name}
+              sub={
+                <>
+                  {a.title}
+                  <span className="m-only">
+                    {a.doc} · {isToday ? C.todayLower : dfmt(a.next)}
+                  </span>
+                </>
+              }
+            />
+          </td>
+          <td className="m-hide doc">
+            {a.doc}
+            <small style={{ display: "block" }}>{a.short}</small>
+          </td>
+          <td className="m-hide">
+            {a.follow}
+            {a.promise && (
+              <small className="muted" style={{ display: "block" }}>
+                {C.promise(dfmt(a.promise))}
+              </small>
+            )}
+          </td>
+          <td
+            className="m-hide doc"
+            style={isToday ? { color: "var(--ink)", fontWeight: 550 } : undefined}
+          >
+            {isToday ? C.groups.today : dfmt(a.next)}
+          </td>
+          <td className="amt num">{tnd(a.amount)}</td>
+        </tr>
+      );
+    });
+
+  const status =
+    isLoading || (!data && !error) ? C.loading : error ? C.loadError : list.length ? null : C.empty;
 
   return (
     <>
@@ -76,12 +130,12 @@ export function FollowUpsPage() {
       <section className="kpis" aria-label={C.summary}>
         <Kpi
           label={C.kpi.today}
-          value={acts.filter((a) => a.bucket === "today").length}
-          color="var(--ink)"
+          value={acts.filter((a) => a.group === "urgent").length}
+          color="var(--late)"
         />
         <Kpi
           label={C.kpi.late}
-          value={acts.filter((a) => a.kind === "relance").length}
+          value={acts.filter((a) => a.kind === "relance" && a.group === "urgent").length}
           color="var(--late)"
         />
         <Kpi
@@ -89,118 +143,86 @@ export function FollowUpsPage() {
           value={acts.filter((a) => a.kind === "decision").length}
           color="var(--info)"
         />
+        {/* Same figure as Home "Paiements en retard": pending cheques are named, not added. */}
         <Kpi
           label={C.kpi.overdue}
-          value={<Money value={M?.overdue ?? 0} />}
+          value={<Money value={M?.lateUncovered ?? 0} />}
           color="var(--late)"
           sub={M?.overduePending ? C.kpi.overduePending(tnd(M.overduePending)) : undefined}
         />
       </section>
       <BTabs
         label={C.title}
-        items={GROUPS.map(([key, l, f]) => [key, l, acts.filter(f).filter(byWhen).length])}
-        value={group[0]}
-        onChange={(key) => setSearch({ k: key })}
+        items={KINDS.map(([key, l, f]) => [key, l, acts.filter(f).length])}
+        value={kind[0]}
+        onChange={(key) =>
+          void nav({
+            to: "/follow-ups",
+            search: { k: key === "all" ? undefined : key },
+            replace: true,
+          })
+        }
       />
-      <div className="toolbar">
-        <div className="segc" role="group" aria-label={C.when.label}>
-          {W.map(([key, l]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={key === w}
-              onClick={() => setSearch({ w: key })}
+      {status ? (
+        <p className="muted" style={error ? { color: "var(--late)" } : undefined}>
+          {status}
+        </p>
+      ) : (
+        SECTIONS.map(([group, title, hint]) => {
+          const items = list.filter((a) => a.group === group);
+          if (group !== "urgent" && items.length === 0) return null;
+          const shown = expanded[group];
+          return (
+            <section
+              key={group}
+              className="mcard card-pad"
+              style={{ marginTop: 14 }}
+              aria-label={title}
             >
-              {l}
-              <span className="muted num" style={{ marginInlineStart: 6 }}>
-                {key === "all" ? acts.length : acts.filter((a) => a.bucket === key).length}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th>{C.cols.customer}</th>
-            <th className="m-hide">{C.cols.document}</th>
-            <th className="m-hide">{C.cols.priority}</th>
-            <th className="m-hide">{C.cols.follow}</th>
-            <th className="m-hide">{C.cols.next}</th>
-            <th className="r">{C.cols.amount}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {isLoading || (!data && !error) ? (
-            <tr>
-              <td colSpan={6} className="empty">
-                {C.loading}
-              </td>
-            </tr>
-          ) : error ? (
-            <tr>
-              <td colSpan={6} className="empty" style={{ color: "var(--late)" }}>
-                {C.loadError}
-              </td>
-            </tr>
-          ) : list.length === 0 ? (
-            <tr>
-              <td colSpan={6} className="empty">
-                {C.empty}
-              </td>
-            </tr>
-          ) : (
-            list.map((a) => {
-              const isToday = a.next <= today;
-              return (
-                <tr
-                  key={a.id}
-                  className="row"
-                  tabIndex={0}
-                  onClick={() => openAction(a)}
-                  onKeyDown={(e) => e.key === "Enter" && openAction(a)}
-                >
-                  <td>
-                    <CustCell
-                      name={a.customer.name}
-                      sub={
-                        <>
-                          {a.title}
-                          <span className="m-only">
-                            {a.prio[0]} · {isToday ? C.todayLower : dfmt(a.next)}
-                          </span>
-                        </>
-                      }
-                    />
-                  </td>
-                  <td className="m-hide doc">
-                    {a.doc}
-                    <small style={{ display: "block" }}>{a.short}</small>
-                  </td>
-                  <td className="m-hide">
-                    <span className={`st ${a.prio[1]}`}>{a.prio[0]}</span>
-                  </td>
-                  <td className="m-hide">
-                    {a.follow}
-                    {a.promise && (
-                      <small className="muted" style={{ display: "block" }}>
-                        {C.promise(dfmt(a.promise))}
-                      </small>
-                    )}
-                  </td>
-                  <td
-                    className="m-hide doc"
-                    style={isToday ? { color: "var(--ink)", fontWeight: 550 } : undefined}
+              <div className="card-h">
+                <div>
+                  <h2>
+                    {title} <span className="muted num">{items.length}</span>
+                  </h2>
+                  <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>
+                    {hint}
+                  </p>
+                </div>
+                {group !== "urgent" && (
+                  <button
+                    type="button"
+                    className="btn"
+                    aria-expanded={shown}
+                    onClick={() => setExpanded((e) => ({ ...e, [group]: !e[group] }))}
                   >
-                    {isToday ? C.when.today : dfmt(a.next)}
-                  </td>
-                  <td className="amt num">{tnd(a.amount)}</td>
-                </tr>
-              );
-            })
-          )}
-        </tbody>
-      </table>
+                    {shown ? C.groups.hide : C.groups.show(items.length)}
+                  </button>
+                )}
+              </div>
+              {group === "urgent" && items.length === 0 ? (
+                <p className="muted" style={{ margin: 0 }}>
+                  {C.groups.urgentEmpty}
+                </p>
+              ) : (
+                shown && (
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th>{C.cols.customer}</th>
+                        <th className="m-hide">{C.cols.document}</th>
+                        <th className="m-hide">{C.cols.follow}</th>
+                        <th className="m-hide">{C.cols.next}</th>
+                        <th className="r">{C.cols.amount}</th>
+                      </tr>
+                    </thead>
+                    <tbody>{rows(items)}</tbody>
+                  </table>
+                )
+              )}
+            </section>
+          );
+        })
+      )}
       {cid && (
         <ActionFlow
           action={selected}

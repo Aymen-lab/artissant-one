@@ -174,7 +174,10 @@ export async function fetchCustomerWorkspace(customerId: string): Promise<Custom
       .select("*, invoices(invoice_number), quotes(quote_number)")
       .eq("customer_id", customerId)
       .order("paid_at", { ascending: false }),
-    supabase.from("customer_refunds").select("amount, status").eq("customer_id", customerId),
+    supabase
+      .from("customer_refunds")
+      .select("root_quote_id, amount, status")
+      .eq("customer_id", customerId),
   ]);
 
   if (customerRes.error) throw customerRes.error;

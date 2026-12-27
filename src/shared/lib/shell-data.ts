@@ -58,6 +58,7 @@ export type PayTarget = {
   id: string;
   number: string;
   customer: string;
+  customerId: string | null;
   /** Not yet covered by collected or pending money. */
   uncovered: number;
 };
@@ -68,7 +69,7 @@ export async function fetchPayTargets(companyId: string): Promise<PayTarget[]> {
   const [invoices, quotes] = await Promise.all([
     supabase
       .from("invoices")
-      .select("id, invoice_number, balance, customers(name), payments(amount, status)")
+      .select("id, invoice_number, balance, customer_id, customers(name), payments(amount, status)")
       .eq("company_id", companyId)
       .is("cancelled_at", null)
       .eq("issue_state", "issued")
@@ -77,10 +78,12 @@ export async function fetchPayTargets(companyId: string): Promise<PayTarget[]> {
     supabase
       .from("quotes")
       .select(
-        "id, quote_number, total, customers(name), payments(amount, status), invoices!invoices_quote_id_fkey(id, cancelled_at)",
+        "id, quote_number, total, current_contract_amount, customer_id, customers(name), payments(amount, status), invoices!invoices_quote_id_fkey(id, cancelled_at)",
       )
       .eq("company_id", companyId)
       .is("archived_at", null)
+      // A cancelled job takes no payment (cancel_job).
+      .is("cancelled_at", null)
       .eq("status", "accepted")
       .neq("quote_type", "amendment"),
   ]);
@@ -95,6 +98,7 @@ export async function fetchPayTargets(companyId: string): Promise<PayTarget[]> {
     id: f.id,
     number: f.invoice_number ?? "",
     customer: (f.customers as { name: string } | null)?.name ?? "",
+    customerId: f.customer_id,
     uncovered: Number(f.balance || 0) - sum(f.payments as Pay[], (p) => p.status === "pending"),
   }));
   const fromQuotes: PayTarget[] = (quotes.data ?? [])
@@ -107,8 +111,10 @@ export async function fetchPayTargets(companyId: string): Promise<PayTarget[]> {
       id: q.id,
       number: q.quote_number ?? "",
       customer: (q.customers as { name: string } | null)?.name ?? "",
+      customerId: q.customer_id,
+      // The current contract (accepted avenants included), as everywhere else.
       uncovered:
-        Number(q.total || 0) -
+        Number(q.current_contract_amount ?? q.total ?? 0) -
         sum(q.payments as Pay[], (p) => !OPEN_STATES.includes(p.status ?? "")),
     }));
   return [...fromInvoices, ...fromQuotes].filter((t) => t.uncovered > 0.0005);

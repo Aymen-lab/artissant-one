@@ -2,7 +2,8 @@ import { createContext, useContext } from "react";
 
 /** Shell drawers that pages may open (prototype ACT["pay-any"], ACT.search). */
 export type ShellActions = {
-  openPayAny: () => void;
+  /** With a customer id, only that customer's invoices and accepted quotes are offered. */
+  openPayAny: (customerId?: string) => void;
   openSearch: () => void;
 };
 

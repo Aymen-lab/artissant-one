@@ -78,3 +78,33 @@ describe("quoteNextStep (prototype D.nextStep)", () => {
     expect(quoteNextStep({ ...done, invoice: issued, uncovered: 400 }).id).toBe("pay-invoice");
   });
 });
+
+describe("cancelled job (I2) and production without the full advance (D17.2)", () => {
+  it("a cancelled job only asks to refund what is owed back", () => {
+    const base = { status: "accepted", workStatus: "cancelled", role: "owner" as const };
+    expect(quoteNextStep({ ...base, cancelled: true, refundable: 150 })).toMatchObject({
+      id: "refund",
+      label: "Rembourser le client",
+      allowed: true,
+    });
+    expect(quoteNextStep({ ...base, cancelled: true, refundable: 0 })).toMatchObject({
+      id: "none",
+      allowed: false,
+    });
+    expect(quoteNextStep({ ...base, cancelled: true, refundable: 150, role: "sales" }).allowed).toBe(
+      false,
+    );
+  });
+
+  it("a started job with a missing advance follows its stage, not the advance", () => {
+    const n = quoteNextStep({
+      status: "accepted",
+      workStatus: "in_production",
+      advanceRequested: 500,
+      advanceRecorded: 0,
+      role: "owner",
+    });
+    expect(n.id).toBe("stage");
+    expect(n.to).toBe("ready");
+  });
+});

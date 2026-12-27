@@ -33,11 +33,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { fetchCompany } from "@/features/settings/settings.api";
-import { useDashboardActions } from "@/features/dashboard/dashboard.hooks";
+import { useHomeData } from "@/features/dashboard/dashboard.hooks";
+import { buildActions } from "@/features/dashboard/home-model";
 import { BDrawer } from "@/shared/components/BDrawer";
 import { AuthFrame } from "@/features/auth/AuthFrame";
 import { ShellActionsContext } from "@/shared/components/ShellActions";
-import { initials } from "@/shared/lib/format";
+import { initials, todayIso } from "@/shared/lib/format";
 import {
   PageHeaderProvider,
   useDeclaredPageHeader,
@@ -230,6 +231,7 @@ function Shell() {
   const nav = useNavigate();
   const cid = profile?.company_id;
   const [drawer, setDrawer] = useState<null | "search" | "more" | "pay">(null);
+  const [payCustomer, setPayCustomer] = useState<string | undefined>(undefined);
   const [menu, setMenu] = useState<null | "bar" | "user">(null);
 
   const { data: company } = useQuery({
@@ -238,15 +240,13 @@ function Shell() {
     queryFn: () => fetchCompany(cid!),
   });
   const { data: counts } = useNavCounts(cid);
-  const { data: actions } = useDashboardActions(cid);
-  const actionCount = actions
-    ? actions.overdueInvoices.length +
-      actions.acceptedQuotes.length +
-      actions.pendingQuotes.length +
-      actions.undeliveredInvoices.length +
-      actions.partiallyDeliveredInvoices.length +
-      actions.draftDeliveryNotes.length
-    : 0;
+  // Same ranked list as Home and Actions: the badge counts what is urgent today.
+  const { data: homeData } = useHomeData(cid);
+  const actionCount = useMemo(
+    () =>
+      homeData ? buildActions(homeData, todayIso()).filter((a) => a.group === "urgent").length : 0,
+    [homeData],
+  );
 
   const current = navKeyFor(pathname);
   const declared = useDeclaredPageHeader(pathname);
@@ -328,7 +328,13 @@ function Shell() {
       : [{ label: title }]);
 
   const shellActions = useMemo(
-    () => ({ openPayAny: () => setDrawer("pay"), openSearch: () => setDrawer("search") }),
+    () => ({
+      openPayAny: (customerId?: string) => {
+        setPayCustomer(customerId);
+        setDrawer("pay");
+      },
+      openSearch: () => setDrawer("search"),
+    }),
     [],
   );
 
@@ -571,7 +577,12 @@ function Shell() {
           {SHELL_COPY.logout}
         </button>
       </BDrawer>
-      <PayAnyDrawer open={drawer === "pay"} onClose={() => setDrawer(null)} companyId={cid} />
+      <PayAnyDrawer
+        open={drawer === "pay"}
+        onClose={() => setDrawer(null)}
+        companyId={cid}
+        customerId={payCustomer}
+      />
     </ShellActionsContext.Provider>
   );
 }
@@ -771,18 +782,43 @@ function PayAnyDrawer({
   open,
   onClose,
   companyId,
+  customerId,
 }: {
   open: boolean;
   onClose: () => void;
   companyId: string | null | undefined;
+  /** From a customer page: only that customer's items. */
+  customerId?: string;
 }) {
   const nav = useNavigate();
-  const { data: targets = [], isLoading } = useQuery({
+  const { data: all = [], isLoading } = useQuery({
     queryKey: ["pay-targets", companyId],
     enabled: open && !!companyId,
     queryFn: () => fetchPayTargets(companyId!),
   });
+  const targets = customerId ? all.filter((t) => t.customerId === customerId) : all;
   const P = SHELL_COPY.payAny;
+  const go = (t: (typeof targets)[number]) => {
+    onClose();
+    if (t.kind === "invoice")
+      nav({
+        to: "/invoices/$id",
+        params: { id: t.id },
+        search: { tab: "payments", pay: 1 } as never,
+      });
+    else
+      nav({
+        to: "/quotes/$id",
+        params: { id: t.id },
+        search: { tab: "finance", pay: 1 } as never,
+      });
+  };
+  // One open item for this customer: no choice to make, open its payment drawer directly.
+  const single = open && !!customerId && !isLoading && targets.length === 1 ? targets[0] : null;
+  useEffect(() => {
+    if (single) go(single);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [single?.id]);
   return (
     <BDrawer open={open} onOpenChange={onClose} title={SHELL_COPY.recordPayment}>
       <p className="muted" style={{ margin: "0 0 12px" }}>
@@ -804,21 +840,7 @@ function PayAnyDrawer({
               marginBottom: 6,
               textAlign: "start",
             }}
-            onClick={() => {
-              onClose();
-              if (t.kind === "invoice")
-                nav({
-                  to: "/invoices/$id",
-                  params: { id: t.id },
-                  search: { tab: "payments", pay: 1 } as never,
-                });
-              else
-                nav({
-                  to: "/quotes/$id",
-                  params: { id: t.id },
-                  search: { tab: "finance", pay: 1 } as never,
-                });
-            }}
+            onClick={() => go(t)}
           >
             <span>
               {t.customer}

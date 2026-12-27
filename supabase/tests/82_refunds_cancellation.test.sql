@@ -51,8 +51,8 @@ insert into ids (k, id) select 'p', pg_temp.new_job('Production sans acompte');
 select is(tests.error_detail($$ select public.set_quote_work_status(pg_temp.v('p'), 'in_production', null) $$), 'ok',
           'production may start with no advance collected (D17.2)');
 
--- ---------------------------------------------------------------- A: trop-perÃ§u after a lowering amendment
-insert into ids (k, id) select 'a', pg_temp.new_job('Trop-perÃ§u');
+-- ---------------------------------------------------------------- A: trop-perçu after a lowering amendment
+insert into ids (k, id) select 'a', pg_temp.new_job('Trop-perçu');
 insert into ids (k, id) select 'cashA', public.record_quote_deposit(pg_temp.v('a'), 1190, current_date, 'cash', null);
 select is(tests.error_detail($$ select public.record_refund(pg_temp.v('a'), 1, 'cash') $$), 'nothing_to_refund',
           'nothing to refund while collected = contract');
@@ -66,7 +66,7 @@ select is(tests.error_detail($$ select public.record_refund(pg_temp.v('a'), 100,
 select tests.clear_authentication();
 select tests.authenticate_as('admin@a.fixture.artissant.test');
 select is(tests.error_detail($$ select public.record_refund(pg_temp.v('a'), 600, 'cash') $$), 'amount_exceeds_refundable',
-          'a refund cannot exceed the trop-perÃ§u');
+          'a refund cannot exceed the trop-perçu');
 select is(tests.error_detail($$ select public.record_refund(pg_temp.v('a'), 0, 'cash') $$), 'invalid_amount',
           'a refund must be positive');
 select is(tests.error_detail($$ select public.record_refund(pg_temp.v('a'), 10, 'cash', null, null, current_date + 1) $$),
@@ -105,7 +105,7 @@ select is(pg_temp.refundable(pg_temp.v('a')), 395.000::numeric, 'a cancelled ref
 insert into ids (k, id) select 'r3', (public.record_refund(pg_temp.v('a'), 395, 'cash', null, null, current_date)).id;
 select is((select status from public.customer_refunds where id = pg_temp.v('r3')), 'completed',
           'a refund can be recorded as already completed');
-select is(pg_temp.refundable(pg_temp.v('a')), 0::numeric, 'the trop-perÃ§u is fully refunded');
+select is(pg_temp.refundable(pg_temp.v('a')), 0::numeric, 'the trop-perçu is fully refunded');
 select is(tests.error_detail($$ select public.reverse_payment(pg_temp.v('cashA'), 'erreur de saisie') $$),
           'refund_exceeds_excess', 'a refunded receipt cannot be reversed afterwards');
 
@@ -157,7 +157,7 @@ select is(tests.error_detail($$ select public.record_fulfilment(pg_temp.v('b'), 
           'job_cancelled', 'no fulfilment on a cancelled job');
 
 -- ---------------------------------------------------------------- C: issued and draft invoices
-insert into ids (k, id) select 'c', pg_temp.new_job('FacturÃ©');
+insert into ids (k, id) select 'c', pg_temp.new_job('Facturé');
 select public.record_quote_deposit(pg_temp.v('c'), 1190, current_date, 'cash', null);
 insert into ids (k, id) select 'invC', (public.create_invoice_from_quote(pg_temp.v('c'), current_date + 30)).id;
 select is(tests.error_detail($$ select public.cancel_job(pg_temp.v('c'), 'renonce', 0) $$), 'invoice_draft_exists',

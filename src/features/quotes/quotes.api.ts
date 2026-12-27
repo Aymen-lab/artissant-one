@@ -28,7 +28,7 @@ export async function fetchQuotes(companyId: string) {
 
   const customerIds = [...new Set(rows.map((quote) => quote.customer_id).filter(Boolean))];
   const quoteIds = rows.map((quote) => quote.id);
-  const [customersRes, invoicesRes, depositsRes] = await Promise.all([
+  const [customersRes, invoicesRes, depositsRes, refundsRes] = await Promise.all([
     customerIds.length
       ? supabase.from("customers").select("id, name, phone").in("id", customerIds)
       : Promise.resolve({ data: [], error: null }),
@@ -46,11 +46,21 @@ export async function fetchQuotes(companyId: string) {
       .eq("company_id", companyId)
       .eq("payment_type", "deposit")
       .in("quote_id", quoteIds),
+    // Refunds of cancelled jobs drive "Rembourser le client" (same rule as the workspace).
+    supabase
+      .from("customer_refunds")
+      .select("root_quote_id, amount, status")
+      .eq("company_id", companyId)
+      .in("root_quote_id", quoteIds),
   ]);
 
   if (customersRes.error) throw customersRes.error;
   if (invoicesRes.error) throw invoicesRes.error;
   if (depositsRes.error) throw depositsRes.error;
+  if (refundsRes.error) throw refundsRes.error;
+  const refundsByQuoteId = new Map<string, { amount: number; status: string }[]>();
+  for (const r of refundsRes.data ?? [])
+    refundsByQuoteId.set(r.root_quote_id, [...(refundsByQuoteId.get(r.root_quote_id) ?? []), r]);
   const depositsByQuoteId = new Map<
     string,
     { amount: number; status: string | null; voided_at: string | null }[]
@@ -79,6 +89,7 @@ export async function fetchQuotes(companyId: string) {
     customers: customersById.get(quote.customer_id) ?? null,
     invoices: invoicesByQuoteId.get(quote.id) ?? [],
     deposits: depositsByQuoteId.get(quote.id) ?? [],
+    refunds: refundsByQuoteId.get(quote.id) ?? [],
   }));
 }
 

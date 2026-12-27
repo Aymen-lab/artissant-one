@@ -187,7 +187,12 @@ export function CustomerDetailPage({
       ? [
           C.recoCollect(tnd(m.rest)),
           can("payment.record") ? (
-            <button key="p" type="button" className="btn btn-dark" onClick={() => openPayAny()}>
+            <button
+              key="p"
+              type="button"
+              className="btn btn-dark"
+              onClick={() => openPayAny(customer.id)}
+            >
               <Banknote className="i" aria-hidden="true" />
               {C.collect}
             </button>
@@ -245,7 +250,7 @@ export function CustomerDetailPage({
         ) : (
           roots.map((q) => {
             const s = quoteState(q);
-            const act = quoteStep(q, quotes, invoices, payments, C.step);
+            const act = quoteStep(q, quotes, invoices, payments, refunds);
             return (
               <tr
                 key={q.id}

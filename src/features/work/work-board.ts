@@ -1,5 +1,5 @@
 import { normalizeWorkStatus } from "@/features/quotes/quote-workflow";
-import { NEXT_ACTION_LABEL } from "@/shared/lib/next-action";
+import { quoteNextStep } from "@/features/quotes/quote-next-step";
 import { WORK_COPY } from "./work.copy";
 
 // Pure rules of the Travaux board (prototype sales.js `#/travaux` and data.js nextStep()).
@@ -30,36 +30,35 @@ export function workStage(input: {
   return "start";
 }
 
-/** Label of the next step shown on the card (prototype D.nextStep for accepted quotes). */
+/** Work status behind each board stage, to ask the one next-step rule (quote-next-step.ts). */
+const STAGE_STATUS: Record<WorkStage, string> = {
+  start: "not_started",
+  prod: "in_production",
+  ready: "ready",
+  planned: "installation_scheduled",
+  done: "completed",
+  invoiced: "completed",
+};
+
+/** Label of the next step shown on the card: the same rule as the quote workspace and lists. */
 export function workNext(input: {
   stage: WorkStage;
   invoice: { issued: boolean; rest: number } | null;
   advanceRequested: number;
   advanceRecorded: number;
 }): string {
-  const { stage, invoice } = input;
-  if (invoice) {
-    if (!invoice.issued) return WORK_COPY.next.issue;
-    return invoice.rest > 0.0005 ? WORK_COPY.next.collect : WORK_COPY.next.viewInvoice;
-  }
-  if (
-    stage === "start" &&
-    input.advanceRequested > 0 &&
-    input.advanceRecorded < input.advanceRequested
-  )
-    return WORK_COPY.next.advance;
-  switch (stage) {
-    case "start":
-      return NEXT_ACTION_LABEL.start_work;
-    case "prod":
-      return NEXT_ACTION_LABEL.mark_ready;
-    case "ready":
-      return NEXT_ACTION_LABEL.plan_installation;
-    case "planned":
-      return NEXT_ACTION_LABEL.complete_work;
-    default:
-      return NEXT_ACTION_LABEL.create_invoice;
-  }
+  const { invoice } = input;
+  return quoteNextStep({
+    status: "accepted",
+    workStatus: STAGE_STATUS[input.stage],
+    invoice: invoice
+      ? { id: "invoice", issue_state: invoice.issued ? "issued" : "draft", balance: invoice.rest }
+      : null,
+    advanceRequested: input.advanceRequested,
+    advanceRecorded: input.advanceRecorded,
+    uncovered: invoice?.rest,
+    role: null,
+  }).label;
 }
 
 /** Invoiced and fully collected jobs leave the board. */

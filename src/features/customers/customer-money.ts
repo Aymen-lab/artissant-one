@@ -10,7 +10,7 @@ import {
   quoteSettlement,
   type QuoteSettlement,
 } from "@/features/payments/quote-settlement";
-import { normalizeWorkStatus } from "@/features/quotes/quote-workflow";
+import { quoteNextStep, type QuoteStepId } from "@/features/quotes/quote-next-step";
 import { todayIso } from "@/shared/lib/format";
 import { subtractTnd, sumTnd } from "@/shared/lib/money";
 import type {
@@ -80,8 +80,17 @@ type RootQuoteLike = QuoteLike & {
   advance_request_amount?: number | null;
   advance_due_date?: string | null;
   balance_due_date?: string | null;
+  cancelled_at?: string | null;
+  retained_amount?: number | null;
 };
 type RootInvoiceLike = InvoiceLike & { id: string; quote_id: string | null };
+
+/** customer_refunds row of one root quote (I2). */
+export type RootRefundLike = {
+  root_quote_id: string;
+  amount: number | string | null;
+  status: string | null;
+};
 
 /** Accepted root quotes whose money is owed (work not cancelled). */
 const isOwingRoot = (q: RootQuoteLike) =>
@@ -92,6 +101,7 @@ export function rootSettlement(
   q: RootQuoteLike,
   invoices: RootInvoiceLike[],
   payments: PaymentLike[],
+  refunds: RootRefundLike[] = [],
 ): QuoteSettlement {
   const f = invoices.find((x) => x.quote_id === q.id && !x.cancelled_at);
   return quoteSettlement({
@@ -100,6 +110,8 @@ export function rootSettlement(
     quoteType: q.quote_type,
     advanceRequested: q.advance_request_amount,
     payments: payments.filter((p) => p.quote_id === q.id || (!!f && p.invoice_id === f.id)),
+    refunds: refunds.filter((r) => r.root_quote_id === q.id),
+    retained: q.cancelled_at ? (q.retained_amount ?? 0) : null,
     invoice: f
       ? { id: f.id, issue_state: f.issue_state, due_date: f.due_date, total: f.total }
       : null,
@@ -211,63 +223,59 @@ type StepQuote = QuoteLike & {
   quote_type?: string | null;
   work_status?: string | null;
   advance_request_amount?: number | null;
+  archived_at?: string | null;
+  cancelled_at?: string | null;
+  retained_amount?: number | null;
+};
+
+const STEP_TAB: Record<QuoteStepId, QuoteStepTab> = {
+  edit: "quote",
+  accept: "overview",
+  duplicate: "quote",
+  "open-amendment": "quote",
+  "open-invoice": "finance",
+  "pay-invoice": "finance",
+  "pay-advance": "finance",
+  stage: "work",
+  plan: "work",
+  fulfil: "work",
+  "prepare-invoice": "finance",
+  refund: "finance",
+  none: "overview",
 };
 
 /**
- * Next step of a root quote for the "Action" column (prototype data.js nextStep), from the real
- * quote, its amendments, its active invoice and the customer's payments.
+ * Next step of a root quote for the client page "Action" column: the one rule of the quote
+ * workspace (quote-next-step.ts), fed with the same quote settlement.
  */
 export function quoteStep(
   q: StepQuote,
   all: StepQuote[],
   invoices: (InvoiceLike & { id: string; quote_id: string | null })[],
   payments: PaymentLike[],
-  labels: Record<
-    | "edit"
-    | "accept"
-    | "duplicate"
-    | "amendment"
-    | "issue"
-    | "collect"
-    | "invoice"
-    | "advance"
-    | "start"
-    | "ready"
-    | "plan"
-    | "fulfil"
-    | "prepare"
-    | "view",
-    string
-  >,
+  refunds: RootRefundLike[] = [],
 ): QuoteStep {
-  if (q.status === "draft") return { label: labels.edit, tab: "quote" };
-  if (q.status === "sent" || q.status === "follow_up")
-    return { label: labels.accept, tab: "overview" };
-  if (q.status !== "accepted") return { label: labels.duplicate, tab: "quote" };
-  const amendment = all.some(
-    (a) => a.parent_quote_id === q.id && a.quote_type === "amendment" && a.status === "sent",
+  const amendment = all.find(
+    (a) =>
+      a.parent_quote_id === q.id &&
+      a.quote_type === "amendment" &&
+      !a.archived_at &&
+      (a.status === "draft" || a.status === "sent"),
   );
-  if (amendment) return { label: labels.amendment, tab: "quote" };
   const f = invoices.find((x) => x.quote_id === q.id && !x.cancelled_at);
-  // Payment state comes from the quote settlement; the invoice only adds the fiscal step.
-  const s = rootSettlement(q, invoices, payments);
-  if (f) {
-    if (f.issue_state === "draft") return { label: labels.issue, tab: "finance" };
-    return s.uncovered > 0
-      ? { label: labels.collect, tab: "finance" }
-      : { label: labels.invoice, tab: "finance" };
-  }
-  const work = normalizeWorkStatus(q.work_status);
-  if (s.advanceMissing > 0 && work === "not_started") {
-    return { label: labels.advance, tab: "finance" };
-  }
-  const byWork: Partial<Record<string, QuoteStep>> = {
-    not_started: { label: labels.start, tab: "work" },
-    materials_purchase: { label: labels.ready, tab: "work" },
-    in_production: { label: labels.ready, tab: "work" },
-    ready: { label: labels.plan, tab: "work" },
-    installation_scheduled: { label: labels.fulfil, tab: "work" },
-    completed: { label: labels.prepare, tab: "finance" },
-  };
-  return byWork[work] ?? { label: labels.view, tab: "overview" };
+  const s = q.status === "accepted" ? rootSettlement(q, invoices, payments, refunds) : null;
+  const n = quoteNextStep({
+    status: q.status,
+    workStatus: q.work_status,
+    openAmendmentId: amendment?.id,
+    invoice: f ? { id: f.id, issue_state: f.issue_state, balance: f.balance } : null,
+    advanceRequested: q.advance_request_amount,
+    advanceRecorded: s ? s.advanceCollected + s.advancePending : 0,
+    uncovered: s?.uncovered,
+    settled: s?.settled,
+    cancelled: s?.cancelled,
+    refundable: s?.refundable,
+    role: null,
+  });
+  return { label: n.label, tab: STEP_TAB[n.id] };
 }

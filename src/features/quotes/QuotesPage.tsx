@@ -11,6 +11,7 @@ import { StateChip } from "@/components/ui/state-chip";
 import { paymentState } from "@/features/payments/payment-states";
 import { fetchQuotes, isOpenAmendment } from "./quotes.api";
 import { matchesQuoteListFilter, type QuoteListFilter } from "./quote-list-helpers";
+import { quoteSettlement } from "@/features/payments/quote-settlement";
 import { quoteListState, quoteNextStep } from "./quote-next-step";
 import { QUOTES_COPY as C } from "./quotes.copy";
 
@@ -191,6 +192,18 @@ export function QuotesPage() {
                 advanceRecorded: q.deposits
                   .filter((p) => ["collected", "pending"].includes(paymentState(p)))
                   .reduce((s, p) => s + Number(p.amount || 0), 0),
+                // A cancelled job has no invoice: its advances and refunds give what is owed back.
+                ...(q.cancelled_at
+                  ? (() => {
+                      const s = quoteSettlement({
+                        contract: 0,
+                        payments: q.deposits,
+                        refunds: q.refunds,
+                        retained: q.retained_amount ?? 0,
+                      });
+                      return { cancelled: true, refundable: s.refundable };
+                    })()
+                  : {}),
                 role,
               });
               return (

@@ -98,9 +98,12 @@ describe("buildActions (prototype D.actions)", () => {
       quotes: [quote({})],
     });
     const acts = buildActions(d, today);
-    expect(acts.map((a) => a.kind)).toEqual(["relance", "rejet", "decision", "cheque"]);
+    // Urgent first (larger amount first within a rank), then this week, then routine.
+    expect(acts.map((a) => a.kind)).toEqual(["rejet", "relance", "decision", "cheque"]);
+    expect(acts.map((a) => a.group)).toEqual(["urgent", "urgent", "upcoming", "routine"]);
     expect(acts[0].prio[0]).toBe("Haute");
-    expect(acts[1].title).toBe("Chèque rejeté · contacter le client");
+    expect(acts.at(-1)?.prio[0]).toBe("Basse");
+    expect(acts[0].title).toBe("Chèque rejeté · contacter le client");
     expect(acts.at(-1)?.bucket).toBe("later");
   });
 

@@ -44,6 +44,17 @@ export type ActionObligation = QuoteObligation & {
   label: string;
 };
 
+/**
+ * Daily queue groups (D06.6, D17.8):
+ * - urgent: money already late or at risk today (overdue relance, broken promise, rejected or
+ *   due cheque, money owed back to the customer);
+ * - upcoming: something to do this week or blocking the next step (decision awaited, invoice to
+ *   prepare or issue, dated relance or cheque within 7 days);
+ * - routine: amounts "à encaisser" without deadline and later cheques.
+ */
+export type ActionGroup = "urgent" | "upcoming" | "routine";
+const GROUP_ORDER: Record<ActionGroup, number> = { urgent: 0, upcoming: 1, routine: 2 };
+
 export type HomeAction = {
   id: string;
   kind: ActionKind;
@@ -63,6 +74,7 @@ export type HomeAction = {
   follow: string;
   promise: string | null;
   bucket: Bucket;
+  group: ActionGroup;
   invoice?: HomeInvoice;
   payment?: HomePayment;
   quote?: HomeQuote;
@@ -198,7 +210,7 @@ const needsInvoice = ({ q, s }: QuoteMoney) =>
 export function buildActions(d: HomeData, today: string): HomeAction[] {
   const A = C.actions;
   const O = A.obligation;
-  const out: Omit<HomeAction, "next" | "prio" | "follow" | "promise" | "bucket">[] = [];
+  const out: Omit<HomeAction, "next" | "prio" | "follow" | "promise" | "bucket" | "group">[] = [];
   const money = quoteMoneyList(d, today);
   const rootIds = new Set(money.map((x) => x.q.id));
 
@@ -430,53 +442,72 @@ export function buildActions(d: HomeData, today: string): HomeAction[] {
 
   // Follow-up fields: priority, follow-up status, next date and when-bucket.
   const week = addDays(today, 7);
-  return out
-    .map((a): HomeAction => {
-      const fu = a.followUp;
-      const toCollect = a.kind === "relance" && a.obligation?.overdue === false;
-      const next =
-        a.kind === "relance"
-          ? toCollect
-            ? (fu?.next_action_date ?? a.obligation?.deadline ?? week)
-            : fu?.next_action_date && fu.next_action_date > today
-              ? fu.next_action_date
-              : today
-          : a.kind === "cheque"
-            ? (a.payment?.expectedAt ?? today)
-            : a.kind === "decision"
-              ? (() => {
-                  const x = addDays(a.quote?.revision?.on ?? today, 7);
-                  return x < today ? today : x;
-                })()
-              : today;
-      const prio: HomeAction["prio"] = toCollect
-        ? [A.prio.medium, "pending"]
-        : a.kind === "relance" || a.kind === "rejet" || (a.kind === "cheque" && next <= today)
-          ? [A.prio.high, "fault"]
-          : a.kind === "cheque"
-            ? [A.prio.low, "neutral"]
-            : [A.prio.medium, "pending"];
-      const follow =
-        a.kind === "relance"
-          ? (FOLLOW_UP_STATUS_LABEL[(fu?.status as FollowUpStatus) ?? "new"] ??
-            FOLLOW_UP_STATUS_LABEL.new)
-          : a.kind === "decision"
-            ? A.follow.decision
+  return (
+    out
+      .map((a): HomeAction => {
+        const fu = a.followUp;
+        const toCollect = a.kind === "relance" && a.obligation?.overdue === false;
+        const next =
+          a.kind === "relance"
+            ? toCollect
+              ? (fu?.next_action_date ?? a.obligation?.deadline ?? week)
+              : fu?.next_action_date && fu.next_action_date > today
+                ? fu.next_action_date
+                : today
             : a.kind === "cheque"
-              ? A.follow.cheque
-              : a.kind === "rejet"
-                ? A.follow.rejet
-                : A.follow.todo;
-      return {
-        ...a,
-        next,
-        prio,
-        follow,
-        promise: a.kind === "relance" ? (fu?.promised_date ?? null) : null,
-        bucket: next <= today ? "today" : next <= week ? "week" : "later",
-      };
-    })
-    .sort((a, b) => a.rank - b.rank);
+              ? (a.payment?.expectedAt ?? today)
+              : a.kind === "decision"
+                ? (() => {
+                    const x = addDays(a.quote?.revision?.on ?? today, 7);
+                    return x < today ? today : x;
+                  })()
+                : today;
+        const group: ActionGroup =
+          (a.kind === "relance" && !toCollect) ||
+          a.kind === "rejet" ||
+          a.kind === "overpayment" ||
+          (a.kind === "cheque" && next <= today)
+            ? "urgent"
+            : a.kind === "decision" || a.kind === "invoice" || next <= week
+              ? "upcoming"
+              : "routine";
+        // Priority is the group, so the two can never disagree.
+        const prio: HomeAction["prio"] =
+          group === "urgent"
+            ? [A.prio.high, "fault"]
+            : group === "upcoming"
+              ? [A.prio.medium, "pending"]
+              : [A.prio.low, "neutral"];
+        const follow =
+          a.kind === "relance"
+            ? (FOLLOW_UP_STATUS_LABEL[(fu?.status as FollowUpStatus) ?? "new"] ??
+              FOLLOW_UP_STATUS_LABEL.new)
+            : a.kind === "decision"
+              ? A.follow.decision
+              : a.kind === "cheque"
+                ? A.follow.cheque
+                : a.kind === "rejet"
+                  ? A.follow.rejet
+                  : A.follow.todo;
+        return {
+          ...a,
+          next,
+          prio,
+          follow,
+          promise: a.kind === "relance" ? (fu?.promised_date ?? null) : null,
+          bucket: next <= today ? "today" : next <= week ? "week" : "later",
+          group,
+        };
+      })
+      // Urgent first, then by rank, then the earliest date, then the largest amount.
+      .sort(
+        (a, b) =>
+          GROUP_ORDER[a.group] - GROUP_ORDER[b.group] ||
+          a.rank - b.rank ||
+          a.next.localeCompare(b.next) ||
+          b.amount - a.amount,
+      )
+  );
 }
 
 export type CashMonth = { m: string; v: number; current?: boolean };

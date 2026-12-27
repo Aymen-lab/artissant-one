@@ -8,7 +8,7 @@ import { days, dfmt, tnd, todayIso } from "@/shared/lib/format";
 import { ContactBody, ContactFooter, CONTACT_TITLE } from "./ContactStep";
 import { openWhatsApp, waPhone } from "./follow-ups.helpers";
 import { createFollowUp, recordContact } from "./follow-ups.api";
-import { FOLLOW_UP_STATUS_LABEL, FOLLOW_UPS_COPY, type RelanceTone } from "./follow-ups.copy";
+import { FOLLOW_UPS_COPY, type RelanceTone } from "./follow-ups.copy";
 import type { ContactCustomer, FollowUpRow, FollowUpStatus } from "./follow-ups.types";
 
 const C = FOLLOW_UPS_COPY.relance;
@@ -92,7 +92,6 @@ export function RelanceDrawer({
   const [step, setStep] = useState<"compose" | "contact">("compose");
   const [tone, setTone] = useState<RelanceTone>(initialTone);
   const [msg, setMsg] = useState(() => message(initialTone));
-  const [status, setStatus] = useState<FollowUpStatus>((latest?.status as FollowUpStatus) ?? "new");
   const [promise, setPromise] = useState(latest?.promised_date ?? "");
   const [next, setNext] = useState(latest?.next_action_date ?? addDays(todayIso(), 3));
   const [note, setNote] = useState(latest?.note ?? "");
@@ -124,7 +123,17 @@ export function RelanceDrawer({
     }
   };
 
-  const save = () => run(() => createFollowUp({ ...base(), status }), C.saved);
+  // The follow-up status is derived, never chosen (D17.8): a promise date means "promise", the final
+  // tone means "escalated", a confirmed contact means "waiting"; otherwise the last status is kept.
+  const derivedStatus = (contacted: boolean): FollowUpStatus => {
+    if (promise) return "promise";
+    if (tone === "final") return "escalated";
+    if (contacted) return "waiting";
+    return (latest?.status as FollowUpStatus) ?? "new";
+  };
+
+  const save = () =>
+    run(() => createFollowUp({ ...base(), status: derivedStatus(false) }), C.saved);
 
   const openWa = () => {
     if (!openWhatsApp(f.customer, msg)) return toast.error(C.noPhone);
@@ -136,7 +145,7 @@ export function RelanceDrawer({
       () =>
         recordContact({
           ...base(),
-          status: status === "new" ? "waiting" : status,
+          status: derivedStatus(true),
           message: msg,
           tone,
           language: "fr",
@@ -246,21 +255,6 @@ export function RelanceDrawer({
               <span className="hint">{C.messageHint}</span>
             </div>
             <div className="row-2">
-              <div className="field">
-                <label htmlFor="fuSt">{C.status}</label>
-                <select
-                  className="inp"
-                  id="fuSt"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as FollowUpStatus)}
-                >
-                  {(Object.keys(FOLLOW_UP_STATUS_LABEL) as FollowUpStatus[]).map((s) => (
-                    <option key={s} value={s}>
-                      {FOLLOW_UP_STATUS_LABEL[s]}
-                    </option>
-                  ))}
-                </select>
-              </div>
               <div className="field">
                 <label htmlFor="fuP">{C.promise}</label>
                 <input
