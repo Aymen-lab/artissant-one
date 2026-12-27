@@ -1,6 +1,6 @@
 -- Settlement decoupling: 50 % advance by default, payment deadlines, advances while the invoice is a draft,
 -- collected-after-issue advances allocated once, and the cap (pending counted, rejected not, amendment-aware).
-select plan(48);
+select plan(49);
 
 create temp table ids (k text primary key, id uuid, n numeric);
 grant all on ids to authenticated;
@@ -110,13 +110,15 @@ select is(tests.error_detail($$ select public.revert_payment_collection(pg_temp.
 -- Reversal with replacement after issue: the reversed advance leaves, the replacement is allocated once.
 select lives_ok($$ select public.reverse_payment(pg_temp.v('cash'), 'montant erroné', '{"amount":"80","method":"cash"}'::jsonb) $$,
                 'an allocated cash advance is reversed with a replacement');
-select is((select count(*)::int from public.invoice_advance_allocations where payment_id = pg_temp.v('cash')), 0,
+select is((select count(*)::int from public.invoice_advance_allocations where payment_id = pg_temp.v('cash') and released_at is null), 0,
           'the reversed advance is no longer allocated');
+select is((select count(*)::int from public.invoice_advance_allocations where payment_id = pg_temp.v('cash') and released_at is not null), 1,
+          'the issued invoice keeps the history of the advance it deducted (released, not deleted)');
 select is((select count(*)::int || '/' || sum(a.amount)::text from public.invoice_advance_allocations a
            join public.payments p on p.id = a.payment_id
            where a.invoice_id = pg_temp.v('inv') and p.replacement_of_payment_id = pg_temp.v('cash')),
           '1/80.000', 'the replacement is allocated exactly once');
-select is((select (select sum(amount) from public.invoice_advance_allocations where invoice_id = i.id)::text || '/' || i.paid::text
+select is((select (select sum(amount) from public.invoice_advance_allocations where invoice_id = i.id and released_at is null)::text || '/' || i.paid::text
            from public.invoices i where i.id = pg_temp.v('inv')),
           '130.000/130.000', 'allocations and paid agree after the correction');
 
@@ -131,7 +133,7 @@ select lives_ok($$ select public.create_payment(pg_temp.v('inv'), pg_temp.n('T')
                 'the rejected cheque no longer counts: the full balance can be paid');
 select is((select status::text || '/' || paid::text || '/' || balance::text from public.invoices where id = pg_temp.v('inv')),
           'paid/' || pg_temp.n('T')::text || '/0.000', 'the invoice is paid, not over-counted');
-select is((select count(*)::int from public.invoice_advance_allocations where invoice_id = pg_temp.v('inv')), 2,
+select is((select count(*)::int from public.invoice_advance_allocations where invoice_id = pg_temp.v('inv') and released_at is null), 2,
           'invoice payments add no allocation');
 
 -- ---------------------------------------------------------------- Deadline rules, direct writes

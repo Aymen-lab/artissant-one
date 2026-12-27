@@ -185,33 +185,52 @@ export type InvoiceScopeQuote = {
 
 /** Aggregate detail for one invoice: payments, advances, follow-ups, company, lines and links. */
 export async function fetchInvoiceDetail(invoiceId: string, companyId: string) {
-  const [invoiceRes, paymentsRes, followupsRes, companyRes, linesRes] = await Promise.all([
-    supabase.from("invoices").select("*").eq("id", invoiceId).eq("company_id", companyId).single(),
-    supabase
-      .from("payments")
-      .select("*")
-      .eq("invoice_id", invoiceId)
-      .order("paid_at", { ascending: false }),
-    supabase
-      .from("follow_ups")
-      .select("*")
-      .eq("invoice_id", invoiceId)
-      .order("created_at", { ascending: false })
-      .limit(5),
-    supabase.from("companies").select("*").eq("id", companyId).single(),
-    supabase
-      .from("invoice_lines")
-      .select("*")
-      .eq("invoice_id", invoiceId)
-      .order("position", { ascending: true }),
-  ]);
+  const [invoiceRes, paymentsRes, followupsRes, companyRes, linesRes, allocationsRes] =
+    await Promise.all([
+      supabase
+        .from("invoices")
+        .select("*")
+        .eq("id", invoiceId)
+        .eq("company_id", companyId)
+        .single(),
+      supabase
+        .from("payments")
+        .select("*")
+        .eq("invoice_id", invoiceId)
+        .order("paid_at", { ascending: false }),
+      supabase
+        .from("follow_ups")
+        .select("*")
+        .eq("invoice_id", invoiceId)
+        .order("created_at", { ascending: false })
+        .limit(5),
+      supabase.from("companies").select("*").eq("id", companyId).single(),
+      supabase
+        .from("invoice_lines")
+        .select("*")
+        .eq("invoice_id", invoiceId)
+        .order("position", { ascending: true }),
+      supabase
+        .from("invoice_advance_allocations")
+        .select("amount, source")
+        .eq("invoice_id", invoiceId),
+    ]);
 
   if (invoiceRes.error) throw invoiceRes.error;
   if (paymentsRes.error) throw paymentsRes.error;
   if (followupsRes.error) throw followupsRes.error;
   if (companyRes.error) throw companyRes.error;
+  if (allocationsRes.error) throw allocationsRes.error;
 
   const invoice = invoiceRes.data;
+  // Advances deducted by issue_invoice (source "issue", released or not): part of the
+  // issued document. Allocations made later are payment status, not document content.
+  const issuedAdvances =
+    invoice.issue_state === "issued" && invoice.issued_at
+      ? (allocationsRes.data ?? [])
+          .filter((a) => a.source === "issue")
+          .reduce((sum, a) => sum + Number(a.amount || 0), 0)
+      : null;
   const rootId = invoice.quote_id;
   const [customerRes, quoteRes, depositsRes, amendmentsRes, scopeId] = await Promise.all([
     supabase
@@ -298,6 +317,7 @@ export async function fetchInvoiceDetail(invoiceId: string, companyId: string) {
     inv: { ...invoice, customers: customerRes.data, quotes: quoteRes.data },
     payments: paymentsRes.data ?? [],
     deposits: depositsRes.data ?? [],
+    issuedAdvances,
     followups,
     company: companyRes.data,
     deliveryNotes,

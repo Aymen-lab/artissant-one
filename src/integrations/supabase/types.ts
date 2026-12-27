@@ -801,6 +801,10 @@ export type Database = {
           id: string;
           invoice_id: string;
           payment_id: string;
+          release_reason: string | null;
+          released_at: string | null;
+          released_by: string | null;
+          source: string;
         };
         ComputedFields: never;
         Insert: {
@@ -810,6 +814,10 @@ export type Database = {
           id?: string;
           invoice_id: string;
           payment_id: string;
+          release_reason?: string | null;
+          released_at?: string | null;
+          released_by?: string | null;
+          source?: string;
         };
         Update: {
           amount?: number;
@@ -818,6 +826,10 @@ export type Database = {
           id?: string;
           invoice_id?: string;
           payment_id?: string;
+          release_reason?: string | null;
+          released_at?: string | null;
+          released_by?: string | null;
+          source?: string;
         };
         Relationships: [
           {

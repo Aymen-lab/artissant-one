@@ -1,7 +1,7 @@
 -- Settlement edge cases: traites (pending, collected, rejected), the shared cap on every payment path,
 -- reversal after issue, issuance after partial and full settlement, a raising amendment on a draft invoice,
 -- and a lowering amendment below the collected money (trop-perçu).
-select plan(51);
+select plan(53);
 
 create temp table ids (k text primary key, id uuid, n numeric);
 grant all on ids to authenticated;
@@ -104,12 +104,17 @@ select is((select count(*)::int || '/' || sum(amount)::text from public.invoice_
           '1/300.000', 'only the collected advance is allocated');
 select lives_ok($$ select public.reverse_payment(pg_temp.v('cashB'), 'montant erroné', '{"amount":"250","method":"cash"}'::jsonb) $$,
                 'the allocated advance is reversed with a replacement');
-select is((select count(*)::int || '/' || sum(amount)::text from public.invoice_advance_allocations where invoice_id = pg_temp.v('invB')),
+select is((select count(*)::int || '/' || sum(amount)::text from public.invoice_advance_allocations where invoice_id = pg_temp.v('invB') and released_at is null),
           '1/250.000', 'the replacement replaces the allocation, once');
+select is((select count(*)::int || '/' || sum(amount)::text from public.invoice_advance_allocations
+           where invoice_id = pg_temp.v('invB') and source = 'issue'),
+          '1/300.000', 'the deduction recorded at issue (the document) is unchanged by the reversal');
+select throws_ok($$ delete from public.invoice_advance_allocations where invoice_id = pg_temp.v('invB') $$, '42501', null,
+                 'allocations cannot be deleted by a user');
 select is((select paid::text || '/' || balance::text from public.invoices where id = pg_temp.v('invB')),
           '250.000/940.000', 'paid and balance follow the correction');
 select lives_ok($$ select public.confirm_payment_collection(pg_temp.v('tB'), current_date) $$, 'the traite is collected after issue');
-select is((select count(*)::int || '/' || sum(amount)::text from public.invoice_advance_allocations where invoice_id = pg_temp.v('invB')),
+select is((select count(*)::int || '/' || sum(amount)::text from public.invoice_advance_allocations where invoice_id = pg_temp.v('invB') and released_at is null),
           '2/450.000', 'the late traite is allocated once');
 select is(tests.error_detail($$ select public.revert_payment_collection(pg_temp.v('tB'), 'erreur') $$),
           'allocated_to_issued_invoice', 'the allocated late traite cannot be un-collected');

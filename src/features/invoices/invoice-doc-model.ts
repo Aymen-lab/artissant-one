@@ -154,8 +154,10 @@ export function invoiceDocModel(d: InvoiceDetail, m: InvoiceMoney): InvoiceDocMo
       vat: Number(scope?.tax_amount ?? 0),
       ttc: m.total,
     },
-    advances: m.advances,
-    net: Math.max(0, m.total - m.advances),
+    // An issued invoice prints the advances deducted when it was issued, whatever happens to the payments
+    // afterwards (its payment status moves; its document does not). Drafts preview the live deduction.
+    advances: d.issuedAdvances ?? m.advances,
+    net: Math.max(0, m.total - (d.issuedAdvances ?? m.advances)),
     notes: scope?.customer_notes,
   };
 }
