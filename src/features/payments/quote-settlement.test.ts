@@ -155,6 +155,24 @@ describe("quoteObligation", () => {
     expect(quoteObligation(paid, { today, promisedDate: "2026-11-28" })).toBeNull();
   });
 
+  it("a broken promise asks for what was due: the missing advance before realisation (I5)", () => {
+    const ctx = { today, workStatus: "in_production", promisedDate: "2026-11-28" };
+    // Nothing paid: only the 595 advance, not the 1 190 contract.
+    const none = s({ contract: 1190, advanceRequested: 595, payments: [] });
+    expect(quoteObligation(none, ctx)).toMatchObject({ kind: "promise", due: 595, pending: 0 });
+    // A pending cheque covering part of the advance is not asked twice.
+    const part = s({ contract: 1190, advanceRequested: 595, payments: [pay(200, "pending")] });
+    expect(quoteObligation(part, ctx)).toMatchObject({ kind: "promise", due: 395, pending: 200 });
+    // Advance covered: the promise concerns the balance and keeps it.
+    const adv = s({ contract: 1190, advanceRequested: 595, payments: [pay(595, "collected")] });
+    expect(quoteObligation(adv, ctx)).toMatchObject({ kind: "promise", due: 595 });
+    // Realised: the whole uncovered balance is due.
+    expect(quoteObligation(none, { ...ctx, workStatus: "completed" })).toMatchObject({
+      kind: "promise",
+      due: 1190,
+    });
+  });
+
   it("excludes pending instruments from the amount to obtain", () => {
     const rest = s({
       contract: 2000,

@@ -156,7 +156,7 @@ describe("MoneyCard", () => {
       />,
     );
     const card = screen.getByRole("region", { name: "Contrat" });
-    for (const label of ["Encaissé", "En attente", "Non couvert", "Demandé"]) {
+    for (const label of ["Encaissé", "En attente", "Reste à encaisser", "Demandé"]) {
       expect(within(card).getByText(label)).toBeTruthy();
     }
     expect(card.textContent).toMatch(/9\s?440,000/);

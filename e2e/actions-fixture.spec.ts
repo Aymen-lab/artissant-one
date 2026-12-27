@@ -14,7 +14,7 @@ test.skip(
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ timeout: 180_000 });
 
-const SHOTS = "docs/audit/workflow-simplification/screens/i4";
+const SHOTS = "docs/audit/workflow-simplification/screens/i5";
 const GROUPS = ["Urgent", "À venir cette semaine", "Plus tard"] as const;
 type Group = (typeof GROUPS)[number];
 
@@ -92,6 +92,19 @@ test("clean workshop: every scenario lands in its D17.12 group, nothing else", a
     const n = Object.values(groups).reduce((s, list) => s + (list?.length ?? 0), 0);
     expect(seen.get(customer) ?? 0, `${customer}: row count`).toBe(n);
   }
+
+  // I5: a broken promise before realisation asks for the missing advance only (595, not 1 190).
+  const promise = rows.find((r) => r.text.includes("S08 Promesse non tenue"))!;
+  expect(promise.text).toMatch(/595,000$/);
+  // I5: no invented date: undated amounts read "Sans échéance"; real dates stay.
+  const noDeadline = /sans échéance/i;
+  for (const r of rows.filter((x) => x.group === "Plus tard")) {
+    const undated = !r.text.includes("S05 Acompte plus tard");
+    expect(noDeadline.test(r.text), `${r.text}`).toBe(undated);
+  }
+  expect(rows.find((r) => r.text.includes("S04 Acompte cette semaine"))!.text).not.toMatch(
+    noDeadline,
+  );
 
   expect((await horizontalOverflow(page)).overflows).toBe(false);
   await page.screenshot({

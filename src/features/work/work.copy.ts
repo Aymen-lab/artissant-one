@@ -19,7 +19,7 @@ export const WORK_COPY = {
     viewInvoice: "Voir la facture",
     advance: "Enregistrer un acompte",
   },
-  legend: { collected: "Encaissé", pending: "En attente", uncovered: "Non couvert" },
+  legend: { collected: "Encaissé", pending: "En attente", uncovered: "Reste à encaisser" },
   loading: "Chargement…",
   loadError: "Le chargement a échoué. Vérifiez la connexion puis réessayez.",
 } as const;

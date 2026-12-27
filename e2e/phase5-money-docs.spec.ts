@@ -72,7 +72,7 @@ test("Marquer comme traité closes the rejected-cheque action, the debt stays", 
   await expect(reject).toHaveCount(0);
   await expect(rowState(row, "Rejeté")).toBeVisible();
   // The rejected cheque no longer covers anything: the whole 642.600 TTC is owed again.
-  const uncovered = page.locator(".mrow", { hasText: "Non couvert" });
+  const uncovered = page.locator(".mrow", { hasText: "Reste à encaisser" });
   await expect(uncovered).toContainText(amount("642,600"));
   const owed = await uncovered.textContent();
 
@@ -96,7 +96,7 @@ test("Marquer comme traité closes the rejected-cheque action, the debt stays", 
   await quoteReady(page);
   await expect(rowState(paymentRow(page, reference), "Rejeté")).toBeVisible();
   await expect(paymentRow(page, reference)).toContainText(/Traité le/);
-  await expect(page.locator(".mrow", { hasText: "Non couvert" })).toHaveText(owed!);
+  await expect(page.locator(".mrow", { hasText: "Reste à encaisser" })).toHaveText(owed!);
 });
 
 test("Mise en page des documents: template and colour persist", async ({ page }) => {

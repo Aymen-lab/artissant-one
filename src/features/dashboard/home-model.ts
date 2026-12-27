@@ -3,7 +3,7 @@
 // pending cheques and traites cover an amount without being cash (FR-037, FR-039).
 // Money owed is tracked per accepted root quote (quote-settlement.ts), not per invoice: the
 // invoice is the fiscal document, issued independently of payment.
-import { days, dfmt } from "@/shared/lib/format";
+import { days, dfmt, revisionLabel } from "@/shared/lib/format";
 import { methodLabel, normalizeMethod } from "@/features/payments/payment-states";
 import {
   quoteObligation,
@@ -75,6 +75,8 @@ export type HomeAction = {
   promise: string | null;
   bucket: Bucket;
   group: ActionGroup;
+  /** No deadline and no planned follow-up date: show "Sans échéance", never `next` (a sort key). */
+  undated: boolean;
   invoice?: HomeInvoice;
   payment?: HomePayment;
   quote?: HomeQuote;
@@ -210,7 +212,10 @@ const needsInvoice = ({ q, s }: QuoteMoney) =>
 export function buildActions(d: HomeData, today: string): HomeAction[] {
   const A = C.actions;
   const O = A.obligation;
-  const out: Omit<HomeAction, "next" | "prio" | "follow" | "promise" | "bucket" | "group">[] = [];
+  const out: Omit<
+    HomeAction,
+    "next" | "prio" | "follow" | "promise" | "bucket" | "group" | "undated"
+  >[] = [];
   const money = quoteMoneyList(d, today);
   const rootIds = new Set(money.map((x) => x.q.id));
 
@@ -384,7 +389,11 @@ export function buildActions(d: HomeData, today: string): HomeAction[] {
       customer: q.customer ?? noCustomer(),
       doc:
         q.number +
-        (am ? A.decision.amendment : q.revision && q.revision.no > 1 ? ` · R${q.revision.no}` : ""),
+        (am
+          ? A.decision.amendment
+          : q.revision && q.revision.no > 1
+            ? ` · ${revisionLabel(q.revision.no)}`
+            : ""),
       detail: A.decision.detail(method, n),
       short: A.decision.short(n),
       amount: q.total,
@@ -500,6 +509,7 @@ export function buildActions(d: HomeData, today: string): HomeAction[] {
           promise: a.kind === "relance" ? (fu?.promised_date ?? null) : null,
           bucket: next <= today ? "today" : next <= week ? "week" : "later",
           group,
+          undated,
         };
       })
       // Urgent first, then by rank, then the earliest date, then the largest amount.

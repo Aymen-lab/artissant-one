@@ -53,6 +53,9 @@ export const FOLLOW_UPS_COPY = {
     amount: "Montant",
   },
   todayLower: "aujourd'hui",
+  // No real deadline or planned follow-up date (I5): never show an invented date.
+  noDeadline: "Sans échéance",
+  noDeadlineLower: "sans échéance",
   promise: (date: string) => `Promesse le ${date}`,
   empty: "Rien à traiter pour cette période.",
   loading: "Chargement…",

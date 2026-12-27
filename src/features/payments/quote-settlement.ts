@@ -170,10 +170,14 @@ export function quoteObligation(
   const realised = ctx.workStatus === "completed" || !!ctx.fulfilled;
   if (ctx.workStatus === "cancelled" || s.cancelled) return null;
   if (ctx.promisedDate && ctx.promisedDate < ctx.today) {
+    // A promise has no amount of its own: it covers what was due when it was made. Before the work
+    // is realised and while part of the advance is missing, that is the missing advance only (I5);
+    // otherwise (advance covered, work realised or invoice issued) the uncovered balance.
+    const advanceOnly = !realised && s.fiscal !== "issued" && s.advanceMissing > 0;
     return {
       kind: "promise",
-      due: s.uncovered,
-      pending: s.pending,
+      due: advanceOnly ? s.advanceMissing : s.uncovered,
+      pending: advanceOnly ? s.advancePending : s.pending,
       overdue: true,
       deadline: ctx.promisedDate,
     };

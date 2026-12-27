@@ -48,7 +48,8 @@ export const QUOTE_STATE = {
 export const INVOICE_STATE = {
   draft: t("Brouillon", "blocked", PencilLine),
   issued: t("Émise", "info", FileText),
-  sent: t("Envoyée", "info", Send),
+  // No sending is recorded for an invoice: an issued, unpaid invoice reads "Émise" (I5).
+  sent: t("Émise", "info", FileText),
   partially_paid: t("Paiement partiel", "pending", Clock),
   paid: t("Payée", "collected", Check),
   overdue: t("En retard", "fault", AlertTriangle),
@@ -65,7 +66,7 @@ export const PAYMENT_STATE = {
   pending: t("En attente", "pending", Clock),
   rejected: t("Rejeté", "fault", XOctagon),
   overdue: t("En retard", "fault", AlertTriangle),
-  uncovered: t("Non couvert", "neutral", Circle),
+  uncovered: t("Reste à encaisser", "neutral", Circle),
   voided: t("Corrigé", "neutral", RotateCcw),
   reversed: t("Corrigé", "neutral", RotateCcw),
 } as const satisfies Record<string, StateToken>;

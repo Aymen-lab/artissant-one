@@ -15,7 +15,7 @@ export const INVOICES_COPY = {
   tabs: {
     all: "Toutes",
     draft: "Brouillons",
-    sent: "Envoyées",
+    sent: "Émises",
     partial: "Paiement partiel",
     paid: "Payées",
     late: "En retard",
@@ -68,7 +68,7 @@ export const INVOICES_COPY = {
     refundPlanned: "Remboursement prévu",
     refunded: "Remboursé au client",
     pending: "En attente",
-    uncovered: "Non couvert",
+    uncovered: "Reste à encaisser",
     rest: "Reste à payer",
     customer: "Client",
     open: "Ouvrir",

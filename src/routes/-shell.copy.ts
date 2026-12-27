@@ -37,7 +37,7 @@ export const SHELL_COPY = {
   recordPayment: "Enregistrer un paiement",
   payAny: {
     lead: "Pour quelle facture ou quel devis ?",
-    uncovered: "non couvert",
+    uncovered: "reste à encaisser",
     advance: "acompte",
     empty: "Aucune facture ni aucun devis accepté n'attend de paiement.",
     acceptedQuotes: "Voir les devis acceptés",

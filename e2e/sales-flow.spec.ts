@@ -48,7 +48,9 @@ test("quote to collected advance", async ({ page }, info) => {
 
   // Send: explicit confirmation freezes the revision.
   await sendQuote(page);
-  await expect(sent).toContainText("R1");
+  // I5 (D17.14): the first version carries no "R1".
+  await expect(sent).toBeVisible();
+  await expect(sent).not.toContainText("R1");
 
   // Accept with a photo as evidence.
   await acceptQuote(page, { name: "devis-signe.png", mimeType: "image/png", buffer: PNG });

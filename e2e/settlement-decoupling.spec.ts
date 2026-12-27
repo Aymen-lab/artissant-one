@@ -230,7 +230,7 @@ test.describe("desktop data flow", () => {
     // New quote asks 50 % of 642.600 by default.
     await openTab(page, "Finance");
     await expect(moneyRow(page, "Acompte demandé")).toContainText(amount("321,300"));
-    await expect(moneyRow(page, "Non couvert")).toContainText(amount("642,600"));
+    await expect(moneyRow(page, "Reste à encaisser")).toContainText(amount("642,600"));
 
     // D17.3: the advance drawer prefills the missing advance, not the whole contract.
     await page
@@ -297,11 +297,10 @@ test.describe("desktop data flow", () => {
     await page.getByRole("button", { name: "Relancer sur WhatsApp" }).click();
     const relance = drawer(page);
     await expect(relance.getByRole("heading", { name: `Relancer ${number}` })).toBeVisible();
-    // Must match Actions (121.300). Known bug: the quote page passes obligation.due without
-    // subtracting open rejected cheques (QuoteDetailPage rest: m.obligation.due) -> 321.300.
-    await expect
-      .soft(relance.locator("dl div", { hasText: "Montant" }))
-      .toContainText(amount("121,300"));
+    // Same amount as Actions (121.300): the open rejected cheque is not asked twice (relanceRest).
+    await expect(relance.locator("dl div", { hasText: "Montant" })).toContainText(
+      amount("121,300"),
+    );
     await relance.locator("#fuP").fill(YESTERDAY);
     await relance.getByRole("button", { name: "Enregistrer le suivi" }).click();
     await expect(relance).toHaveCount(0);
@@ -309,8 +308,9 @@ test.describe("desktop data flow", () => {
     rows = actionRows(page, number);
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText("Engagement de paiement dépassé");
-    // Uncovered 642.600 minus the 200 explained by the open rejet action.
-    await expect(rows.locator("td.amt")).toHaveText(amount("442,600"));
+    // I5 (D17.14): before realisation the promise covers what was due, the missing advance
+    // (321.300) minus the 200 explained by the open rejet action, not the whole contract.
+    await expect(rows.locator("td.amt")).toHaveText(amount("121,300"));
   });
 
   test("full payment + completion: Soldé, separate invoice action, no relance", async ({
@@ -319,7 +319,7 @@ test.describe("desktop data flow", () => {
     const c = await newCustomer("solde");
     const { path, number } = await acceptedQuote(page, c.name, "solde");
     await recordCash(page, "642,600");
-    await expect(moneyRow(page, "Non couvert")).toContainText(amount("0,000"));
+    await expect(moneyRow(page, "Reste à encaisser")).toContainText(amount("0,000"));
 
     // Paid before the work is realised: invoice action already offered, captioned "Soldé".
     await actions(page);
@@ -366,7 +366,7 @@ test.describe("desktop data flow", () => {
     await page.goto(`${path}?tab=finance`);
     await quoteReady(page);
     await expect(page.getByText("Soldé", { exact: true }).first()).toBeVisible();
-    await expect(moneyRow(page, "Non couvert")).toContainText(amount("0,000"));
+    await expect(moneyRow(page, "Reste à encaisser")).toContainText(amount("0,000"));
     await expect(page.getByRole("button", { name: "Relancer sur WhatsApp" })).toHaveCount(0);
 
     await actions(page);
@@ -387,7 +387,7 @@ test.describe("desktop data flow", () => {
     await expect(rowState(row, "En attente")).toBeVisible();
     await expect(moneyRow(page, "Encaissé")).toContainText(amount("0,000"));
     await expect(moneyRow(page, "En attente")).toContainText(amount("321,300"));
-    await expect(moneyRow(page, "Non couvert")).toContainText(amount("321,300"));
+    await expect(moneyRow(page, "Reste à encaisser")).toContainText(amount("321,300"));
     await expect(
       page.getByText("dont 321,300 TND couverts par un chèque ou une traite non encore encaissé"),
     ).toBeVisible();
@@ -413,7 +413,7 @@ test.describe("desktop data flow", () => {
     await expect(rowState(row, "Encaissé")).toBeVisible();
     await expect(moneyRow(page, "Encaissé")).toContainText(amount("321,300"));
     await expect(moneyRow(page, "En attente")).toContainText(amount("0,000"));
-    await expect(moneyRow(page, "Non couvert")).toContainText(amount("321,300"));
+    await expect(moneyRow(page, "Reste à encaisser")).toContainText(amount("321,300"));
 
     await actions(page, "cheque");
     await expect(actionRows(page, `n° ${reference}`)).toHaveCount(0);
@@ -455,7 +455,7 @@ test.describe("desktop data flow", () => {
     await expect(replacement).toHaveCount(1);
     await expect(rowState(replacement, "Encaissé")).toBeVisible();
     await expect(moneyRow(page, "Encaissé")).toContainText(amount("300,000"));
-    await expect(moneyRow(page, "Non couvert")).toContainText(amount("342,600"));
+    await expect(moneyRow(page, "Reste à encaisser")).toContainText(amount("342,600"));
 
     // Realised, invoiced after the partial settlement: facture balance = contract − collected.
     await fulfil(page);
@@ -500,7 +500,7 @@ test.describe("desktop data flow", () => {
     await page.goto(`${path}?tab=finance`);
     await quoteReady(page);
     await expect(moneyRow(page, "Encaissé")).toContainText(amount("300,000"));
-    await expect(moneyRow(page, "Non couvert")).toContainText(amount("342,600"));
+    await expect(moneyRow(page, "Reste à encaisser")).toContainText(amount("342,600"));
     await expect(payments.filter({ hasText: amount("300,000") })).toHaveCount(1);
 
     await page.goto(invoicePath);
@@ -522,7 +522,7 @@ test.describe("desktop data flow", () => {
     const card = page.locator(".mcard", { hasText: "Argent du chantier" });
     await expect(card).toContainText(amount("523,600"));
     await expect(moneyRow(page, "Encaissé")).toContainText(amount("642,600"));
-    await expect(moneyRow(page, "Non couvert")).toContainText(amount("0,000"));
+    await expect(moneyRow(page, "Reste à encaisser")).toContainText(amount("0,000"));
     await expect(moneyRow(page, "Trop-perçu (dû au client)")).toContainText(amount("119,000"));
     await expect(page.getByRole("button", { name: "Relancer sur WhatsApp" })).toHaveCount(0);
 
@@ -590,7 +590,7 @@ test.describe("desktop data flow", () => {
     const cheque = await recordChequeAdvance(page, reference);
     await expect(rowState(cheque, "En attente")).toBeVisible();
     await recordCash(page, "442,600");
-    await expect(moneyRow(page, "Non couvert")).toContainText(amount("0,000"));
+    await expect(moneyRow(page, "Reste à encaisser")).toContainText(amount("0,000"));
     await fulfil(page);
     const invoicePath = await prepareDraft(page);
     // Only collected money is paid: the pending cheque is still owed on the draft.
@@ -689,7 +689,7 @@ test.describe("desktop data flow", () => {
     await page.goto(`${path}?tab=finance`);
     await quoteReady(page);
     await recordCash(page, "642,600");
-    await expect(moneyRow(page, "Non couvert")).toContainText(amount("0,000"));
+    await expect(moneyRow(page, "Reste à encaisser")).toContainText(amount("0,000"));
     const payments = page
       .locator(".mcard", { hasText: "Acomptes et paiements" })
       .locator("tbody tr");
@@ -742,12 +742,12 @@ test.describe("desktop data flow", () => {
     await expect(page.locator(".mcard", { hasText: "Argent du chantier" })).toContainText(
       amount("595,000"),
     );
-    await expect(moneyRow(page, "Non couvert")).toContainText(amount("495,000"));
+    await expect(moneyRow(page, "Reste à encaisser")).toContainText(amount("495,000"));
 
     // Realised with a past balance deadline: overdue "Solde à encaisser" of 495.000.
     await fulfil(page);
     await setDeadlines(page, undefined, YESTERDAY);
-    await expect(moneyRow(page, "Non couvert")).toContainText(amount("495,000"));
+    await expect(moneyRow(page, "Reste à encaisser")).toContainText(amount("495,000"));
 
     await actions(page, "relance");
     const rows = actionRows(page, number);

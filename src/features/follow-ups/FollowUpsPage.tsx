@@ -71,7 +71,17 @@ export function FollowUpsPage() {
 
   const rows = (items: HomeAction[]) =>
     items.map((a) => {
-      const isToday = a.next <= today;
+      const isToday = !a.undated && a.next <= today;
+      const when = (lower: boolean) =>
+        a.undated
+          ? lower
+            ? C.noDeadlineLower
+            : C.noDeadline
+          : isToday
+            ? lower
+              ? C.todayLower
+              : C.groups.today
+            : dfmt(a.next);
       return (
         <tr
           key={a.id}
@@ -87,7 +97,7 @@ export function FollowUpsPage() {
                 <>
                   {a.title}
                   <span className="m-only">
-                    {a.doc} · {isToday ? C.todayLower : dfmt(a.next)}
+                    {a.doc} · {when(true)}
                   </span>
                 </>
               }
@@ -109,7 +119,7 @@ export function FollowUpsPage() {
             className="m-hide doc"
             style={isToday ? { color: "var(--ink)", fontWeight: 550 } : undefined}
           >
-            {isToday ? C.groups.today : dfmt(a.next)}
+            {when(false)}
           </td>
           <td className="amt num">{tnd(a.amount)}</td>
         </tr>

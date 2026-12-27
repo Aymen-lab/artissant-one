@@ -696,25 +696,24 @@ export function InvoiceDrawer({
   open,
   contract,
   collected,
+  defaultDue,
   onClose,
   onSubmit,
 }: {
   open: boolean;
   contract: number;
   collected: number;
+  /** defaultInvoiceDue (I5): balance deadline, else payment terms; editable. */
+  defaultDue: string;
   onClose: () => void;
   onSubmit: Submit<string>;
 }) {
-  const due = () => {
-    const d = new Date();
-    d.setDate(d.getDate() + 30);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  };
-  const [date, setDate] = useState(due);
+  const [date, setDate] = useState(defaultDue);
   const [busy, run] = useBusy();
   useEffect(() => {
-    if (open) setDate(due());
-  }, [open]);
+    if (open) setDate(defaultDue);
+  }, [open, defaultDue]);
+  const rest = subtractTnd(contract, collected);
   return (
     <BDrawer
       open={open}
@@ -744,8 +743,16 @@ export function InvoiceDrawer({
           <dt>{D.invoiceAdvances}</dt>
           <dd className="num">{tnd(collected)} TND</dd>
         </div>
+        <div>
+          <dt>
+            <b>{rest >= 0 ? D.invoiceRest : D.invoiceOver}</b>
+          </dt>
+          <dd className="num">
+            <b>{tnd(Math.abs(rest))} TND</b>
+          </dd>
+        </div>
       </dl>
-      <Field label={D.invoiceDue}>
+      <Field label={D.invoiceDue} hint={D.invoiceDueHint}>
         {(id) => (
           <input
             id={id}

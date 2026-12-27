@@ -67,7 +67,7 @@ export type MoneyCardProps = {
 
 /**
  * One money card (design-system §8, FR-039): contract with its cote, the settlement line and
- * Encaissé / En attente / Non couvert / Demandé. Props only; callers pass reconciled figures.
+ * Encaissé / En attente / Reste à encaisser / Demandé. Props only; callers pass reconciled figures.
  */
 export function MoneyCard({
   contract,
@@ -115,7 +115,7 @@ export function MoneyCard({
         </dd>
         <dt className="flex items-center gap-2 text-ink-2">
           <span aria-hidden="true" className="size-[7px] rounded-full bg-[#D4D4D4]" />
-          Non couvert
+          Reste à encaisser
         </dt>
         <dd className="text-end font-semibold">
           <Amount value={uncovered} />

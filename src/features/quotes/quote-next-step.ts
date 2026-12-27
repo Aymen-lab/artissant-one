@@ -1,4 +1,5 @@
 import { can, type ActionKey, type AppRole } from "@/shared/lib/permissions";
+import { ago } from "@/shared/lib/format";
 import { NEXT_STEP_TEXT } from "@/shared/lib/next-action";
 import { QUOTE_STATE, stateToken, type StateToken } from "@/shared/lib/state-tokens";
 import { normalizeWorkStatus, type QuoteWorkStatus } from "./quote-workflow";
@@ -200,7 +201,7 @@ export function quoteStepHint(
       return "Le brouillon n'est pas encore envoyé au client.";
     case "accept":
       return ctx.sentBy
-        ? `Envoyé par ${ctx.sentBy} il y a ${ctx.sentDays ?? 0} jours. Enregistrez la réponse du client.`
+        ? `Envoyé par ${ctx.sentBy} ${ago(ctx.sentDays ?? 0)}. Enregistrez la réponse du client.`
         : "Enregistrez la réponse du client.";
     case "pay-advance":
       // D17.2: a recommended target, never a gate — production may start without it.

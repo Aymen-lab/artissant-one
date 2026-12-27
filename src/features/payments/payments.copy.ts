@@ -48,10 +48,10 @@ export const PAYMENTS_COPY = {
     titlePayment: "Enregistrer un paiement",
     titleAdvance: "Enregistrer un acompte",
     titleEdit: "Modifier le paiement",
-    uncovered: (amount: string) => `non couvert ${amount} TND`,
+    uncovered: (amount: string) => `reste à encaisser ${amount} TND`,
     method: "Mode de paiement",
     amount: "Montant (TND)",
-    all: "Tout le non couvert",
+    all: "Tout le reste à encaisser",
     half: "50 % du total",
     received: "Reçu le",
     expected: "Encaissement prévu *",
@@ -65,7 +65,7 @@ export const PAYMENTS_COPY = {
       "Un chèque ou une traite reste « en attente » jusqu'à la confirmation de l'encaissement.",
     amountMissing: "Indiquez un montant.",
     overCap: (cap: string) =>
-      `Le montant dépasse le montant non couvert (${cap} TND, chèques et traites en attente déjà déduits).`,
+      `Le montant dépasse le reste à encaisser (${cap} TND, chèques et traites en attente déjà déduits).`,
     cancel: "Annuler",
     save: "Enregistrer",
     saving: "Enregistrement…",
@@ -79,7 +79,7 @@ export const PAYMENTS_COPY = {
   rejectForm: {
     title: (method: string) =>
       isTraite(method) ? "Marquer la traite comme rejetée" : "Marquer le chèque comme rejeté",
-    body: "Le montant revient en « non couvert ».",
+    body: "Le montant revient dans le reste à encaisser.",
     reason: "Motif",
     reasonDefault: "Provision insuffisante",
     confirm: (method: string) => (isTraite(method) ? "Marquer rejetée" : "Marquer rejeté"),

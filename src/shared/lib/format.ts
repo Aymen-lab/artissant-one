@@ -103,3 +103,11 @@ export const UNITS: Record<string, string> = {
   piece: "pièce",
   forfait: "forfait",
 };
+
+/** Elapsed days in words: "aujourd'hui", "hier", "il y a 3 jours" (never "il y a 0 jours"). */
+export const ago = (days: number) =>
+  days <= 0 ? "aujourd'hui" : days === 1 ? "hier" : `il y a ${days} jours`;
+
+/** A quote revision in words: nothing for the first version, "révision 2" afterwards (no "R1", I5). */
+export const revisionLabel = (no: number | null | undefined) =>
+  no && no > 1 ? `révision ${no}` : "";

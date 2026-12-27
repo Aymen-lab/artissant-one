@@ -270,3 +270,29 @@ export function canRelanceInvoice({
     Boolean(customer?.whatsapp || customer?.phone)
   );
 }
+
+const addIsoDays = (iso: string, n: number) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/**
+ * Default due date of a final invoice (I5), always editable in the drawer:
+ * the job's agreed balance deadline when it is still ahead; else the days stated in the company's
+ * payment terms ("à 30 jours", "sous 15 jours"); else today when the terms ask for payment at
+ * delivery or receipt; else 30 days. Payment terms are free text: anything else keeps 30 days.
+ */
+export function defaultInvoiceDue(input: {
+  today: string;
+  balanceDueDate?: string | null;
+  paymentTerms?: string | null;
+}): string {
+  const { today, balanceDueDate } = input;
+  if (balanceDueDate && balanceDueDate >= today) return balanceDueDate;
+  const terms = (input.paymentTerms ?? "").toLowerCase();
+  const days = /(\d{1,3})\s*jours?/.exec(terms);
+  if (days) return addIsoDays(today, Number(days[1]));
+  if (/(à|a) la (livraison|réception|reception|pose)|comptant/.test(terms)) return today;
+  return addIsoDays(today, 30);
+}

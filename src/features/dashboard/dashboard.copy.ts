@@ -1,3 +1,4 @@
+import { ago } from "@/shared/lib/format";
 // Home and action strings (R-20), wording from the prototype (design/full-ui/app.js, data.js).
 const jours = (n: number) => `${n} jour${n > 1 ? "s" : ""}`;
 
@@ -13,8 +14,8 @@ export const DASHBOARD_COPY = {
     prevScope: " sur le mois complet",
     record: "Enregistrer un paiement",
     rest: "Reste à payer",
-    lateUncovered: "En retard, non couvert",
-    notDue: "Pas encore échu, non couvert",
+    lateUncovered: "En retard, à encaisser",
+    notDue: "Pas encore échu, à encaisser",
     pending: "Chèques et traites en attente",
     chart: "Encaissements des six derniers mois",
     current: " (en cours)",
@@ -89,7 +90,7 @@ export const DASHBOARD_COPY = {
       title: (method: string, traite: boolean) =>
         `${method} ${traite ? "rejetée" : "rejeté"} · contacter le client`,
       detail: (traite: boolean, reason: string | null) =>
-        `${traite ? "Rejetée" : "Rejeté"}${reason ? ` : ${reason}` : ""}. Le montant est de nouveau non couvert.`,
+        `${traite ? "Rejetée" : "Rejeté"}${reason ? ` : ${reason}` : ""}. Le montant est de nouveau à encaisser.`,
       short: (traite: boolean) => (traite ? "Rejetée" : "Rejeté"),
       cta: "Ressaisir un paiement",
       handle: "Marquer comme traité",
@@ -117,8 +118,8 @@ export const DASHBOARD_COPY = {
       amendmentTitle: "Avenant en attente de réponse",
       amendment: " · avenant",
       detail: (method: string | null, n: number) =>
-        `Envoyé${method ? ` par ${method}` : ""} il y a ${jours(n)}`,
-      short: (n: number) => `Envoyé il y a ${n} j`,
+        `Envoyé${method ? ` par ${method}` : ""} ${ago(n)}`,
+      short: (n: number) => (n <= 1 ? `Envoyé ${ago(n)}` : `Envoyé il y a ${n} j`),
       cta: "Enregistrer l'acceptation",
       amendmentCta: "Réponse à l'avenant",
     },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateInvoiceFinancialSummary,
+  defaultInvoiceDue,
   canRelanceInvoice,
   getInvoiceDisplayStatus,
   getInvoicePrimaryAction,
@@ -145,5 +146,28 @@ describe("invoice-domain", () => {
         customer: { phone: "+21611111111" },
       }),
     ).toBe(false);
+  });
+});
+
+describe("defaultInvoiceDue (I5)", () => {
+  const today = "2026-12-27";
+  it("uses the agreed balance deadline while it is ahead", () => {
+    expect(
+      defaultInvoiceDue({ today, balanceDueDate: "2027-01-10", paymentTerms: "à 30 jours" }),
+    ).toBe("2027-01-10");
+  });
+  it("reads days from the payment terms, else payment at delivery, else 30 days", () => {
+    expect(defaultInvoiceDue({ today, paymentTerms: "Paiement à 15 jours fin de mois" })).toBe(
+      "2027-01-11",
+    );
+    expect(
+      defaultInvoiceDue({
+        today,
+        paymentTerms: "Acompte de 50 % à la commande. Solde à la livraison.",
+      }),
+    ).toBe(today);
+    expect(defaultInvoiceDue({ today, balanceDueDate: "2026-12-01", paymentTerms: null })).toBe(
+      "2027-01-26",
+    );
   });
 });

@@ -37,7 +37,17 @@ import {
   type StateToken,
   type StateTone,
 } from "@/shared/lib/state-tokens";
-import { days, dfmt, formatTND, PRODUCT_TYPES, tnd, todayIso, UNITS } from "@/shared/lib/format";
+import {
+  days,
+  dfmt,
+  formatTND,
+  PRODUCT_TYPES,
+  revisionLabel,
+  tnd,
+  todayIso,
+  UNITS,
+} from "@/shared/lib/format";
+import { defaultInvoiceDue } from "@/features/invoices/invoice-domain";
 import { CreateDeliveryNoteDialog } from "@/features/delivery-notes/CreateDeliveryNoteDialog";
 import { useQuoteDeliveryNotes } from "@/features/delivery-notes/delivery-notes.hooks";
 import { PaymentDialog } from "@/features/payments/PaymentDialog";
@@ -1292,7 +1302,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
             <div className="meta">
               <span>
                 {q.quote_number}
-                {m.revNo ? ` · R${m.revNo}` : ""}
+                {revisionLabel(m.revNo) && ` · ${revisionLabel(m.revNo)}`}
               </span>
               <StateChip state={stateChip} />
               <Link className="link" to="/customers/$id" params={{ id: q.customer_id }}>
@@ -1497,6 +1507,11 @@ export function QuoteDetailPage({ id }: { id: string }) {
         open={drawer?.kind === "invoice"}
         contract={m.contract}
         collected={money.collected}
+        defaultDue={defaultInvoiceDue({
+          today: todayIso(),
+          balanceDueDate: m.deadlines.balance_due_date,
+          paymentTerms: data.company?.payment_terms,
+        })}
         onClose={close}
         onSubmit={async (dueDate) => {
           try {
@@ -1630,7 +1645,7 @@ function eventItem(e: TimelineEvent, amendment: boolean): EventItem | null {
       return {
         ...base,
         what: D.ev.sent(amendment),
-        detail: [METHOD_LABEL[md.method] ?? "", md.revision_no ? `R${md.revision_no}` : ""]
+        detail: [METHOD_LABEL[md.method] ?? "", revisionLabel(md.revision_no)]
           .filter(Boolean)
           .join(" · "),
         icon: Send,
@@ -1648,7 +1663,7 @@ function eventItem(e: TimelineEvent, amendment: boolean): EventItem | null {
       return {
         ...base,
         what: D.ev.revision,
-        detail: md.next_revision_no ? `R${md.next_revision_no}` : "",
+        detail: revisionLabel(md.next_revision_no),
         icon: FilePen,
       };
     case "work_status_updated":
