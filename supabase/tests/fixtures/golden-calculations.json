@@ -258,5 +258,196 @@
       "percent": "12.5",
       "expected": "0.001"
     }
+  ],
+  "fodec": [
+    {
+      "name": "D18 example: 1 000 HT, FODEC 1 %, TVA 19 % on HT + FODEC",
+      "lines": [
+        {
+          "unit": "piece",
+          "width_mm": null,
+          "height_mm": null,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "1000.000",
+          "fodec_applicable": true
+        }
+      ],
+      "discount": "0",
+      "transport": "0",
+      "installation": "0",
+      "tax_rate": "19",
+      "fodec_rate": "1",
+      "expected": {
+        "subtotal": "1000.000",
+        "tax_base": "1000.000",
+        "fodec_base": "1000.000",
+        "fodec_amount": "10.000",
+        "tax_amount": "191.900",
+        "total": "1201.900"
+      }
+    },
+    {
+      "name": "FODEC 0 %: the previous result",
+      "lines": [
+        {
+          "unit": "piece",
+          "width_mm": null,
+          "height_mm": null,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "1000.000",
+          "fodec_applicable": true
+        }
+      ],
+      "discount": "0",
+      "transport": "0",
+      "installation": "0",
+      "tax_rate": "19",
+      "fodec_rate": "0",
+      "expected": {
+        "subtotal": "1000.000",
+        "tax_base": "1000.000",
+        "fodec_base": "0",
+        "fodec_amount": "0",
+        "tax_amount": "190.000",
+        "total": "1190.000"
+      }
+    },
+    {
+      "name": "mixed: a service line, transport and pose stay out of the FODEC base",
+      "lines": [
+        {
+          "unit": "piece",
+          "width_mm": null,
+          "height_mm": null,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "1000.000",
+          "fodec_applicable": true
+        },
+        {
+          "unit": "piece",
+          "width_mm": null,
+          "height_mm": null,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "500.000",
+          "fodec_applicable": false
+        }
+      ],
+      "discount": "0",
+      "transport": "50",
+      "installation": "150",
+      "tax_rate": "19",
+      "fodec_rate": "1",
+      "expected": {
+        "subtotal": "1500.000",
+        "tax_base": "1700.000",
+        "fodec_base": "1000.000",
+        "fodec_amount": "10.000",
+        "tax_amount": "324.900",
+        "total": "2034.900"
+      }
+    },
+    {
+      "name": "discount shared pro rata between FODEC and other lines",
+      "lines": [
+        {
+          "unit": "piece",
+          "width_mm": null,
+          "height_mm": null,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "1000.000",
+          "fodec_applicable": true
+        },
+        {
+          "unit": "piece",
+          "width_mm": null,
+          "height_mm": null,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "500.000",
+          "fodec_applicable": false
+        }
+      ],
+      "discount": "150",
+      "transport": "0",
+      "installation": "0",
+      "tax_rate": "19",
+      "fodec_rate": "1",
+      "expected": {
+        "subtotal": "1500.000",
+        "tax_base": "1350.000",
+        "fodec_base": "900.000",
+        "fodec_amount": "9.000",
+        "tax_amount": "258.210",
+        "total": "1617.210"
+      }
+    },
+    {
+      "name": "rounding: pro-rata base, FODEC and TVA each rounded to the millime",
+      "lines": [
+        {
+          "unit": "piece",
+          "width_mm": null,
+          "height_mm": null,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "333.333",
+          "fodec_applicable": true
+        },
+        {
+          "unit": "piece",
+          "width_mm": null,
+          "height_mm": null,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "100.000",
+          "fodec_applicable": false
+        }
+      ],
+      "discount": "10",
+      "transport": "0",
+      "installation": "0",
+      "tax_rate": "19",
+      "fodec_rate": "1",
+      "expected": {
+        "subtotal": "433.333",
+        "tax_base": "423.333",
+        "fodec_base": "325.641",
+        "fodec_amount": "3.256",
+        "tax_amount": "81.052",
+        "total": "507.641"
+      }
+    },
+    {
+      "name": "no line subject to FODEC: nothing charged",
+      "lines": [
+        {
+          "unit": "piece",
+          "width_mm": null,
+          "height_mm": null,
+          "length_mm": null,
+          "quantity": "1",
+          "unit_price": "800.000",
+          "fodec_applicable": false
+        }
+      ],
+      "discount": "0",
+      "transport": "0",
+      "installation": "0",
+      "tax_rate": "19",
+      "fodec_rate": "1",
+      "expected": {
+        "subtotal": "800.000",
+        "tax_base": "800.000",
+        "fodec_base": "0",
+        "fodec_amount": "0",
+        "tax_amount": "152.000",
+        "total": "952.000"
+      }
+    }
   ]
 }

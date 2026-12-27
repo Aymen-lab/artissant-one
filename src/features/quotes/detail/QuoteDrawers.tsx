@@ -872,6 +872,14 @@ function amendmentRows(input: {
         `${Number(before.tax_rate)} % → ${Number(input.proposedTotals.tax_rate)} %`,
         null,
       ]);
+    if (Number(before.fodec_rate ?? 0) !== Number(input.proposedTotals.fodec_rate ?? 0))
+      out.push([
+        R.changed,
+        "pending",
+        R.fodec,
+        `${Number(before.fodec_rate ?? 0)} % → ${Number(input.proposedTotals.fodec_rate ?? 0)} %`,
+        null,
+      ]);
   }
   return out;
 }

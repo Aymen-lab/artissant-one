@@ -19,6 +19,7 @@ type Form = {
   address: string;
   tax_id: string;
   default_tax: string;
+  default_fodec_rate: string;
   default_quote_validity_days: string;
   payment_terms: string;
 };
@@ -31,6 +32,7 @@ const toForm = (c: Company): Form => ({
   address: c.address ?? "",
   tax_id: c.tax_id ?? "",
   default_tax: c.default_tax == null ? "" : String(c.default_tax),
+  default_fodec_rate: String(Number(c.default_fodec_rate ?? 0)),
   default_quote_validity_days: String(c.default_quote_validity_days ?? ""),
   payment_terms: c.payment_terms ?? "",
 });
@@ -73,6 +75,7 @@ export function SettingsPage() {
         tax_id: f.tax_id.trim(),
         // Empty keeps the stored value: never save an invented 0 % VAT.
         default_tax: num(f.default_tax),
+        default_fodec_rate: Number(f.default_fodec_rate),
         default_quote_validity_days: num(f.default_quote_validity_days),
         payment_terms: f.payment_terms,
       });
@@ -225,6 +228,22 @@ export function SettingsPage() {
                     disabled={disabled}
                   />
                 </div>
+                <div className="field">
+                  <label htmlFor="sfodec">{C.fields.fodec}</label>
+                  <select
+                    className="inp"
+                    id="sfodec"
+                    value={v.default_fodec_rate}
+                    onChange={set("default_fodec_rate")}
+                    disabled={disabled}
+                  >
+                    <option value="0">0</option>
+                    <option value="1">1</option>
+                  </select>
+                  <span className="hint">{C.fields.fodecHint}</span>
+                </div>
+              </div>
+              <div className="row-2">
                 <div className="field">
                   <label htmlFor="sd">{C.fields.validity}</label>
                   <input

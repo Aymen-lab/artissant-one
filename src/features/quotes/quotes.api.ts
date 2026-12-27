@@ -108,6 +108,7 @@ function linesForRpc(lines: QuoteLineDraft[]) {
     location_label: line.location_label ?? null,
     // Avenant lines keep the agreed line they were copied from, so the review shows "Modifié".
     source_line_id: line.source_line_id ?? null,
+    fodec_applicable: line.fodec_applicable ?? true,
     quantity: line.quantity,
     unit: line.unit,
     unit_price: line.unit_price,
@@ -132,6 +133,7 @@ function quoteDetailsFromRow(quote: {
   valid_until: string | null;
   advance_request_mode: string;
   advance_request_value: number | null;
+  fodec_rate: number;
 }): QuoteDetails {
   return {
     project_label: quote.project_label,
@@ -144,6 +146,7 @@ function quoteDetailsFromRow(quote: {
     valid_until: quote.valid_until,
     advance_request_mode: quote.advance_request_mode as AdvanceRequestMode,
     advance_request_value: quote.advance_request_value,
+    fodec_rate: Number(quote.fodec_rate ?? 0),
   };
 }
 
@@ -289,6 +292,7 @@ export async function getQuoteWithLines(id: string): Promise<QuoteFormInitialVal
       length_mm: line.length_mm,
       location_label: line.location_label,
       source_line_id: line.source_line_id,
+      fodec_applicable: line.fodec_applicable,
       dimension_source: line.dimension_source as QuoteLineDraft["dimension_source"],
     })),
   };

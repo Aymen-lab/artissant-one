@@ -52,6 +52,18 @@ function round3(a: Dec): Dec {
   return { int: negative ? -quotient : quotient, scale: 3 };
 }
 
+/** a × b / c rounded to 3 decimals, half away from zero (exact rational, c ≠ 0). */
+function mulDivRound3(a: Dec, b: Dec, c: Dec): Dec {
+  const n = a.int * b.int * pow10(c.scale + 3);
+  const d = c.int * pow10(a.scale + b.scale);
+  const negative = n < BigInt(0) !== d < BigInt(0);
+  const mn = n < BigInt(0) ? -n : n;
+  const md = d < BigInt(0) ? -d : d;
+  let q = mn / md;
+  if ((mn % md) * BigInt(2) >= md) q += BigInt(1);
+  return { int: negative ? -q : q, scale: 3 };
+}
+
 function toNumber(a: Dec): number {
   const negative = isNegative(a);
   const digits = (negative ? -a.int : a.int).toString().padStart(a.scale + 1, "0");
@@ -82,6 +94,8 @@ export type LineInput = {
   lengthMm?: Numeric;
   quantity?: Numeric;
   unitPrice?: Numeric;
+  /** In the FODEC base (goods). Absent: true, as in SQL. */
+  fodec?: boolean | null;
 };
 
 function lineTotalDec(line: LineInput): Dec {
@@ -122,12 +136,16 @@ export type QuoteTotalsInput = {
   transport?: Numeric;
   installation?: Numeric;
   taxRate: Numeric;
+  /** FODEC rate (0 or 1 %); absent = 0, the previous results. */
+  fodecRate?: Numeric;
 };
 
 export type QuoteTotalsResult = {
   lineTotals: number[];
   subtotal: number;
   base: number;
+  fodecBase: number;
+  fodecAmount: number;
   taxAmount: number;
   total: number;
 };
@@ -139,13 +157,31 @@ export function calcQuoteTotals(input: QuoteTotalsInput): QuoteTotalsResult {
     add(add(subtotal, neg(dec(input.discount))), dec(input.transport)),
     dec(input.installation),
   );
-  const taxAmount = round3(shift(mul(base, dec(input.taxRate)), 2));
+  // FODEC (D18): goods lines only, less their pro-rata share of the discount; part of the TVA base.
+  const rate = dec(input.fodecRate);
+  const fodecLines = lineTotals
+    .filter((_, i) => input.lines[i].fodec !== false)
+    .reduce(add, dec(0));
+  let fodecBase = dec(0);
+  let fodec = dec(0);
+  if (rate.int !== BigInt(0) && fodecLines.int > BigInt(0)) {
+    const discount = dec(input.discount);
+    fodecBase =
+      discount.int === BigInt(0)
+        ? fodecLines
+        : mulDivRound3(fodecLines, add(subtotal, neg(discount)), subtotal);
+    if (isNegative(fodecBase)) fodecBase = dec(0);
+    fodec = round3(shift(mul(fodecBase, rate), 2));
+  }
+  const taxAmount = round3(shift(mul(add(base, fodec), dec(input.taxRate)), 2));
   return {
     lineTotals: lineTotals.map(toNumber),
     subtotal: toNumber(subtotal),
     base: toNumber(base),
+    fodecBase: toNumber(fodecBase),
+    fodecAmount: toNumber(fodec),
     taxAmount: toNumber(taxAmount),
-    total: toNumber(add(base, taxAmount)),
+    total: toNumber(add(add(base, fodec), taxAmount)),
   };
 }
 

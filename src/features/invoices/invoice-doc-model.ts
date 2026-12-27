@@ -44,6 +44,8 @@ export type InvoiceDocModel = {
     transport: number;
     pose: number;
     ht: number;
+    fodecRate: number;
+    fodec: number;
     vatRate: number;
     vat: number;
     ttc: number;
@@ -150,6 +152,8 @@ export function invoiceDocModel(d: InvoiceDetail, m: InvoiceMoney): InvoiceDocMo
       transport,
       pose,
       ht: Number(scope?.tax_base ?? gross - discount + transport + pose),
+      fodecRate: Number(scope?.fodec_rate ?? 0),
+      fodec: Number(scope?.fodec_amount ?? 0),
       vatRate: Number(scope?.tax_rate ?? 0),
       vat: Number(scope?.tax_amount ?? 0),
       ttc: m.total,

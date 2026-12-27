@@ -97,6 +97,8 @@ type QuoteLineEditorProps = {
   /** Messages shown under each line after a save attempt. */
   errors: (string | null)[];
   missingLines: boolean;
+  /** The devis charges FODEC: show the per-line "Soumis au FODEC" choice. */
+  fodec?: boolean;
   /** Increments when a line was added: focus the first field of the last line. */
   focusToken: number;
   onAddFree: () => void;
@@ -112,6 +114,7 @@ export function QuoteLineEditor({
   lineTotals,
   errors,
   missingLines,
+  fodec,
   focusToken,
   onAddFree,
   onAddProduct,
@@ -159,6 +162,7 @@ export function QuoteLineEditor({
               index={i}
               total={lineTotals[i] ?? 0}
               error={errors[i] ?? null}
+              fodec={!!fodec}
               onRemove={onRemove}
               onSetLine={onSetLine}
             />
@@ -193,6 +197,7 @@ function LineRow({
   index: i,
   total,
   error,
+  fodec,
   onRemove,
   onSetLine,
 }: {
@@ -200,6 +205,7 @@ function LineRow({
   index: number;
   total: number;
   error: string | null;
+  fodec: boolean;
   onRemove: (index: number) => void;
   onSetLine: (index: number, patch: Partial<QuoteLineDraft>) => void;
 }) {
@@ -296,6 +302,16 @@ function LineRow({
         <span className="err" hidden={!error}>
           {error}
         </span>
+        {fodec && (
+          <label className="check" style={{ marginTop: 6 }}>
+            <input
+              type="checkbox"
+              checked={l.fodec_applicable !== false}
+              onChange={(e) => onSetLine(i, { fodec_applicable: e.target.checked })}
+            />
+            <span>{C.fodec}</span>
+          </label>
+        )}
       </td>
     </tr>
   );

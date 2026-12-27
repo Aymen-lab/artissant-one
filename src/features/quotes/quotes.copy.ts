@@ -245,6 +245,7 @@ export const QUOTE_DETAIL_COPY = {
     transport: "Transport",
     pose: "Pose",
     vat: "TVA",
+    fodec: "FODEC",
     loading: "Chargement de l'avenant…",
   },
   withdrawTitle: "Retirer l'avenant ?",

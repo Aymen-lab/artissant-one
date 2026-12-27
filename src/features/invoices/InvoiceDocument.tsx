@@ -36,6 +36,7 @@ export function InvoiceDocument({
     ...(t.transport ? ([[C.transport, t.transport]] as [string, number][]) : []),
     ...(t.pose ? ([[C.pose, t.pose]] as [string, number][]) : []),
     [C.ht, t.ht, true],
+    ...(t.fodec ? ([[C.fodec(t.fodecRate), t.fodec]] as [string, number][]) : []),
     [C.vat(t.vatRate), t.vat],
   ];
   return (

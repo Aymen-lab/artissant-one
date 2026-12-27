@@ -37,6 +37,11 @@ type Golden = {
   lines: GoldenLine[];
   quotes: GoldenQuote[];
   advances: { name: string; total: string; percent: string; expected: string }[];
+  fodec: (Omit<GoldenQuote, "lines" | "expected"> & {
+    lines: (GoldenQuote["lines"][number] & { fodec_applicable: boolean })[];
+    fodec_rate: string;
+    expected: GoldenQuote["expected"] & { fodec_base: string; fodec_amount: string };
+  })[];
 };
 
 const golden: Golden = JSON.parse(
@@ -78,6 +83,25 @@ describe(`money (${CONTRACT_VERSION})`, () => {
       });
       expect(totals.subtotal).toBe(Number(quote.expected.subtotal));
       expect(totals.base).toBe(Number(quote.expected.tax_base));
+      expect(totals.taxAmount).toBe(Number(quote.expected.tax_amount));
+      expect(totals.total).toBe(Number(quote.expected.total));
+    });
+  }
+
+  for (const quote of golden.fodec) {
+    it(`fodec: ${quote.name}`, () => {
+      const totals = calcQuoteTotals({
+        lines: quote.lines.map((l) => ({ ...toLine(l), fodec: l.fodec_applicable })),
+        discount: quote.discount,
+        transport: quote.transport,
+        installation: quote.installation,
+        taxRate: quote.tax_rate,
+        fodecRate: quote.fodec_rate,
+      });
+      expect(totals.subtotal).toBe(Number(quote.expected.subtotal));
+      expect(totals.base).toBe(Number(quote.expected.tax_base));
+      expect(totals.fodecBase).toBe(Number(quote.expected.fodec_base));
+      expect(totals.fodecAmount).toBe(Number(quote.expected.fodec_amount));
       expect(totals.taxAmount).toBe(Number(quote.expected.tax_amount));
       expect(totals.total).toBe(Number(quote.expected.total));
     });

@@ -177,6 +177,8 @@ export type InvoiceScopeQuote = {
   tax_base: number | null;
   tax_rate: number;
   tax_amount: number;
+  fodec_rate: number;
+  fodec_amount: number;
   total: number;
   conditions: string | null;
   notes: string | null;

@@ -22,6 +22,8 @@ export type QuoteLineDraft = {
   location_label?: string | null;
   /** Avenant line: the agreed line it was copied from (null for an added line). */
   source_line_id?: string | null;
+  /** In the FODEC base (goods made by the workshop). Absent: true. Services: false. */
+  fodec_applicable?: boolean;
   /** Read-only: how the stored dimensions were entered. */
   dimension_source?: "mm_entry" | "migrated_from_m" | "legacy_m";
 };
@@ -30,6 +32,8 @@ export type QuoteTotals = {
   lineTotals: number[];
   subtotal: number;
   base: number;
+  fodecBase: number;
+  fodecAmount: number;
   taxAmount: number;
   total: number;
 };
@@ -61,6 +65,8 @@ export type QuoteDetails = {
    */
   advance_request_mode?: AdvanceRequestMode;
   advance_request_value?: number | null;
+  /** FODEC rate, 0 or 1 % (D18). Prefilled from companies.default_fodec_rate on a new devis. */
+  fodec_rate?: number;
 };
 
 export type AdvanceRequestMode = "none" | "fixed" | "percent";

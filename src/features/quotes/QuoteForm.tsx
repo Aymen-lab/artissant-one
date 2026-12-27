@@ -108,7 +108,7 @@ export function QuoteForm({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("companies")
-        .select("default_tax, default_quote_validity_days, payment_terms")
+        .select("default_tax, default_fodec_rate, default_quote_validity_days, payment_terms")
         .eq("id", companyId!)
         .single();
       if (error) throw error;
@@ -128,16 +128,28 @@ export function QuoteForm({
       const advance = d.advance_request_mode
         ? {}
         : { advance_request_mode: "percent" as const, advance_request_value: 50 };
-      if (d.valid_until) return { ...d, ...advance };
+      // FODEC: the company default (D18); 0 when not configured.
+      const fodec =
+        d.fodec_rate == null ? { fodec_rate: Number(company.default_fodec_rate ?? 0) } : {};
+      if (d.valid_until) return { ...d, ...advance, ...fodec };
       const until = new Date(`${todayIso()}T12:00:00`);
       until.setDate(until.getDate() + Number(company.default_quote_validity_days || 30));
-      return { ...d, ...advance, valid_until: until.toISOString().slice(0, 10) };
+      return { ...d, ...advance, ...fodec, valid_until: until.toISOString().slice(0, 10) };
     });
   }, [company, isNew]);
 
+  const fodecRate = Number(details.fodec_rate ?? 0);
   const totals = useMemo(
-    () => calculateQuoteTotals({ lines, discount, transport, installation, taxRate: taxRate ?? 0 }),
-    [lines, discount, transport, installation, taxRate],
+    () =>
+      calculateQuoteTotals({
+        lines,
+        discount,
+        transport,
+        installation,
+        taxRate: taxRate ?? 0,
+        fodecRate,
+      }),
+    [lines, discount, transport, installation, taxRate, fodecRate],
   );
 
   const advanceMode: AdvanceRequestMode = details.advance_request_mode ?? "none";
@@ -373,6 +385,7 @@ export function QuoteForm({
             lineTotals={totals.lineTotals}
             errors={shownLineErrors}
             missingLines={submitted}
+            fodec={fodecRate > 0}
             focusToken={focusToken}
             onAddFree={addFree}
             onAddProduct={addProduct}
@@ -426,6 +439,7 @@ export function QuoteForm({
           transport={transport}
           installation={installation}
           taxRate={taxRate}
+          fodecRate={fodecRate}
           totals={totals}
           advanceMode={advanceMode}
           advanceValue={advanceValue}
@@ -448,6 +462,10 @@ export function QuoteForm({
           onTaxRateChange={(v) => {
             touch();
             setTaxRate(v);
+          }}
+          onFodecRateChange={(v) => {
+            touch();
+            setDetails((d) => ({ ...d, fodec_rate: v }));
           }}
           onAdvanceModeChange={setAdvanceMode}
           onAdvanceValueChange={(v) => {

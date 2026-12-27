@@ -26,12 +26,14 @@ export function calculateQuoteTotals({
   transport,
   installation,
   taxRate,
+  fodecRate = 0,
 }: {
   lines: QuoteLineDraft[];
   discount: number;
   transport: number;
   installation: number;
   taxRate: number;
+  fodecRate?: number;
 }): QuoteTotals {
   // Mirror of the server calculation (contract provisional-1); the RPC result stays authoritative.
   return calcQuoteTotals({
@@ -42,11 +44,13 @@ export function calculateQuoteTotals({
       lengthMm: line.length_mm ?? null,
       quantity: line.quantity ?? 1,
       unitPrice: line.unit_price || 0,
+      fodec: line.fodec_applicable,
     })),
     discount,
     transport,
     installation,
     taxRate: taxRate || 0,
+    fodecRate,
   });
 }
 

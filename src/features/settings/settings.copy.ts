@@ -19,6 +19,8 @@ export const SETTINGS_COPY = {
     currency: "Devise",
     currencyValue: "TND · dinar tunisien",
     vat: "TVA par défaut (%)",
+    fodec: "FODEC par défaut (%)",
+    fodecHint: "1 % sur les produits fabriqués par l'atelier. Les devis existants ne changent pas.",
     validity: "Validité des devis (jours)",
     terms: "Conditions de paiement",
     termsHint:

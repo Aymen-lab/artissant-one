@@ -87,6 +87,10 @@ export function QuoteDocument({
     ...(transport ? [["Transport", transport] as [string, number]] : []),
     ...(pose ? [["Pose", pose] as [string, number]] : []),
     ["Total HT", ht],
+    // FODEC (D18), part of the TVA base; printed only when charged.
+    ...(Number(q.fodec_amount || 0)
+      ? [[`FODEC ${Number(q.fodec_rate)} %`, Number(q.fodec_amount)] as [string, number]]
+      : []),
     [`TVA ${Number(q.tax_rate ?? 0)} %`, Number(q.tax_amount || 0)],
   ];
   const terms = [q.customer_notes, q.conditions || C.terms].filter(Boolean).join(" ");

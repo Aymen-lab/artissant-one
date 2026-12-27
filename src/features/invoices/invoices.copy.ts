@@ -163,6 +163,7 @@ export const INVOICES_COPY = {
     pose: "Pose",
     ht: "Total HT",
     vat: (rate: number) => `TVA ${rate} %`,
+    fodec: (rate: number) => `FODEC ${rate} %`,
     ttc: "Total TTC",
     advances: "Acomptes déduits",
     net: "Net à payer après acomptes",

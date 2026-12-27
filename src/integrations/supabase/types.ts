@@ -71,6 +71,7 @@ export type Database = {
           currency: string;
           default_quote_validity_days: number;
           default_tax: number | null;
+          default_fodec_rate: number;
           doc_accent: string;
           doc_amount_in_words: boolean;
           doc_bank_name: string | null;
@@ -100,6 +101,7 @@ export type Database = {
           currency?: string;
           default_quote_validity_days?: number;
           default_tax?: number | null;
+          default_fodec_rate?: number;
           doc_accent?: string;
           doc_amount_in_words?: boolean;
           doc_bank_name?: string | null;
@@ -128,6 +130,7 @@ export type Database = {
           currency?: string;
           default_quote_validity_days?: number;
           default_tax?: number | null;
+          default_fodec_rate?: number;
           doc_accent?: string;
           doc_amount_in_words?: boolean;
           doc_bank_name?: string | null;
@@ -1712,6 +1715,7 @@ export type Database = {
           category: string | null;
           description: string | null;
           dimension_source: string;
+          fodec_applicable: boolean;
           height: number | null;
           height_mm: number | null;
           id: string;
@@ -1734,6 +1738,7 @@ export type Database = {
           category?: string | null;
           description?: string | null;
           dimension_source: string;
+          fodec_applicable?: boolean;
           height?: number | null;
           height_mm?: number | null;
           id?: string;
@@ -1755,6 +1760,7 @@ export type Database = {
           category?: string | null;
           description?: string | null;
           dimension_source?: string;
+          fodec_applicable?: boolean;
           height?: number | null;
           height_mm?: number | null;
           id?: string;
@@ -1918,6 +1924,9 @@ export type Database = {
           customer_id: string;
           customer_notes: string | null;
           discount: number;
+          fodec_amount: number;
+          fodec_base: number;
+          fodec_rate: number;
           id: string;
           installation: number;
           installation_address: string | null;
@@ -1968,6 +1977,9 @@ export type Database = {
           customer_id: string;
           customer_notes?: string | null;
           discount?: number;
+          fodec_amount?: number;
+          fodec_base?: number;
+          fodec_rate?: number;
           id?: string;
           installation?: number;
           installation_address?: string | null;
@@ -2017,6 +2029,9 @@ export type Database = {
           customer_id?: string;
           customer_notes?: string | null;
           discount?: number;
+          fodec_amount?: number;
+          fodec_base?: number;
+          fodec_rate?: number;
           id?: string;
           installation?: number;
           installation_address?: string | null;
@@ -2644,6 +2659,7 @@ export type Database = {
         Args: {
           p_contract_version?: string;
           p_discount: number;
+          p_fodec_rate?: number;
           p_installation: number;
           p_lines: Json;
           p_tax_rate: number;

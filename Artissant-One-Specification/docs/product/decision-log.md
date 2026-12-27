@@ -351,3 +351,27 @@ Discovery baseline 5a4b83d. D01 is approved in principle. Its detailed business 
   - Terminology: "Non couvert" becomes "Reste à encaisser" (nothing in hand yet; pending cheques and traites are shown separately); an invoice's bottom line stays "Reste à payer" (its fiscal balance). An issued, unpaid invoice reads "Émise" (no sending is recorded for invoices). "R1" is gone from the screens: a quote shows "révision 2" only from its second version; printed documents are unchanged. "il y a 0 jours" reads "aujourd'hui", one day "hier".
   - Final invoice preparation previews the invoice in its drawer (contract, already collected, remaining or trop-perçu) and proposes a due date, always editable: the job's balance deadline while ahead, else the days written in the company's payment terms ("à 30 jours"), else today for payment at delivery or receipt, else 30 days. The draft is still checked on its page and issued with an explicit confirmation; numbering and issued documents are untouched (D17.11).
   - D17.1–D17.13 are unchanged.
+
+## D18 — FODEC (owner, 2026-12-27)
+
+- D18.1 Applied on QA on 2026-12-27 (migration `20261228090000_fodec`, additive): FODEC 0 % or 1 %.
+  - Fiscal rules applied (Tunisian practice; to be confirmed by the workshop's accountant):
+    - FODEC is 1 % of the HT sale price of goods manufactured by the workshop.
+    - FODEC is part of the TVA base: TVA = (HT after discount + FODEC) × TVA rate.
+    - TTC = HT after discount + FODEC + TVA. Services are outside the base.
+    - Each amount is rounded to the millime as in contract provisional-1.
+    - Contract provisional-1 is unchanged: with rate 0 every result is identical.
+    - Example: 1 000 HT → FODEC 10 → TVA 191,900 → TTC 1 201,900.
+  - Paramètres has "FODEC par défaut (%)" next to the default TVA (0 or 1; 0 for every existing workshop). It prefills new devis only. It never changes an existing devis, avenant or invoice.
+  - Devis: "FODEC (%)" sits next to "TVA %" and can be changed while the devis is editable.
+  - Mixed transactions:
+    - Only lines marked "Soumis au FODEC" count. This is the default for new lines; untick service lines.
+    - Transport and pose (header amounts) are never in the base.
+    - The discount applies to the lines: the FODEC lines carry their pro-rata share of it.
+  - Stored per devis (`fodec_rate`, `fodec_base`, `fodec_amount`) and per line (`fodec_applicable`).
+  - The offered/accepted snapshot includes FODEC only when a rate applies. Every devis without FODEC, including devis offered before the migration, keeps the same terms and can still be accepted.
+  - An avenant copies the agreed rate and line flags, not the current company setting. The avenant review shows a change of rate.
+  - The invoice prints the FODEC of its agreed scope, which is frozen at acceptance. Devis and invoice documents show a "FODEC 1 %" line between Total HT and TVA when FODEC is charged.
+  - Acompte (50 % default), solde, relances, trop-perçu and refunds use the resulting contract total through the existing logic. No FODEC-specific workflow or payment rule exists.
+  - Timbre fiscal and other charges are not part of this decision.
+  - D17.1–D17.14 are unchanged.

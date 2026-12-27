@@ -17,6 +17,8 @@ type QuoteTotalsCardProps = {
   installation: number;
   /** null: no rate entered and no company default yet. */
   taxRate: number | null;
+  /** FODEC rate of the devis (0 or 1). */
+  fodecRate: number;
   totals: QuoteTotals;
   advanceMode: AdvanceRequestMode;
   advanceValue: number;
@@ -29,6 +31,7 @@ type QuoteTotalsCardProps = {
   onTransportChange: (value: number) => void;
   onInstallationChange: (value: number) => void;
   onTaxRateChange: (value: number | null) => void;
+  onFodecRateChange: (value: number) => void;
   onAdvanceModeChange: (mode: AdvanceRequestMode) => void;
   onAdvanceValueChange: (value: number) => void;
   onValidUntilChange: (value: string) => void;
@@ -40,6 +43,7 @@ export function QuoteTotalsCard({
   transport,
   installation,
   taxRate,
+  fodecRate,
   totals,
   advanceMode,
   advanceValue,
@@ -51,6 +55,7 @@ export function QuoteTotalsCard({
   onTransportChange,
   onInstallationChange,
   onTaxRateChange,
+  onFodecRateChange,
   onAdvanceModeChange,
   onAdvanceValueChange,
   onValidUntilChange,
@@ -61,16 +66,6 @@ export function QuoteTotalsCard({
         <h2 style={{ marginBottom: 12 }}>{C.title}</h2>
         <div className="form">
           <div className="row-2">
-            <div className="field">
-              <label htmlFor="fdisc">{C.discount}</label>
-              <DecimalInput
-                id="fdisc"
-                className="inp num"
-                value={discount}
-                onValue={onDiscountChange}
-                inputMode="decimal"
-              />
-            </div>
             <div className="field">
               <label htmlFor="fvat">{C.vat}</label>
               <input
@@ -87,8 +82,30 @@ export function QuoteTotalsCard({
                 }
               />
             </div>
+            <div className="field">
+              <label htmlFor="ffodec">{C.fodec}</label>
+              <select
+                id="ffodec"
+                className="inp"
+                value={String(fodecRate)}
+                onChange={(e) => onFodecRateChange(Number(e.target.value))}
+              >
+                <option value="0">0</option>
+                <option value="1">1</option>
+              </select>
+            </div>
           </div>
           <div className="row-2">
+            <div className="field">
+              <label htmlFor="fdisc">{C.discount}</label>
+              <DecimalInput
+                id="fdisc"
+                className="inp num"
+                value={discount}
+                onValue={onDiscountChange}
+                inputMode="decimal"
+              />
+            </div>
             <div className="field">
               <label htmlFor="ftr">{C.transport}</label>
               <DecimalInput
@@ -99,16 +116,17 @@ export function QuoteTotalsCard({
                 inputMode="decimal"
               />
             </div>
-            <div className="field">
-              <label htmlFor="fpo">{C.pose}</label>
-              <DecimalInput
-                id="fpo"
-                className="inp"
-                value={installation}
-                onValue={onInstallationChange}
-                inputMode="decimal"
-              />
-            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="fpo">{C.pose}</label>
+            <DecimalInput
+              id="fpo"
+              className="inp"
+              value={installation}
+              onValue={onInstallationChange}
+              inputMode="decimal"
+            />
+            {fodecRate > 0 && <span className="hint">{C.fodecHint}</span>}
           </div>
         </div>
         <div className="totals num" style={{ width: "100%" }}>
@@ -124,6 +142,12 @@ export function QuoteTotalsCard({
             <span>{C.transportPose}</span>
             <span>{tnd(Number(transport) + Number(installation))}</span>
           </div>
+          {totals.fodecAmount > 0 && (
+            <div>
+              <span>{C.fodecLine(String(fodecRate))}</span>
+              <span>{tnd(totals.fodecAmount)}</span>
+            </div>
+          )}
           <div>
             <span>{C.vatLine(taxRate == null ? "—" : String(taxRate))}</span>
             <span>{tnd(totals.taxAmount)}</span>

@@ -4,7 +4,7 @@ create temp table golden as select {{fixture:golden-calculations.json}}::jsonb a
 
 select plan(
   (select jsonb_array_length(doc->'lines') * 1 + jsonb_array_length(doc->'quotes') * 4
-          + jsonb_array_length(doc->'advances') + 5 from golden)
+          + jsonb_array_length(doc->'advances') + jsonb_array_length(doc->'fodec') * 6 + 6 from golden)
 );
 
 select is(
@@ -25,6 +25,17 @@ select is(
   (q->'expected'->>k)::numeric,
   'quote ' || k || ': ' || (q->>'name'))
 from golden, jsonb_array_elements(doc->'quotes') q, unnest(array['subtotal', 'tax_base', 'tax_amount', 'total']) k;
+
+-- D18: FODEC cases (rate, line flag, pro-rata discount, rounding).
+select is(
+  ((public.calc_quote_totals(q->'lines', (q->>'discount')::numeric, (q->>'transport')::numeric,
+      (q->>'installation')::numeric, (q->>'tax_rate')::numeric, (q->>'fodec_rate')::numeric)) ->> k)::numeric,
+  (q->'expected'->>k)::numeric,
+  'fodec ' || k || ': ' || (q->>'name'))
+from golden, jsonb_array_elements(doc->'fodec') q,
+     unnest(array['subtotal', 'tax_base', 'fodec_base', 'fodec_amount', 'tax_amount', 'total']) k;
+select throws_ok($$ select public.calc_quote_totals('[]'::jsonb, 0, 0, 0, 19, 2) $$, 'P0001', null,
+                 'a FODEC rate other than 0 or 1 % is rejected');
 
 select is(public.round_tnd((a->>'total')::numeric * (a->>'percent')::numeric / 100), (a->>'expected')::numeric,
           'advance: ' || (a->>'name'))

@@ -20,6 +20,7 @@ export type CompanyProfileUpdate = {
   tax_id?: string;
   currency?: string;
   default_tax?: number;
+  default_fodec_rate?: number;
   payment_terms?: string;
   legal_name?: string;
   default_quote_validity_days?: number;
