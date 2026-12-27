@@ -35,6 +35,42 @@ describe("filterProducts", () => {
     expect(filterProducts(products, "transport", "all")).toHaveLength(1);
   });
 
+  it("puts exact names, name prefixes and matching types ahead of partial matches", () => {
+    const catalogue = [
+      { ...products[0], name: "Moteur PANDA 50 pour volet", product_type: "Moteur" },
+      { ...products[0], name: "Ensemble roulant", product_type: "Volet roulant" },
+      { ...products[0], name: "Volet roulant 10", product_type: "Volet" },
+      { ...products[0], name: "Volet roulant 2", product_type: "Volet" },
+      { ...products[0], name: "Volet", product_type: "Volet" },
+    ];
+
+    expect(filterProducts(catalogue, "volet", "all").map(({ name }) => name)).toEqual([
+      "Volet",
+      "Volet roulant 2",
+      "Volet roulant 10",
+      "Ensemble roulant",
+      "Moteur PANDA 50 pour volet",
+    ]);
+    expect(filterProducts(catalogue, "MOTEUR", "all")).toEqual([catalogue[0]]);
+    expect(filterProducts(catalogue, "  PANDA   50  ", "all")).toEqual([catalogue[0]]);
+  });
+
+  it("matches all words across names and types, ignoring case and accents", () => {
+    const catalogue = [
+      { ...products[0], name: "Fenêtre 10" },
+      { ...products[0], name: "Battant 2", product_type: "Fenêtre" },
+      { ...products[0], name: "Fenêtre aluminium 2" },
+      { ...products[0], name: "Fenêtre 2" },
+      { ...products[1], name: "Fenêtre 2 inactive" },
+    ];
+
+    expect(filterProducts(catalogue, "fENETRE 2", "active").map(({ name }) => name)).toEqual([
+      "Fenêtre 2",
+      "Battant 2",
+      "Fenêtre aluminium 2",
+    ]);
+  });
+
   it("filters active and inactive products", () => {
     expect(filterProducts(products, "", "active").map((product) => product.id)).toEqual(["1"]);
     expect(filterProducts(products, "", "inactive").map((product) => product.id)).toEqual(["2"]);

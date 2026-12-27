@@ -1,14 +1,44 @@
 import type { Product, ProductFilter } from "./products.types";
 import type { QuoteLineDraft } from "@/features/quotes/quote.types";
 
+const productNameOrder = new Intl.Collator("fr-FR", { numeric: true, sensitivity: "base" });
+
+function normalizeSearch(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLocaleLowerCase("fr-FR")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function matchRank(name: string, type: string, query: string) {
+  if (name === query) return 0;
+  if (name.startsWith(query)) return 1;
+  if (type === query) return 2;
+  if (type.startsWith(query)) return 3;
+  return 4;
+}
+
 export function filterProducts(products: Product[], search: string, filter: ProductFilter) {
-  const needle = search.trim().toLocaleLowerCase("fr-FR");
-  return products.filter((product) => {
+  const visible = products.filter((product) => {
     if (filter === "active" && !product.is_active) return false;
     if (filter === "inactive" && product.is_active) return false;
-    if (!needle) return true;
-    return `${product.name} ${product.product_type}`.toLocaleLowerCase("fr-FR").includes(needle);
+    return true;
   });
+  const query = normalizeSearch(search);
+  if (!query) return visible;
+
+  const words = query.split(" ");
+  return visible
+    .flatMap((product) => {
+      const name = normalizeSearch(product.name);
+      const type = normalizeSearch(product.product_type);
+      if (!words.every((word) => name.includes(word) || type.includes(word))) return [];
+      return [{ product, rank: matchRank(name, type, query) }];
+    })
+    .sort((a, b) => a.rank - b.rank || productNameOrder.compare(a.product.name, b.product.name))
+    .map(({ product }) => product);
 }
 
 export function summarizeProducts(products: Product[]) {
