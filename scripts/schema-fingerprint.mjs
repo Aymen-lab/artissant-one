@@ -54,7 +54,13 @@ function fingerprint(label, { ref, password }) {
     console.error(result.stderr);
     process.exit(result.status ?? 1);
   }
-  return new Map(JSON.parse(result.stdout).map((row) => [`${row.kind} ${row.name}`, row.h]));
+  const output = JSON.parse(result.stdout);
+  const rows = Array.isArray(output) ? output : output?.rows;
+  if (!Array.isArray(rows) || rows.length === 0) {
+    console.error(`[schema-fingerprint] ${label} returned no fingerprint rows.`);
+    process.exit(1);
+  }
+  return new Map(rows.map((row) => [`${row.kind} ${row.name}`, row.h]));
 }
 
 const qa = fingerprint("qa", targets.qa);
