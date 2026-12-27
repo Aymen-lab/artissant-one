@@ -92,7 +92,23 @@ async function deployPlugin(command: string): Promise<PluginOption[]> {
   ];
 }
 
-export default defineConfig(async ({ command }) => ({
+// Paths the dev server never needs to watch (see server.watch below). Vitest (mode "test") keeps its own
+// watch behaviour, so editing a unit test still re-runs it.
+const NOT_APP_SOURCES = [
+  "**/e2e/**",
+  "**/docs/**",
+  "**/supabase/**",
+  "**/*.test.{ts,tsx}",
+  "**/Artissant-One-Specification/**",
+  "**/prototype/**",
+  "**/mockups/**",
+  "**/design/**",
+  "**/dist/**",
+  "**/.cortex/**",
+  "**/.claude/**",
+];
+
+export default defineConfig(async ({ command, mode }) => ({
   plugins: [
     productionDevGuard(),
     supabaseEnvGuard(),
@@ -124,7 +140,13 @@ export default defineConfig(async ({ command }) => ({
     host: "::",
     port: 8080,
     // The repository lives in a synced folder; wait for writes to settle before reloading.
-    watch: { awaitWriteFinish: { stabilityThreshold: 1000, pollInterval: 100 } },
+    // Only app sources are watched. A write to anything else — a unit test, a Playwright spec, the HTML
+    // report (`.html` under the root forces a reload), docs or screenshots — used to full-reload every
+    // open page and drop in-flight drawers in parallel browser tests (I4 investigation).
+    watch: {
+      awaitWriteFinish: { stabilityThreshold: 1000, pollInterval: 100 },
+      ignored: mode === "test" ? [] : NOT_APP_SOURCES,
+    },
   },
   // Playwright specs in e2e/ run through `npx playwright test`, not Vitest.
   test: { exclude: [...configDefaults.exclude, "e2e/**"] },

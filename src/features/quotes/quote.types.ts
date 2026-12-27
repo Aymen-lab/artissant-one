@@ -20,6 +20,8 @@ export type QuoteLineDraft = {
   length_mm?: number | null;
   /** Optional customer-facing section ("Salon", "Façade"…), replaces the room category in the UI. */
   location_label?: string | null;
+  /** Avenant line: the agreed line it was copied from (null for an added line). */
+  source_line_id?: string | null;
   /** Read-only: how the stored dimensions were entered. */
   dimension_source?: "mm_entry" | "migrated_from_m" | "legacy_m";
 };

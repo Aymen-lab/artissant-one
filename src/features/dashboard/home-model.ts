@@ -462,13 +462,16 @@ export function buildActions(d: HomeData, today: string): HomeAction[] {
                     return x < today ? today : x;
                   })()
                 : today;
+        // An amount "à encaisser" with neither a deadline nor a planned follow-up date is routine
+        // ("Plus tard", D17.12); its `next` only defaults to a week out for sorting.
+        const undated = toCollect && !a.obligation?.deadline && !fu?.next_action_date;
         const group: ActionGroup =
           (a.kind === "relance" && !toCollect) ||
           a.kind === "rejet" ||
           a.kind === "overpayment" ||
           (a.kind === "cheque" && next <= today)
             ? "urgent"
-            : a.kind === "decision" || a.kind === "invoice" || next <= week
+            : a.kind === "decision" || a.kind === "invoice" || (!undated && next <= week)
               ? "upcoming"
               : "routine";
         // Priority is the group, so the two can never disagree.

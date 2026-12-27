@@ -14,6 +14,23 @@ export const drawer = (page: Page) => page.getByRole("dialog");
 export const headPrimary = (page: Page) => page.locator(".dhead .head-actions .btn-dark");
 
 /**
+ * I4: an open avenant is handled from its original devis, through the one head primary named after
+ * what is left to do ("Finaliser l'avenant" for a draft, "Réponse à l'avenant" once sent). Opens its
+ * review drawer.
+ */
+export async function openAmendmentReview(page: Page, state: "draft" | "sent") {
+  await expect(headPrimary(page)).toHaveText(
+    state === "draft" ? "Finaliser l'avenant" : "Réponse à l'avenant",
+  );
+  await headPrimary(page).click();
+  await expect(drawer(page).getByRole("heading", { name: "Vérifier l'avenant" })).toBeVisible();
+}
+
+/** The root banner of an open avenant ("Avenant AV-… en brouillon" / "… envoyé"). */
+export const amendmentBanner = (page: Page) =>
+  page.locator(".banner.info b", { hasText: /^Avenant \S+ (en brouillon|envoyé)/ });
+
+/**
  * New quote for Clinique Ennour: one m² line 1200 × 1500 mm at 300 HT, VAT 19 %
  * (1.8 m² × 300 = 540.000 HT, 642.600 TTC). Returns the quote path.
  */

@@ -135,30 +135,21 @@ test.describe("desktop shell", () => {
 });
 
 test.describe("every width", () => {
-  test("one page header: a single h1 on each list route", async ({ page }) => {
-    for (const route of LIST_ROUTES) {
+  // One test per route (not one loop over all routes): each list page gets its own budget and the
+  // routes run in parallel. A single loop of ten full loads plus axe overran 90 s on the grown QA
+  // tenant (I4 investigation). One load per route serves the three checks.
+  for (const route of LIST_ROUTES) {
+    test(`${route}: one h1, no horizontal overflow, no axe contrast or label violations`, async ({
+      page,
+    }) => {
       await page.goto(route);
       await settled(page);
       await expect(page.locator("h1"), route).toHaveCount(1);
       await expect(page.locator("h1")).toBeVisible();
-    }
-  });
-
-  test("no horizontal overflow on list routes", async ({ page }) => {
-    for (const route of LIST_ROUTES) {
-      await page.goto(route);
-      await settled(page);
       const overflow = await horizontalOverflow(page);
       expect(overflow.overflows, `${route} ${overflow.scrollWidth}/${overflow.clientWidth}`).toBe(
         false,
       );
-    }
-  });
-
-  test("axe: no contrast or label violations on the shell and lists", async ({ page }) => {
-    for (const route of LIST_ROUTES) {
-      await page.goto(route);
-      await settled(page);
       const result = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
         // Customer initials tiles are decorative (aria-hidden) and the name text sits next to
@@ -181,8 +172,8 @@ test.describe("every width", () => {
           (v) => `${route} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
         ),
       ).toEqual([]);
-    }
-  });
+    });
+  }
 
   test("quickstart gate: Tab shows the 2 px focus ring and no PVALUX remains", async ({ page }) => {
     test.setTimeout(180_000);

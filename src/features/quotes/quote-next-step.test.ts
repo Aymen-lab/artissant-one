@@ -17,6 +17,13 @@ describe("quoteNextStep (prototype D.nextStep)", () => {
       id: "open-amendment",
       amendmentId: "a1",
     });
+    // I4: one avenant entry, named after what is left to do on it.
+    expect(
+      quoteNextStep({ ...accepted, openAmendmentId: "a1", openAmendmentStatus: "draft" }).label,
+    ).toBe("Finaliser l'avenant");
+    expect(
+      quoteNextStep({ ...accepted, openAmendmentId: "a1", openAmendmentStatus: "sent" }).label,
+    ).toBe("Réponse à l'avenant");
     expect(quoteNextStep({ ...accepted, invoice: { id: "f1", issue_state: "draft" } }).label).toBe(
       "Émettre la facture",
     );
@@ -91,9 +98,9 @@ describe("cancelled job (I2) and production without the full advance (D17.2)", (
       id: "none",
       allowed: false,
     });
-    expect(quoteNextStep({ ...base, cancelled: true, refundable: 150, role: "sales" }).allowed).toBe(
-      false,
-    );
+    expect(
+      quoteNextStep({ ...base, cancelled: true, refundable: 150, role: "sales" }).allowed,
+    ).toBe(false);
   });
 
   it("a started job with a missing advance follows its stage, not the advance", () => {

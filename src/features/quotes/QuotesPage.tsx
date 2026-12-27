@@ -187,6 +187,7 @@ export function QuotesPage() {
                 archived: !!q.archived_at,
                 workStatus: q.work_status,
                 openAmendmentId: am?.id,
+                openAmendmentStatus: am?.status,
                 invoice,
                 advanceRequested: q.advance_request_amount,
                 advanceRecorded: q.deposits

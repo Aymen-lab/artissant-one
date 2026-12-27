@@ -268,6 +268,7 @@ export function quoteStep(
     status: q.status,
     workStatus: q.work_status,
     openAmendmentId: amendment?.id,
+    openAmendmentStatus: amendment?.status,
     invoice: f ? { id: f.id, issue_state: f.issue_state, balance: f.balance } : null,
     advanceRequested: q.advance_request_amount,
     advanceRecorded: s ? s.advanceCollected + s.advancePending : 0,

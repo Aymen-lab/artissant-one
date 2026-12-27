@@ -120,7 +120,7 @@ export const DASHBOARD_COPY = {
         `Envoyé${method ? ` par ${method}` : ""} il y a ${jours(n)}`,
       short: (n: number) => `Envoyé il y a ${n} j`,
       cta: "Enregistrer l'acceptation",
-      amendmentCta: "Ouvrir l'avenant",
+      amendmentCta: "Réponse à l'avenant",
     },
     prepare: {
       title: "Préparer la facture finale",

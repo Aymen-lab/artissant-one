@@ -108,6 +108,8 @@ export type QuoteNextStepInput = {
   archived?: boolean;
   workStatus?: string | null;
   openAmendmentId?: string | null;
+  /** "draft" or "sent": names the avenant step. */
+  openAmendmentStatus?: string | null;
   invoice?: { id: string; issue_state?: string | null; balance?: number | string | null } | null;
   /** Advance requested on the current scope (TTC). */
   advanceRequested?: number | null;
@@ -146,8 +148,13 @@ export function quoteNextStep(input: QuoteNextStepInput): QuoteNextStep {
     return (input.refundable ?? 0) > 0
       ? step("refund", role)
       : { ...step("none", role), allowed: false };
+  // I4: one entry for the avenant, named after what is left to do on it (draft: finish and send it,
+  // sent: record the customer's answer). The drawer opens on the root page, no navigation.
   if (input.openAmendmentId)
-    return step("open-amendment", role, { amendmentId: input.openAmendmentId });
+    return step("open-amendment", role, {
+      amendmentId: input.openAmendmentId,
+      label: input.openAmendmentStatus === "draft" ? "Finaliser l'avenant" : "Réponse à l'avenant",
+    });
   const f = input.invoice;
   if (f) {
     if (f.issue_state === "draft") return step("open-invoice", role, { invoiceId: f.id });
@@ -215,7 +222,9 @@ export function quoteStepHint(
     case "refund":
       return "Chantier annulé : remboursez au client ce qui n'est pas conservé.";
     case "open-amendment":
-      return "Un avenant attend la réponse du client.";
+      return n.label === "Finaliser l'avenant"
+        ? "Un avenant est en brouillon : vérifiez-le puis envoyez-le au client."
+        : "Un avenant attend la réponse du client.";
     default:
       return "Aucune action requise.";
   }

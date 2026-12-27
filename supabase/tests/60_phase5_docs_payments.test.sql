@@ -79,9 +79,10 @@ select is((select doc_logo_path from public.companies where id = tests.id('compa
 select lives_ok($$ select public.update_document_settings('{"accent":"#001122"}'::jsonb) $$, 'snapshot key names are accepted');
 select is((select doc_template || '/' || doc_accent from public.companies where id = tests.id('company_a')), 'moderne/#001122',
           'a partial update changes only the keys present');
-select is((select metadata -> 'keys' from public.document_events where document_type = 'company'
+-- Events of one transaction share created_at: look the partial update's event up, not "the latest".
+select ok(exists (select 1 from public.document_events where document_type = 'company'
              and event_type = 'document_settings_updated' and document_id = tests.id('company_a')
-           order by created_at desc limit 1), '["doc_accent"]'::jsonb, 'the event lists the changed keys');
+             and metadata -> 'keys' = '["doc_accent"]'::jsonb), 'the event lists the changed keys');
 select tests.clear_authentication();
 
 select tests.authenticate_as('admin@a.fixture.artissant.test');

@@ -5,7 +5,9 @@ import {
   quoteReady,
   acceptQuote,
   amount,
+  amendmentBanner,
   confirmSent,
+  openAmendmentReview,
   createQuote,
   drawer,
   headPrimary,
@@ -41,7 +43,7 @@ test("amendment, completion and final invoice", async ({ page }, info) => {
   await quoteReady(page);
 
   // Review before offering: -40 HT = -47.600 TTC, new total 595.000.
-  await page.getByRole("button", { name: "Vérifier l'avenant" }).click();
+  await openAmendmentReview(page, "draft");
   const review = drawer(page);
   await expect(review.getByRole("heading", { name: "Vérifier l'avenant" })).toBeVisible();
   await expect(review.locator("dl div", { hasText: "Écart TTC" })).toContainText(amount("47,600"));
@@ -51,14 +53,13 @@ test("amendment, completion and final invoice", async ({ page }, info) => {
   await review.getByRole("button", { name: "Envoyer", exact: true }).click();
   await confirmSent(page, true);
 
-  await expect(headPrimary(page)).toHaveText("Ouvrir l'avenant");
-  await headPrimary(page).click();
+  await openAmendmentReview(page, "sent");
   await drawer(page).getByRole("button", { name: "Enregistrer l'acceptation" }).click();
   await expect(
     drawer(page).getByRole("heading", { name: "Enregistrer l'acceptation de l'avenant" }),
   ).toBeVisible();
   await submitAcceptance(page);
-  await expect(page.getByRole("button", { name: "Vérifier l'avenant" })).toHaveCount(0);
+  await expect(amendmentBanner(page)).toHaveCount(0);
 
   // Root: contract follows the accepted amendment; record the installation.
   await openTab(page, "Suivi");

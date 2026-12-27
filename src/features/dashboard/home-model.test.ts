@@ -189,6 +189,17 @@ describe("obligations per accepted root quote", () => {
     });
   });
 
+  it("groups an amount by its deadline: none → Plus tard, within 7 days → À venir, past → Urgent (D17.12)", () => {
+    const q = accepted({ advanceRequested: 1000 });
+    const group = (advanceDueDate: string | null) =>
+      relances(data({ quotes: [accepted({ ...q, advanceDueDate })] }))[0].group;
+    expect(group(null)).toBe("routine");
+    expect(group("2026-12-04")).toBe("upcoming");
+    expect(group("2026-12-08")).toBe("upcoming");
+    expect(group("2026-12-21")).toBe("routine");
+    expect(group("2026-11-25")).toBe("urgent");
+  });
+
   it("shows nothing to collect during the work once the advance is paid (partial payment)", () => {
     const q = accepted({
       workStatus: "in_production",

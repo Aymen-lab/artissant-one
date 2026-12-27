@@ -9,6 +9,7 @@ routeTree.gen.ts
 src/integrations/supabase/types.ts
 e2e/.report
 e2e/.results
+e2e/.build
 supabase/.temp
 # Design references and local artifacts (not maintained source)
 design

@@ -243,7 +243,7 @@ begin
     p_paid_at => current_date - 75, p_method => 'Chèque', p_notes => 'Chèque n° 0000451',
     p_reference => '0000451', p_bank_name => 'BIAT', p_expected_collection_date => current_date - 70);
   perform public.confirm_payment_collection(inv, current_date - 70);
-  perform public.set_quote_work_status(p_quote_id => q, p_work_status => 'completed', p_planned_installation_date => null);
+  perform public.record_fulfilment(p_root_quote_id => q, p_kind => 'installation', p_business_date => current_date - 70);
   inv := (public.create_invoice_from_quote(p_quote_id => q, p_due_date => current_date - 15)).id;
   perform public.create_payment(p_invoice_id => inv, p_amount => round(pg_temp.total(q) * 0.20, 3),
     p_paid_at => current_date - 20, p_method => 'Virement bancaire', p_notes => null);
@@ -260,7 +260,7 @@ begin
     pg_temp.line(p_mous, 'Cuisine', 'autre', 'Moustiquaire enroulable', 0, 0, 2, 'piece', 145)));
   perform pg_temp.walk(q, '{sent,accepted}');
   perform pg_temp.act_as(a_admin);
-  perform public.set_quote_work_status(p_quote_id => q, p_work_status => 'completed', p_planned_installation_date => null);
+  perform public.record_fulfilment(p_root_quote_id => q, p_kind => 'delivery', p_business_date => current_date - 10);
   inv := (public.create_invoice_from_quote(p_quote_id => q, p_due_date => current_date - 5)).id;
   perform public.create_payment(p_invoice_id => inv, p_amount => pg_temp.total(q),
     p_paid_at => current_date - 8, p_method => 'Espèces', p_notes => null);
@@ -272,7 +272,7 @@ begin
     pg_temp.line(p_gc, 'Extérieur', 'garde_corps', 'Garde-corps des cages d''escalier', 20.00, 0, 1, 'ml', 420)));
   perform pg_temp.walk(q, '{sent,accepted}');
   perform pg_temp.act_as(a_admin);
-  perform public.set_quote_work_status(p_quote_id => q, p_work_status => 'completed', p_planned_installation_date => null);
+  perform public.record_fulfilment(p_root_quote_id => q, p_kind => 'installation', p_business_date => current_date - 35);
   inv := (public.create_invoice_from_quote(p_quote_id => q, p_due_date => current_date - 30)).id;
   perform public.create_follow_up(
     p_company_id => company_a, p_customer_id => c2, p_status => 'escalated', p_priority => 'high',
@@ -329,7 +329,7 @@ begin
     pg_temp.line(p_pose, 'Bureau', 'autre', 'Pose pendant les vacances scolaires', 0, 0, 2, 'forfait', 280)));
   perform pg_temp.walk(q, '{sent,accepted}');
   perform pg_temp.act_as(b_admin);
-  perform public.set_quote_work_status(p_quote_id => q, p_work_status => 'completed', p_planned_installation_date => null);
+  perform public.record_fulfilment(p_root_quote_id => q, p_kind => 'installation', p_business_date => current_date - 2);
   inv := (public.create_invoice_from_quote(p_quote_id => q, p_due_date => current_date + 15)).id;
   -- A traite is pending until its due date: the invoice stays open meanwhile.
   perform public.create_payment(p_invoice_id => inv, p_amount => pg_temp.total(q),

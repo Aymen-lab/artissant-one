@@ -180,6 +180,7 @@ export function EditQuotePage({ quoteId }: { quoteId: string }) {
         cancelTo={{ to: "/quotes/$id", params: { id: caseId } }}
         doneQuoteId={caseId}
         locked={!!lockedState}
+        customerLocked={isAmendment}
         banner={banner}
         onSubmit={submit}
       />

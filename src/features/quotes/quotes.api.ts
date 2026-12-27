@@ -106,6 +106,8 @@ function linesForRpc(lines: QuoteLineDraft[]) {
     height_mm: line.height_mm ?? null,
     length_mm: line.length_mm ?? null,
     location_label: line.location_label ?? null,
+    // Avenant lines keep the agreed line they were copied from, so the review shows "Modifié".
+    source_line_id: line.source_line_id ?? null,
     quantity: line.quantity,
     unit: line.unit,
     unit_price: line.unit_price,
@@ -286,6 +288,7 @@ export async function getQuoteWithLines(id: string): Promise<QuoteFormInitialVal
       height_mm: line.height_mm,
       length_mm: line.length_mm,
       location_label: line.location_label,
+      source_line_id: line.source_line_id,
       dimension_source: line.dimension_source as QuoteLineDraft["dimension_source"],
     })),
   };

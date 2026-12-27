@@ -78,7 +78,6 @@ export const QUOTE_DETAIL_COPY = {
   amBanner: (no: string, draft: boolean) =>
     `Avenant ${no} ${draft ? "en brouillon" : "envoyé · en attente de réponse"}`,
   amBannerText: (delta: string) => `Écart ${delta} TND · la facture finale attend la décision.`,
-  reviewAmendment: "Vérifier l'avenant",
   tabs: { overview: "Aperçu", quote: "Devis", work: "Suivi", finance: "Finance" },
   refused: "Devis refusé",
   refusedReason: (r: string) => `Motif : ${r || "—"}`,

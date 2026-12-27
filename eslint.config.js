@@ -84,6 +84,7 @@ export default tseslint.config(
       ".nitro",
       ".wrangler",
       "e2e/.report",
+      "e2e/.build",
       "e2e/.results",
       "src/routeTree.gen.ts",
       "design/**",

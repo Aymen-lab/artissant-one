@@ -51,6 +51,10 @@ export function DeliveryNoteDetailPage({ id }: { id: string }) {
     void qc.invalidateQueries({ queryKey: ["quote", note.quote_id] });
     void qc.invalidateQueries({ queryKey: ["dashboard-actions", note.company_id] });
     void qc.invalidateQueries({ queryKey: ["dashboard", note.company_id] });
+    // A delivery completing the scope records the realisation server-side (I4).
+    void qc.invalidateQueries({ queryKey: ["quote-fulfilment"] });
+    void qc.invalidateQueries({ queryKey: ["quotes"] });
+    void qc.invalidateQueries({ queryKey: ["home-data", note.company_id] });
   };
 
   const act = useMutation({

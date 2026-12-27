@@ -174,7 +174,7 @@ select tests.authenticate_as('owner@a.fixture.artissant.test');
 select is(tests.events_written($sql$select public.create_delivery_note_from_invoice(tests.id('invoice_a_unpaid'), (select jsonb_agg(jsonb_build_object('source_quote_line_id', ql.id, 'quantity', 1)) from public.quote_lines ql where ql.quote_id = tests.id('quote_a_invoiced_unpaid')), 'Sfax', null)$sql$), 1, 'create_delivery_note_from_invoice: writes exactly one audit event');
 select tests.clear_authentication();
 select tests.authenticate_as('owner@a.fixture.artissant.test');
-select is(tests.events_written($sql$select public.mark_delivery_note_delivered(tests.id('delivery_note_a'), 'Client')$sql$), 1, 'mark_delivery_note_delivered: writes exactly one audit event');
+select is(tests.events_written($sql$select public.mark_delivery_note_delivered(tests.id('delivery_note_a'), 'Client')$sql$), 2, 'mark_delivery_note_delivered: one audit event, plus the realisation it records when it completes the scope (I4)');
 select tests.clear_authentication();
 select tests.authenticate_as('owner@a.fixture.artissant.test');
 select is(tests.events_written($sql$select public.cancel_delivery_note(tests.id('delivery_note_a'), 'test')$sql$), 1, 'cancel_delivery_note: writes exactly one audit event');

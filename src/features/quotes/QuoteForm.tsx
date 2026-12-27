@@ -46,6 +46,8 @@ type QuoteFormProps = {
   doneQuoteId?: string;
   /** Read-only editor (sent, accepted, archived or invoiced quote) with its banner. */
   locked?: boolean;
+  /** Avenant: the customer is the one of the original quote and cannot change (I4). */
+  customerLocked?: boolean;
   banner?: ReactNode;
   onSubmit?: (values: QuoteFormValues) => Promise<{ id: string }>;
 };
@@ -63,6 +65,7 @@ export function QuoteForm({
   cancelTo,
   doneQuoteId,
   locked = false,
+  customerLocked = false,
   banner,
   onSubmit,
 }: QuoteFormProps) {
@@ -285,6 +288,7 @@ export function QuoteForm({
                     className="inp"
                     id="fc"
                     value={customerId}
+                    disabled={customerLocked}
                     aria-invalid={submitted && !customerId ? true : undefined}
                     onChange={(e) => {
                       touch();
@@ -298,7 +302,7 @@ export function QuoteForm({
                       </option>
                     ))}
                   </select>
-                  {can("customer.create") && (
+                  {can("customer.create") && !customerLocked && (
                     <button
                       type="button"
                       className="btn fc-new"

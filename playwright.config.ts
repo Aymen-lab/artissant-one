@@ -53,10 +53,17 @@ export default defineConfig({
       dependencies: ["setup"],
     },
   ],
+  // Dev server by default (edits apply live). For the full regression run use E2E_SERVER=preview: the
+  // dev server serves ~200 unbundled modules on every full page load, which under parallel workers
+  // costs 15-25 s per navigation here and made multi-page tests overrun (I4 investigation); the QA
+  // production build is what ships and loads in a few bundled requests.
   webServer: {
-    command: `npx vite dev --mode qa --port ${port} --strictPort`,
+    command:
+      process.env.E2E_SERVER === "preview"
+        ? `npx vite build --mode qa --outDir e2e/.build && npx vite preview --mode qa --port ${port} --strictPort --outDir e2e/.build`
+        : `npx vite dev --mode qa --port ${port} --strictPort`,
     url: `http://localhost:${port}/login`,
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    timeout: 240_000,
   },
 });

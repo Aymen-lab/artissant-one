@@ -9,7 +9,9 @@ import { settled } from "./fixtures/page-ready";
 import {
   acceptQuote,
   amount,
+  amendmentBanner,
   confirmSent,
+  openAmendmentReview,
   drawer,
   headPrimary,
   openTab,
@@ -161,13 +163,13 @@ async function acceptDiscountAmendment(page: Page, path: string, discountHt: str
     .click();
   await expect(page).toHaveURL(new RegExp(`${path}(\\?.*)?$`));
   await quoteReady(page);
-  await page.getByRole("button", { name: "Vérifier l'avenant" }).click();
+  await openAmendmentReview(page, "draft");
   await drawer(page).getByRole("button", { name: "Envoyer", exact: true }).click();
   await confirmSent(page, true);
-  await headPrimary(page).click();
+  await openAmendmentReview(page, "sent");
   await drawer(page).getByRole("button", { name: "Enregistrer l'acceptation" }).click();
   await submitAcceptance(page);
-  await expect(page.getByRole("button", { name: "Vérifier l'avenant" })).toHaveCount(0);
+  await expect(amendmentBanner(page)).toHaveCount(0);
 }
 
 /** Invoice money card (total, collected, pending, uncovered, rest). */
@@ -728,13 +730,13 @@ test.describe("desktop data flow", () => {
       .click();
     await expect(page).toHaveURL(new RegExp(`${path}(\\?.*)?$`));
     await quoteReady(page);
-    await page.getByRole("button", { name: "Vérifier l'avenant" }).click();
+    await openAmendmentReview(page, "draft");
     await drawer(page).getByRole("button", { name: "Envoyer", exact: true }).click();
     await confirmSent(page, true);
-    await headPrimary(page).click();
+    await openAmendmentReview(page, "sent");
     await drawer(page).getByRole("button", { name: "Enregistrer l'acceptation" }).click();
     await submitAcceptance(page);
-    await expect(page.getByRole("button", { name: "Vérifier l'avenant" })).toHaveCount(0);
+    await expect(amendmentBanner(page)).toHaveCount(0);
 
     await openTab(page, "Finance");
     await expect(page.locator(".mcard", { hasText: "Argent du chantier" })).toContainText(

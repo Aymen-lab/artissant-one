@@ -291,7 +291,11 @@ export function QuoteDetailPage({ id }: { id: string }) {
       role,
     });
     // Phase 4 gates mirrored from the RPCs: one fulfilment, one open amendment, none after the final invoice.
-    if (fulfilment) caps.canCompleteWork = false;
+    // A realised job does not move back (I4: set_quote_work_status refuses already_fulfilled).
+    if (fulfilment) {
+      caps.canCompleteWork = false;
+      caps.canChangeWorkStatus = false;
+    }
     if (openAm || finalIssued) caps.canCreateAmendment = false;
     if (openAm) caps.canCreateInvoice = false;
     // A cancelled job is closed (cancel_job): no payment, invoice, amendment or work change.
@@ -315,6 +319,7 @@ export function QuoteDetailPage({ id }: { id: string }) {
       archived,
       workStatus: work,
       openAmendmentId: openAm?.id,
+      openAmendmentStatus: openAm?.status,
       invoice,
       advanceRequested: advReq,
       advanceRecorded: advRecorded,
@@ -436,12 +441,10 @@ export function QuoteDetailPage({ id }: { id: string }) {
 
   const menu: HeaderAction[] = q
     ? [
-        {
-          label: D.menu.edit,
-          icon: Pencil,
-          to: "/quotes/$id/edit",
-          params: { id: q.id },
-        },
+        // I4: only a draft is editable; a sent or accepted quote changes through a revision or an avenant.
+        ...(m?.status === "draft" && !m.archived && can("quote.draft")
+          ? [{ label: D.menu.edit, icon: Pencil, to: "/quotes/$id/edit", params: { id: q.id } }]
+          : []),
         ...(m?.caps.canDuplicateQuote && can("quote.draft")
           ? [{ label: D.menu.duplicate, icon: Copy, onClick: () => void duplicate() }]
           : []),
@@ -1361,13 +1364,6 @@ export function QuoteDetailPage({ id }: { id: string }) {
             <b>{D.amBanner(openAm.quote_number, openAm.status === "draft")}</b>
             {D.amBannerText(tnd(Number(openAm.total) - m.contract))}
           </div>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => setDrawer({ kind: "review", amendmentId: openAm.id })}
-          >
-            {D.reviewAmendment}
-          </button>
         </div>
       )}
       <BTabs
